@@ -11,6 +11,7 @@ export const PUNKTTYPER = [
   { kode: '', navn: 'OK / Avvik' }, { kode: 'tekst', navn: 'Tekst' }, { kode: 'tall', navn: 'Tall' },
   { kode: 'bilde', navn: 'Bilde' }, { kode: 'signatur', navn: 'Signatur' },
 ];
+export const bildePakrevd = (p) => p?.bildePakrevd === true && punktType(p) !== 'bilde';
 export const punktType = (p) => (['tekst', 'tall', 'bilde', 'signatur'].includes(p?.type) ? p.type : '');
 
 export const svarFor = (u, punktId) => lager.svar.get(`${u.id}/${punktId}`) ?? null;
@@ -59,10 +60,12 @@ export function rensMalPunkter(punkter) {
     if (!tekst) continue;
     if (tekst.length > 300) throw new Error('Et punkt kan ha høyst 300 tegn.');
     const r = { id: p.id || crypto.randomUUID().toLowerCase(), tekst, hjelp: String(p.hjelp ?? '').trim().slice(0, 500), henvisning: String(p.henvisning ?? '').trim().slice(0, 120) };
-    // Ukjente felt sendes med, men serveren (private.e3_punkter) lagrer i dag bare id, tekst, hjelp, henvisning og type.
+    // Ukjente felt sendes med, men serveren (private.e3_punkter) lagrer bare id, tekst, hjelp, henvisning, type og bildePakrevd.
     for (const [k, v] of Object.entries(p)) if (!(k in r) && k !== 'type' && !k.startsWith('_')) r[k] = v;
     const t = punktType(p);
     if (t) r.type = t;
+    // «Bilde påkrevd» (migrering 51): sendes alltid som true/false, så serveren vet at nettsiden har tatt stilling.
+    r.bildePakrevd = bildePakrevd(p);
     ut.push(r);
   }
   if (!ut.length) throw new Error('Malen må ha minst ett punkt.');
@@ -499,5 +502,35 @@ export async function lagKundePdf(kundeId) {
     fl.avsnitt(tekst, { str: 10, innrykk: 6, etter: 1 });
   }
   if (!bilder.length) fl.avsnitt('Ingen bilder.', { str: 10, rgb: GRA });
+  return p.lag();
+}
+
+/** PDF av én jobb (jobb 1166, «Last ned PDF» i jobbpanelet): tekst, kunde, montør, frist, liste, notat og sjekkliste. */
+export async function lagJobbPdf(o) {
+  const f = await firmaHode();
+  const k = o.kunde_id ? lager.kunder.get(o.kunde_id) : null;
+  const t = lager.tildeling.get(o.id);
+  const m = t?.medlem_id ? lager.medlemmer.find((x) => x.medlem_id === t.medlem_id) : null;
+  const p = new Pdf({ tittel: `Jobb – ${o.tekst ?? ''}` });
+  const fl = new Flyt(p, { hode: lagHode(f, 'Jobb'), fot: lagFot(`Jobb · ${o.tekst ?? ''} · laget ${tidTekst(new Date().toISOString())}`) });
+  fl.avsnitt(o.tekst || '(uten tekst)', { str: 18, fet: true, etter: 6 });
+  const frist = typeof o.data?.frist === 'number' ? dato(new Date(o.data.frist * 1000)) : null;
+  const liste = typeof o.data?.liste === 'string' ? o.data.liste : '';
+  for (const [n, v] of [['Kunde', k ? [k.navn, k.adresse].filter(Boolean).join(', ') : ''], ['Telefon', k?.telefon], ['Montør', m?.navn], ['Frist', frist], ['Liste', liste],
+    ['Status', o.ferdig || t?.status === 'ferdig' ? 'Ferdig' : t?.status === 'tatt' ? 'Tatt' : 'Åpen']]) if (v) fl.avsnitt(`${n}: ${v}`, { str: 10 });
+  fl.strek();
+  const notat = String(o.data?.notat ?? '').trim();
+  fl.avsnitt('Notat', { str: 13, fet: true });
+  fl.avsnitt(notat || 'Ingen notat.', { str: 10, rgb: notat ? undefined : GRA });
+  const sj = Array.isArray(o.data?.sjekkliste) ? o.data.sjekkliste.filter((x) => x && typeof x.tekst === 'string') : [];
+  if (sj.length) {
+    fl.luft(6);
+    fl.avsnitt('Sjekkliste', { str: 13, fet: true });
+    for (const x of sj) {
+      if (x.type === 'overskrift') fl.avsnitt(x.tekst, { str: 11, fet: true, etter: 2 });
+      else if (x.type === 'tekst') fl.avsnitt(x.tekst, { str: 10, innrykk: 6, rgb: GRA, etter: 1 });
+      else fl.avsnitt(`${x.ferdig ? '[x]' : '[  ]'} ${x.tekst}`, { str: 10, innrykk: 6, rgb: x.ferdig ? GRONN : undefined, etter: 1 });
+    }
+  }
   return p.lag();
 }

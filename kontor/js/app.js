@@ -14,8 +14,14 @@ import {
   settOpp as settOppKundeside, kundeTillegg, faner, skjemaFane, bildeFane, tripletexFane, kunderVisning, godkjenningVisning, malerVisning,
   lukkDokPanel, oppdaterDokPanel,
 } from './kundeside.js';
-import { hentTripletex, tomFiler, hentSendinger, tilGodkjenning, synligeMaler } from './dok.js';
+import { hentTripletex, tomFiler, hentSendinger, tilGodkjenning, synligeMaler, lagJobbPdf } from './dok.js';
 import { harNivaa } from './data.js';
+import { ikon } from './ikoner.js';
+import { tomtOppsett, lesOppsett, lagreOppsett, flytt, NAVN } from './meny.js';
+import { FAKTURA, alleLister, listeFor, listeFarge, rensListenavn, lesSjekkliste, rensSjekkliste, sjekkTelling, fraMal, flettSjekkliste, sammeListe } from './lister.js';
+import { tomAppData, appFaner, appFaneInnhold, hentAppData } from './appdata.js';
+import { skjemaerVisning, settOppSkjemaer, tomSkjemaer } from './skjemaer.js';
+import { dokumenterVisning, antallDokumenter, kundeDokumenter } from './dokumenter.js';
 import { dagStart, fraSekunder } from './flett.js';
 import {
   $, el, DAG, DAG_LANG, MND, MND_LANG, idag, pluss, sammeDag, p2, klokke, datoKort, datoLang, tidKort, isoDag, fraIsoDag,
@@ -32,7 +38,8 @@ async function loggUt(grunn) {
   clearInterval(hentTimer); clearInterval(tidTimer);
   // Skjul og tøm skjermen med en gang (før nettkallet), så ingen kundedata står igjen på en felles PC.
   $('hoved').hidden = true; $('velg').hidden = true;
-  for (const id of ['liste', 'kundekort', 'panel', 'nav-kunder', 'nav-montorer', 'nav-visninger', 'nav-dok', 'dialog']) $(id).replaceChildren();
+  for (const id of ['liste', 'kundekort', 'panel', 'nav-deler', 'nav-visninger', 'dialog']) $(id).replaceChildren();
+  tomAppData(); tomSkjemaer(); menyRediger = false;
   if ($('dialog').open) $('dialog').close();
   if ($('dialog-bekreft').open) $('dialog-bekreft').close();
   tom();
@@ -130,11 +137,12 @@ async function aapneBedrift(m, andre = []) {
     if (e.status === 403) return visIngenTilgang([...andre, m]);
     throw e;
   }
+  tomAppData(); tomSkjemaer();
   $('innlogging').hidden = true; $('velg').hidden = true; $('hoved').hidden = false;
   $('testmerke2').hidden = !SERVER.test;
   $('bedrift-navn').textContent = `${lager.bedrift.navn} · ${rolleNavn(lager.tilgang.rolle)}${lager.kanEndre ? '' : ' (bare lesing)'}`;
   $('hurtig').hidden = !lager.kanEndre;
-  $('ny-kunde').hidden = !lager.kanEndre;
+  lastMeny();
   tegn();
   await gjor(() => hentEndringer());
   await gjor(async () => { await hentTripletex(); tegn(); });
@@ -148,7 +156,6 @@ async function aapneBedrift(m, andre = []) {
         // Hvert minutt: er tilgangen fortsatt der (fjernet / rolle byttet til montør)? Ellers ut med en gang.
         if (!(await sjekkTilgangIgjen())) { loggUt('tilgang'); return; }
         $('hurtig').hidden = !lager.kanEndre;
-        $('ny-kunde').hidden = !lager.kanEndre;
       }
       await hentEndringer({ medlemmer: runde % 4 === 0 });
       if (runde % 4 === 0) { await hentTripletex().catch(() => {}); tegn(); }
@@ -186,6 +193,7 @@ let valgt = null; // oppgave-id i panelet
 let sokTekst = '';
 
 function gaaTil(v) {
+  if (v.type === 'godkjenning' || v.type === 'maler') v = { type: 'skjemaer' };
   const nyKunde = v.type === 'kunde' && !(visning.type === 'kunde' && visning.id === v.id);
   visning = v;
   lukkPanel();
@@ -194,15 +202,30 @@ function gaaTil(v) {
   tegn();
   // Kvitteringene fra Tripletex for kunden (hentes når kunden åpnes).
   if (nyKunde || v.fane === 'tripletex') hentSendinger(v.id).then(tegn).catch(() => {});
-  if (v.type === 'godkjenning') {
+  if (nyKunde) hentAppData(v.id).then(tegn).catch(() => {});
+  if (v.type === 'skjemaer') {
     Promise.all([...new Set(tilGodkjenning().map((u) => u.kunde_id))].map((k) => hentSendinger(k).catch(() => {}))).then(tegn);
   }
 }
 
+// Mens noen skriver i et felt i hovedfeltet (kundekortet, malen, søket i Dokumenter), tegnes ikke hovedfeltet på nytt:
+// det ville tatt bort markøren. Det tegnes når feltet slippes.
+let ventTegn = false;
+function skriverIHoved() {
+  const a = document.activeElement;
+  return !!a && a.id !== 'hurtig-linje' && a.closest?.('.innhold') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+}
+// Venter til knappen/musa er sluppet, så et klikk på «Lagre» rett etter skrivingen ikke treffer en knapp som byttes ut.
+let pekerNede = false;
+document.addEventListener('pointerdown', () => { pekerNede = true; }, true);
+const tegnHvisVenter = () => setTimeout(() => { if (ventTegn && !pekerNede && !skriverIHoved()) { ventTegn = false; tegnInnhold(); } }, 0);
+for (const h of ['pointerup', 'pointercancel', 'dragend', 'drop']) document.addEventListener(h, () => { pekerNede = false; setTimeout(tegnHvisVenter, 50); }, true);
+document.addEventListener('focusout', () => { if (ventTegn) tegnHvisVenter(); });
+
 function tegn() {
   if (!lager.bedrift) return;
   tegnSide();
-  tegnInnhold();
+  if (skriverIHoved()) ventTegn = true; else tegnInnhold();
   oppdaterPanelStatus();
   oppdaterDokPanel();
 }
@@ -232,50 +255,123 @@ function tellinger() {
   };
 }
 
-function navKnapp({ ikon, navn, antall, valgtNaa, onclick, slipp, varsel, testid }) {
-  const b = el('button', { type: 'button', klasse: valgtNaa ? 'valgt' : '', onclick, 'data-test': testid },
-    el('span', { tekst: ikon, 'aria-hidden': 'true' }), el('span', { klasse: 'navn', tekst: navn }),
+function navKnapp({ ikon: ik, merke = null, navn, antall, valgtNaa, onclick, slipp, varsel, testid, toLinjer = false }) {
+  const b = el('button', { type: 'button', klasse: valgtNaa ? 'valgt' : '', onclick, 'data-test': testid, title: navn },
+    merke ?? (ik ? ikon(ik) : null), el('span', { klasse: `navn${toLinjer ? ' to-linjer' : ''}`, tekst: navn }),
     antall ? el('span', { klasse: `antall${varsel ? ' varsel' : ''}`, tekst: String(antall) }) : null);
   if (slipp && lager.kanEndre) gjorSlippbar(b, slipp);
   return el('li', {}, b);
 }
 
+// ---------------------------------------------------------------- sidemenyen (Tilpass menyen, jobb 1166)
+
+let menyOppsett = tomtOppsett();
+let menyRediger = false;
+let egneLister = []; // lister laget på tavla som ikke har jobber ennå (bare i minnet, borte ved utlogging)
+const brukerId = () => hentOkt()?.bruker ?? null;
+// Egne (tomme) lister holdes bare i minnet: navnene kan være kunde- eller stedsnavn og skal ikke ligge i nettleseren.
+function lagreMeny() { lagreOppsett(brukerId(), menyOppsett); }
+function lastMeny() {
+  menyOppsett = lesOppsett(brukerId());
+  egneLister = [];
+}
+
+const initial = (s) => (String(s ?? '').trim()[0] ?? '?').toLocaleUpperCase('nb');
+const lister = () => alleLister([...lager.oppgaver.values()].filter(synlig), egneLister);
+
+function menyPunkt(id, t, v) {
+  const tilG = tilGodkjenning().length;
+  const def = {
+    innboks: { ikon: 'innboks', antall: t.innboks, varsel: t.frigjort > 0 },
+    idag: { ikon: 'idag', antall: t.idag, slipp: (oid) => flyttFrist(oid, idag()) },
+    kommende: { ikon: 'kommende', antall: t.kommende },
+    tavle: { ikon: 'tavle', antall: aapneOppgaverListe().length },
+    skjemaer: harNivaa('kontroller', 'se') ? { ikon: 'skjemaer', antall: tilG || synligeMaler().length, varsel: tilG > 0 } : null,
+    ferdig: { ikon: 'ferdig', antall: t.ferdig },
+    dokumenter: { ikon: 'dokumenter', antall: antallDokumenter() + kundeListe().length }, // + dokumentasjons-PDF per kunde, som «Alle»
+    slettet: lager.kanSlette ? { ikon: 'slettet' } : null,
+  }[id];
+  if (!def) return null;
+  return navKnapp({ ...def, ikon: def.ikon, navn: NAVN[id], valgtNaa: v.type === id, onclick: () => gaaTil({ type: id }), testid: `nav-${id}` });
+}
+
+function redigerRad(id, navn, liste, hvilken, del = false) {
+  const skjult = menyOppsett.skjult.includes(id);
+  const flyttTil = (o) => { menyOppsett[hvilken] = flytt(menyOppsett[hvilken], id, o); lagreMeny(); tegnSide(); };
+  const rad = el('div', { klasse: `rediger-rad${del ? ' del' : ''}${skjult ? ' skjult' : ''}`, draggable: 'true', 'data-meny': id },
+    el('span', { klasse: 'grep', 'aria-hidden': 'true', title: 'Dra for å flytte', tekst: '⋮⋮' }),
+    del ? null : ikon(id),
+    el('span', { klasse: 'navn', tekst: navn }),
+    el('button', { type: 'button', klasse: 'mini', 'aria-label': `Flytt ${navn} opp`, tekst: '▲', disabled: liste.indexOf(id) === 0, onclick: () => flyttTil({ retning: -1 }) }),
+    el('button', { type: 'button', klasse: 'mini', 'aria-label': `Flytt ${navn} ned`, tekst: '▼', disabled: liste.indexOf(id) === liste.length - 1, onclick: () => flyttTil({ retning: 1 }) }),
+    el('button', { type: 'button', klasse: `mini oye${skjult ? ' av' : ''}`, 'aria-label': `${skjult ? 'Vis' : 'Skjul'} ${navn}`, 'data-test': `meny-vis-${id}`, tekst: skjult ? 'Vis' : 'Skjul', onclick: () => {
+      menyOppsett.skjult = skjult ? menyOppsett.skjult.filter((x) => x !== id) : [...menyOppsett.skjult, id];
+      lagreMeny(); tegnSide();
+    } }));
+  rad.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-meny', id); e.dataTransfer.effectAllowed = 'move'; });
+  rad.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('text/x-meny')) { e.preventDefault(); rad.classList.add('slipp'); } });
+  rad.addEventListener('dragleave', () => rad.classList.remove('slipp'));
+  rad.addEventListener('drop', (e) => {
+    e.preventDefault(); rad.classList.remove('slipp');
+    const fra = e.dataTransfer.getData('text/x-meny');
+    if (fra && menyOppsett[hvilken].includes(fra)) { menyOppsett[hvilken] = flytt(menyOppsett[hvilken], fra, { mal: id }); lagreMeny(); tegnSide(); }
+  });
+  return el('li', {}, rad);
+}
+
+function delSeksjon(id, v, t) {
+  const aapne = aapneOppgaverListe();
+  if (id === 'lister') {
+    return el('div', { klasse: 'seksjon', 'data-del': 'lister' }, el('h3', { tekst: 'Lister' }),
+      el('ul', { klasse: 'nav' }, ...lister().map((n) => navKnapp({
+        merke: el('span', { klasse: 'prikk', style: `background:${listeFarge(n)}` }),
+        navn: n, antall: aapne.filter((o) => sammeListe(listeFor(o), n)).length,
+        valgtNaa: v.type === 'liste' && v.navn === n, onclick: () => gaaTil({ type: 'liste', navn: n }),
+        slipp: (oid) => flyttListe(oid, n), testid: `liste-${n}`,
+      }))));
+  }
+  if (id === 'kunder') {
+    return el('div', { klasse: 'seksjon', 'data-del': 'kunder' },
+      el('h3', {}, 'Kunder', lager.kanEndre ? el('button', { type: 'button', id: 'ny-kunde', klasse: 'mini pluss', 'aria-label': 'Ny kunde', title: 'Ny kunde', tekst: '+', onclick: async () => { const k = await kundeDialog(); if (k) gaaTil({ type: 'kunde', id: k.id }); } }) : null),
+      el('ul', { klasse: 'nav' },
+        navKnapp({ ikon: 'kunder', navn: 'Alle kunder', antall: kundeListe().length, valgtNaa: v.type === 'kunder', onclick: () => gaaTil({ type: 'kunder' }), testid: 'nav-alle-kunder' }),
+        ...kundeListe().map((k) => navKnapp({
+          merke: el('span', { klasse: 'bokstav', tekst: initial(k.navn) }),
+          navn: k.adresse ? `${k.navn}, ${k.adresse.split(',')[0]}` : k.navn,
+          antall: antallAapne(k.id), valgtNaa: v.type === 'kunde' && v.id === k.id,
+          onclick: () => gaaTil({ type: 'kunde', id: k.id }), slipp: (oid) => flyttKunde(oid, k.id), testid: `kunde-${k.id}`, toLinjer: true,
+        }))));
+  }
+  return el('div', { klasse: 'seksjon', 'data-del': 'montorer' }, el('h3', { tekst: 'Montører' }),
+    el('ul', { klasse: 'nav' }, ...montorListe().map((m) => navKnapp({
+      merke: el('span', { klasse: 'rund', style: `background:${listeFarge(m.navn)}`, tekst: initial(m.navn) }),
+      navn: m.rolle === 'laerling' ? `${m.navn} (lærling)` : m.navn,
+      antall: aapne.filter((o) => tildeltTil(o) === m.medlem_id).length,
+      valgtNaa: v.type === 'montor' && v.id === m.medlem_id,
+      onclick: () => gaaTil({ type: 'montor', id: m.medlem_id }), slipp: (oid) => flyttMontor(oid, m.medlem_id), testid: `montor-${m.medlem_id}`,
+    }))));
+}
+
 function tegnSide() {
   const t = tellinger();
   const v = visning;
-  $('nav-visninger').replaceChildren(...[
-    navKnapp({ ikon: '📥', navn: 'Innboks', antall: t.innboks, varsel: t.frigjort > 0, valgtNaa: v.type === 'innboks', onclick: () => gaaTil({ type: 'innboks' }), testid: 'nav-innboks' }),
-    navKnapp({ ikon: '📅', navn: 'I dag', antall: t.idag, valgtNaa: v.type === 'idag', onclick: () => gaaTil({ type: 'idag' }), slipp: (id) => flyttFrist(id, idag()), testid: 'nav-idag' }),
-    navKnapp({ ikon: '🗓️', navn: 'Kommende', antall: t.kommende, valgtNaa: v.type === 'kommende', onclick: () => gaaTil({ type: 'kommende' }), testid: 'nav-kommende' }),
-    navKnapp({ ikon: '✅', navn: 'Ferdig siste 7 dager', antall: t.ferdig, valgtNaa: v.type === 'ferdig', onclick: () => gaaTil({ type: 'ferdig' }), testid: 'nav-ferdig' }),
-    lager.kanSlette ? navKnapp({ ikon: '🗑️', navn: 'Slettet (angre)', valgtNaa: v.type === 'slettet', onclick: () => gaaTil({ type: 'slettet' }), testid: 'nav-slettet' }) : null,
-  ].filter(Boolean));
-  const tilG = tilGodkjenning().length;
-  $('nav-dok').replaceChildren(...[
-    harNivaa('kontroller', 'se') ? navKnapp({ ikon: '📝', navn: 'Til godkjenning', antall: tilG, varsel: tilG > 0, valgtNaa: v.type === 'godkjenning', onclick: () => gaaTil({ type: 'godkjenning' }), testid: 'nav-godkjenning' }) : null,
-    harNivaa('kontroller', 'se') ? navKnapp({ ikon: '🗂️', navn: 'Skjemamaler', antall: synligeMaler().length, valgtNaa: v.type === 'maler', onclick: () => gaaTil({ type: 'maler' }), testid: 'nav-maler' }) : null,
-  ].filter(Boolean));
-  $('nav-dok-tittel').hidden = !harNivaa('kontroller', 'se');
-  const aapne = aapneOppgaverListe();
-  $('nav-montorer').replaceChildren(...montorListe().map((m) => navKnapp({
-    ikon: m.rolle === 'laerling' ? '🎓' : '👷',
-    navn: m.rolle === 'laerling' ? `${m.navn} (lærling)` : m.navn,
-    antall: aapne.filter((o) => tildeltTil(o) === m.medlem_id).length,
-    valgtNaa: v.type === 'montor' && v.id === m.medlem_id,
-    onclick: () => gaaTil({ type: 'montor', id: m.medlem_id }),
-    slipp: (id) => flyttMontor(id, m.medlem_id),
-    testid: `montor-${m.medlem_id}`,
-  })));
-  $('nav-kunder').replaceChildren(navKnapp({ ikon: '👥', navn: 'Alle kunder', antall: kundeListe().length, valgtNaa: v.type === 'kunder', onclick: () => gaaTil({ type: 'kunder' }), testid: 'nav-alle-kunder' }),
-    ...kundeListe().map((k) => navKnapp({
-    ikon: '👤',
-    navn: k.adresse ? `${k.navn}, ${k.adresse.split(',')[0]}` : k.navn,
-    antall: antallAapne(k.id),
-    valgtNaa: v.type === 'kunde' && v.id === k.id,
-    onclick: () => gaaTil({ type: 'kunde', id: k.id }),
-    slipp: (id) => flyttKunde(id, k.id),
-    testid: `kunde-${k.id}`,
-  })));
+  $('meny-rediger').hidden = !menyRediger;
+  $('meny-tilpass').hidden = menyRediger;
+  $('hoved').classList.toggle('meny-redigeres', menyRediger);
+  if (menyRediger) {
+    const synligePunkter = menyOppsett.punkter.filter((id) => menyPunkt(id, t, v));
+    $('nav-visninger').replaceChildren(...synligePunkter.map((id) => redigerRad(id, NAVN[id], menyOppsett.punkter, 'punkter')));
+    $('nav-deler').replaceChildren(el('h3', { tekst: 'Deler lenger ned' }),
+      el('ul', { klasse: 'nav' }, ...menyOppsett.deler.map((id) => redigerRad(id, NAVN[id], menyOppsett.deler, 'deler', true))));
+    return;
+  }
+  $('nav-visninger').replaceChildren(...menyOppsett.punkter.filter((id) => !menyOppsett.skjult.includes(id)).map((id) => menyPunkt(id, t, v)).filter(Boolean));
+  $('nav-deler').replaceChildren(...menyOppsett.deler.filter((id) => !menyOppsett.skjult.includes(id)).map((id) => delSeksjon(id, v, t)));
+}
+
+function oppsettMeny() {
+  $('meny-tilpass').addEventListener('click', () => { menyRediger = true; tegnSide(); });
+  $('meny-ferdig').addEventListener('click', () => { menyRediger = false; tegnSide(); vis('Menyen er lagret for deg.', { ms: 3000 }); });
 }
 
 function gruppe(tittel, { klasse = '', dato = null, slipp = null, testid } = {}) {
@@ -319,6 +415,20 @@ function tegnInnhold() {
         { dato: `${d.getDate()}. ${MND_LANG[d.getMonth()]}`, slipp: (id) => flyttFrist(id, d), testid: `dag-${n}` }));
       deler.push(...aapne.filter((o) => sammeDag(frist(o), d)).map(oppgaveRad));
     }
+  } else if (v.type === 'tavle') {
+    tittel = 'Tavle'; under = 'Dra jobbene mellom listene';
+    deler.push(tavle(aapne));
+  } else if (v.type === 'liste') {
+    tittel = v.navn; under = 'liste';
+    const rader = aapne.filter((o) => sammeListe(listeFor(o), v.navn));
+    deler.push(...rader.map(oppgaveRad));
+    if (!rader.length) deler.push(el('div', { klasse: 'tom', tekst: 'Ingen åpne jobber i lista. Dra en jobb hit, eller velg lista i jobben.' }));
+  } else if (v.type === 'skjemaer') {
+    tittel = 'Skjemaer'; under = 'Lag sluttkontroller og andre skjemaer som montørene fyller ut i appen';
+    deler.push(...skjemaerVisning());
+  } else if (v.type === 'dokumenter') {
+    tittel = 'Dokumenter'; under = 'Skjemaer, bilder, tegninger og PDF på kundene';
+    deler.push(...dokumenterVisning());
   } else if (v.type === 'ferdig') {
     tittel = 'Ferdig'; under = 'siste 7 dager';
     const sju = Date.now() - 7 * 864e5;
@@ -338,25 +448,23 @@ function tegnInnhold() {
     tittel = k.navn;
     tegnKundekort(k);
     const fane = v.fane ?? 'oppgaver';
-    deler.push(faner(k, fane));
+    under = 'Kundekort';
+    const ekstra = appFaner(k);
+    deler.push(faner(k, fane, ekstra));
     if (fane === 'skjema') deler.push(...skjemaFane(k));
     else if (fane === 'bilder') deler.push(...bildeFane(k));
     else if (fane === 'tripletex') deler.push(...tripletexFane(k));
+    else if (fane === 'dokumenter') deler.push(...kundeDokumenter(k.id));
+    else if (ekstra.some((e) => e.kode === fane)) deler.push(...appFaneInnhold(k, fane, tegn));
     else {
       const alle = [...lager.oppgaver.values()].filter((o) => o.kunde_id === k.id && synlig(o));
       const ferdige = alle.filter(erFerdig).sort((a, b) => (status(b).tid?.getTime() ?? 0) - (status(a).tid?.getTime() ?? 0));
-      deler.push(gruppe('Åpne oppgaver'), ...alle.filter((o) => !erFerdig(o)).sort(fristSort).map(oppgaveRad));
+      deler.push(gruppe('Åpne jobber'), ...alle.filter((o) => !erFerdig(o)).sort(fristSort).map(oppgaveRad));
       if (ferdige.length) deler.push(gruppe('Ferdige'), ...ferdige.map(oppgaveRad));
     }
   } else if (v.type === 'kunder') {
     tittel = 'Alle kunder'; under = `${kundeListe().length}`;
     deler.push(...kunderVisning(kundeListe()));
-  } else if (v.type === 'godkjenning') {
-    tittel = 'Skjema til godkjenning'; under = 'levert av montørene';
-    deler.push(...godkjenningVisning());
-  } else if (v.type === 'maler') {
-    tittel = 'Skjemamaler'; under = 'bedriftens maler';
-    deler.push(...malerVisning());
   } else if (v.type === 'sok') {
     tittel = 'Søk'; under = `«${sokTekst}»`;
     const q = normaliser(sokTekst);
@@ -365,7 +473,7 @@ function tegnInnhold() {
       .sort((a, b) => Number(erFerdig(a)) - Number(erFerdig(b)) || fristSort(a, b));
     deler.push(gruppe(`Kunder (${kunder.length})`));
     deler.push(...kunder.map((k) => el('div', { klasse: 'rad', 'data-test': 'sok-kunde', onclick: () => gaaTil({ type: 'kunde', id: k.id }) },
-      el('span', { 'aria-hidden': 'true', tekst: '👤' }),
+      ikon('kunde'),
       el('div', { klasse: 'midt' }, el('div', { klasse: 'tekst', tekst: k.navn }), el('div', { klasse: 'under', tekst: k.adresse || '' })),
       el('div', { klasse: 'hoyre' }, el('span', { klasse: 'brikke', tekst: `${antallAapne(k.id)} åpne` })))));
     deler.push(gruppe(`Oppgaver (${oppg.length})`), ...oppg.map(oppgaveRad));
@@ -380,7 +488,9 @@ function tegnInnhold() {
   }
 
   $('tittel').replaceChildren(...[tittel, under ? el('small', { tekst: under }) : null].filter((x) => x != null));
-  $('hjelp-oppgave').hidden = ['kunder', 'godkjenning', 'maler'].includes(v.type) || (v.type === 'kunde' && (v.fane ?? 'oppgaver') !== 'oppgaver');
+  $('hjelp-oppgave').hidden = ['kunder', 'skjemaer', 'dokumenter', 'tavle', 'slettet'].includes(v.type) || (v.type === 'kunde' && (v.fane ?? 'oppgaver') !== 'oppgaver');
+  $('hurtig').hidden = !lager.kanEndre || ['skjemaer', 'dokumenter', 'kunder', 'slettet'].includes(v.type);
+  liste.className = `liste vis-${v.type}`;
   liste.replaceChildren(...deler);
 }
 
@@ -416,10 +526,17 @@ function oppgaveRad(o) {
     disabled: !lager.kanEndre,
     onclick: (e) => { e.stopPropagation(); fullfor(o.id, !erFerdig(o)); },
   });
-  const kundeTekst = k ? `# ${k.navn}${k.adresse ? `, ${k.adresse}` : ''}${synlig(k) ? '' : ' (slettet)'}` : '';
-  rad.append(lager.kanEndre ? el('span', { klasse: 'grep', 'aria-hidden': 'true', title: 'Dra til en kunde, en montør eller en dag', tekst: '⠿' }) : '', hake,
-    el('div', { klasse: 'midt' }, el('div', { klasse: 'tekst', tekst: o.tekst || '(uten tekst)' }), kundeTekst ? el('div', { klasse: 'under', tekst: kundeTekst }) : null),
+  const kundeTekst = k ? `${k.navn}${k.adresse ? `, ${k.adresse}` : ''}${synlig(k) ? '' : ' (slettet)'}` : '';
+  const ln = listeFor(o);
+  const sj = sjekkTelling(lesSjekkliste(o));
+  const notat = String(o.data?.notat ?? '').trim();
+  rad.append(lager.kanEndre ? el('span', { klasse: 'grep', 'aria-hidden': 'true', title: 'Dra til en kunde, en montør, en liste eller en dag', tekst: '⠿' }) : '', hake,
+    el('div', { klasse: 'midt' }, el('div', { klasse: 'tekst', tekst: o.tekst || '(uten tekst)' }),
+      kundeTekst ? el('div', { klasse: 'under', tekst: kundeTekst }) : null,
+      notat ? el('div', { klasse: 'notat-linje', tekst: notat.length > 140 ? `${notat.slice(0, 140)} …` : notat }) : null),
     el('div', { klasse: 'hoyre' },
+      ln ? el('span', { klasse: 'listemerke' }, el('span', { klasse: 'prikk', style: `background:${listeFarge(ln)}` }), ln) : null,
+      sj.alle ? el('span', { klasse: 'sjekk-telling' }, ikon('sjekk', { storrelse: 13 }), `${sj.ferdig}/${sj.alle}`) : null,
       f && !erFerdig(o) ? el('span', { klasse: `frist${forfalt ? ' forfalt' : ''}`, tekst: datoKort(f) }) : null,
       m ? el('span', { tekst: `${m.rolle === 'laerling' ? '🎓' : '👷'} ${m.navn}` }) : el('span', { klasse: 'liten', tekst: '— ikke tildelt' }),
       frigjort(o) ? el('span', { klasse: 'brikke frigjort', tekst: 'Ikke tildelt lenger' }) : null,
@@ -474,6 +591,78 @@ function gjorSlippbar(node, handling) {
   });
 }
 
+async function flyttListe(id, navn) {
+  const o = lager.oppgaver.get(id);
+  const for_ = listeFor(o);
+  if (sammeListe(for_, navn) && !for_ === !navn) return;
+  await gjor(async () => {
+    await endreOppgave(id, { liste: navn });
+    vis(navn ? `Flyttet til «${navn}».` : 'Flyttet til Innboks.', { angre: () => endreOppgave(id, { liste: for_ }) });
+  });
+}
+
+// ---------------------------------------------------------------- tavla (kolonner = lister)
+
+function tavleKort(o) {
+  const k = o.kunde_id ? lager.kunder.get(o.kunde_id) : null;
+  const f = frist(o);
+  const m = tildeltTil(o) ? montor(tildeltTil(o)) : null;
+  const sj = sjekkTelling(lesSjekkliste(o));
+  const notat = String(o.data?.notat ?? '').trim();
+  const kort = el('div', { klasse: `tavlekort${valgt === o.id ? ' valgt' : ''}`, 'data-oppgave': o.id, onclick: () => aapnePanel(o.id) },
+    el('div', { klasse: 'topp-linje' },
+      el('button', { type: 'button', klasse: 'hake', 'aria-label': 'Marker som ferdig', disabled: !lager.kanEndre, onclick: (e) => { e.stopPropagation(); fullfor(o.id, true); } }),
+      el('div', {}, el('div', { klasse: 'tittel', tekst: o.tekst || '(uten tekst)' }),
+        k ? el('div', { klasse: 'under', tekst: k.adresse ? `${k.navn}, ${k.adresse}` : k.navn }) : null)),
+    notat ? el('div', { klasse: 'notat-utdrag', 'data-test': 'notat-utdrag' }, ikon('notat', { storrelse: 13 }), el('span', { tekst: notat.length > 110 ? `${notat.slice(0, 110)} …` : notat })) : null,
+    el('div', { klasse: 'bunn' },
+      f ? el('span', { klasse: `frist${f < idag() ? ' forfalt' : sammeDag(f, idag()) ? ' idag' : ''}`, tekst: datoKort(f) }) : null,
+      sj.alle ? el('span', { klasse: 'sjekk-telling' }, ikon('sjekk', { storrelse: 13 }), `${sj.ferdig}/${sj.alle}`) : null,
+      el('span', { klasse: 'fyll' }),
+      m ? el('span', { klasse: 'rund', style: `background:${listeFarge(m.navn)}`, title: m.navn, tekst: initial(m.navn) }) : el('span', { klasse: 'liten', tekst: 'Ingen montør' })));
+  if (lager.kanEndre) {
+    kort.draggable = true;
+    kort.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-oppgave', o.id); e.dataTransfer.effectAllowed = 'move'; kort.classList.add('drar'); });
+    kort.addEventListener('dragend', () => kort.classList.remove('drar'));
+  }
+  return kort;
+}
+
+function tavle(aapne) {
+  const kolonner = ['', ...lister()];
+  const kol = kolonner.map((n) => {
+    const rader = aapne.filter((o) => (n ? sammeListe(listeFor(o), n) : !listeFor(o)));
+    const k = el('section', { klasse: 'kolonne', 'data-test': `kolonne-${n || 'innboks'}` },
+      el('h2', {}, el('span', { klasse: 'prikk', style: `background:${listeFarge(n)}` }), n || 'Innboks', el('span', { klasse: 'antall', tekst: String(rader.length) })),
+      ...rader.map(tavleKort),
+      rader.length ? null : el('div', { klasse: 'tom', tekst: 'Dra jobber hit' }));
+    if (lager.kanEndre) { k.classList.add('slippbar'); gjorSlippbar(k, (id) => flyttListe(id, n)); }
+    return k;
+  });
+  if (lager.kanEndre) {
+    kol.push(el('button', { type: 'button', klasse: 'kolonne ny-liste', 'data-test': 'lag-liste', tekst: '+ Lag liste', onclick: lagListe }));
+  }
+  return el('div', { klasse: 'tavle' }, ...kol);
+}
+
+function lagListe() {
+  const d = $('dialog');
+  const inp = el('input', { id: 'l-navn', maxlength: '60', autocomplete: 'off', placeholder: 'F.eks. Hemsedal' });
+  const skjema = el('form', { method: 'dialog' }, el('h2', { tekst: 'Ny liste' }),
+    el('label', { for: 'l-navn', tekst: 'Navn' }), inp,
+    el('p', { klasse: 'liten', tekst: 'Lista vises på tavla og i menyen. Dra jobber inn i den – en tom liste blir borte når du logger ut.' }),
+    el('div', { klasse: 'knapper' }, el('button', { type: 'submit', klasse: 'hoved', tekst: 'Lag liste' }),
+      el('button', { type: 'button', klasse: 'knapp', tekst: 'Avbryt', onclick: () => d.close() })));
+  skjema.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = rensListenavn(inp.value);
+    if (!n) return;
+    if (!egneLister.includes(n)) egneLister.push(n);
+    d.close(); tegn();
+  });
+  d.replaceChildren(skjema); d.showModal(); inp.focus();
+}
+
 async function flyttKunde(id, kundeId) {
   const for_ = lager.oppgaver.get(id)?.kunde_id ?? null;
   if (for_ === kundeId) return;
@@ -511,6 +700,10 @@ async function fullfor(id, ferdig) {
 // ---------------------------------------------------------------- panel (en oppgave)
 
 let panelVed = null; // verdiene i skjemaet da panelet ble åpnet (bare det brukeren endrer, sendes)
+let sjekk = []; // sjekklista i panelet (utkast; lagres ved hver endring)
+let sjekkVersjon = ''; // avtrykk av sjekklista fra serveren da panelet ble tegnet
+let sjekkGrunn = []; // lista fra serveren som utkastet bygger på (treveis fletting)
+
 function aapnePanel(id) {
   lukkDokPanel();
   valgt = id;
@@ -518,6 +711,11 @@ function aapnePanel(id) {
   if (!o) return lukkPanel();
   const p = $('panel');
   const les = !lager.kanEndre;
+  const ln = listeFor(o);
+  const listeValg = el('select', { id: 'p-liste', disabled: les },
+    el('option', { value: '', tekst: 'Innboks' }),
+    ...lister().map((n) => el('option', { value: n, tekst: n, selected: !!ln && sammeListe(n, ln) })),
+    les ? null : el('option', { value: '__ny', tekst: '+ Ny liste …' }));
   const kundeValg = el('select', { id: 'p-kunde', disabled: les },
     el('option', { value: '', tekst: 'Ingen kunde' }),
     ...kundeListe().map((k) => el('option', { value: k.id, tekst: k.adresse ? `${k.navn}, ${k.adresse}` : k.navn, selected: k.id === o.kunde_id })));
@@ -528,29 +726,150 @@ function aapnePanel(id) {
     el('option', { value: '', tekst: 'Ikke tildelt' }),
     ...mListe.map((m) => el('option', { value: m.medlem_id, tekst: m.aktiv ? m.navn : `${m.navn} (ikke med lenger)`, selected: m.medlem_id === mId })));
   const f = frist(o);
+  const notat = el('textarea', { id: 'p-notat', disabled: les, placeholder: 'Skriv et notat til jobben … (montøren ser det i appen)', 'data-test': 'p-notat' });
+  notat.value = o.data?.notat ?? '';
+  const k = o.kunde_id ? lager.kunder.get(o.kunde_id) : null;
   const skjema = el('form', { id: 'p-skjema', autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); lagrePanel(id); } },
-    el('label', { for: 'p-tekst', tekst: 'Oppgave' }), el('input', { id: 'p-tekst', value: o.tekst ?? '', disabled: les, required: true }),
-    el('label', { for: 'p-notat', tekst: 'Notat' }), (() => { const t = el('textarea', { id: 'p-notat', disabled: les }); t.value = o.data?.notat ?? ''; return t; })(),
-    el('label', { for: 'p-kunde', tekst: 'Kunde' }), kundeValg,
-    el('label', { for: 'p-montor', tekst: 'Montør' }), montorValg,
-    el('label', { for: 'p-frist', tekst: 'Frist' }), el('input', { id: 'p-frist', type: 'date', value: f ? isoDag(f) : '', disabled: les }),
+    el('div', { klasse: 'jobb-tittel' },
+      el('button', { type: 'button', klasse: `hake stor${erFerdig(o) ? ' ferdig' : ''}`, 'aria-label': erFerdig(o) ? 'Åpne igjen' : 'Marker som ferdig', disabled: les, onclick: () => fullfor(id, !erFerdig(o)).then(() => aapnePanel(id)) }),
+      el('input', { id: 'p-tekst', value: o.tekst ?? '', disabled: les, required: true, 'aria-label': 'Jobb' })),
+    el('label', { for: 'p-notat' }, ikon('notat', { storrelse: 14 }), ' Notat'), notat,
+    el('div', { klasse: 'to-kol' },
+      el('div', {}, el('label', { for: 'p-liste', tekst: 'Liste' }), listeValg),
+      el('div', {}, el('label', { for: 'p-frist', tekst: 'Frist' }), el('input', { id: 'p-frist', type: 'date', value: f ? isoDag(f) : '', disabled: les })),
+      el('div', {}, el('label', { for: 'p-montor', tekst: 'Montør' }), montorValg),
+      el('div', {}, el('label', { for: 'p-kunde', tekst: 'Kunde / adresse' }), kundeValg)),
+    k && synlig(k) ? el('button', { type: 'button', klasse: 'knapp lenke-knapp', 'data-test': 'p-aapne-kunde', tekst: 'Åpne kundekort, skjemaer og filer →', onclick: () => gaaTil({ type: 'kunde', id: k.id }) }) : null,
     el('div', { klasse: 'status', id: 'p-status', 'data-test': 'panel-status' }),
-    el('div', { klasse: 'knapper' },
-      les ? null : el('button', { type: 'submit', klasse: 'hoved', tekst: 'Lagre' }),
-      les ? null : el('button', { type: 'button', klasse: 'knapp', id: 'p-ferdig', tekst: erFerdig(o) ? 'Åpne igjen' : 'Ferdig', onclick: () => fullfor(id, !erFerdig(o)).then(() => aapnePanel(id)) }),
-      lager.kanSlette ? el('button', { type: 'button', klasse: 'knapp fare', tekst: 'Slett', onclick: () => slett(id) }) : null));
+    les ? null : el('div', { klasse: 'knapper' }, el('button', { type: 'submit', klasse: 'knapp liten-knapp', tekst: 'Lagre', title: 'Endringer lagres også av seg selv når du går ut av feltet' })));
+  // Lagres av seg selv når et felt er endret (tekstfelt: når du går ut av feltet).
+  skjema.addEventListener('change', async (e) => {
+    if (e.target.id === 'p-liste' && e.target.value === '__ny') {
+      const n = await nyListeNavn();
+      if (!n) { e.target.value = listeFor(lager.oppgaver.get(id)); return; }
+      e.target.prepend(el('option', { value: n, tekst: n }));
+      e.target.value = n;
+    }
+    lagrePanel(id);
+  });
+  sjekk = lesSjekkliste(o);
+  sjekkGrunn = lesSjekkliste(o);
+  sjekkVersjon = JSON.stringify(o.data?.sjekkliste ?? null);
   const opprettet = fraSekunder(o.data?.opprettet);
   p.replaceChildren(
-    el('button', { type: 'button', klasse: 'lenke lukk', tekst: 'Lukk', onclick: lukkPanel }),
-    el('h2', { tekst: 'Oppgave' }),
+    el('div', { klasse: 'panel-topp' },
+      el('span', { klasse: 'listemerke' }, el('span', { klasse: 'prikk', style: `background:${listeFarge(ln)}` }), ln || 'Innboks'),
+      el('button', { type: 'button', klasse: 'lukk-x', 'aria-label': 'Lukk', tekst: '×', onclick: lukkPanel })),
     skjema,
+    el('section', { id: 'p-sjekk', klasse: 'sjekkliste', 'data-test': 'sjekkliste' }),
+    el('div', { klasse: 'knapper bunnknapper' },
+      les || sammeListe(ln, FAKTURA) ? null : el('button', { type: 'button', klasse: 'hoved', 'data-test': 'p-faktura', tekst: 'Klar til fakturering →', onclick: () => flyttListe(id, FAKTURA).then(() => aapnePanel(id)) }),
+      les ? null : el('button', { type: 'button', klasse: 'knapp', id: 'p-ferdig', tekst: erFerdig(o) ? 'Åpne igjen' : 'Marker ferdig', onclick: () => fullfor(id, !erFerdig(o)).then(() => aapnePanel(id)) }),
+      el('button', { type: 'button', klasse: 'knapp', 'data-test': 'p-pdf', tekst: 'Last ned PDF', onclick: () => gjor(async () => {
+        const o2 = lager.oppgaver.get(id); const blob = await lagJobbPdf(o2);
+        const a = el('a', { href: URL.createObjectURL(blob), download: `Jobb – ${(o2.tekst || 'jobb').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60)}.pdf` });
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+      }) }),
+      lager.kanSlette ? el('button', { type: 'button', klasse: 'knapp fare', tekst: 'Slett', onclick: () => slett(id) }) : null),
     ...(opprettet ? [el('p', { klasse: 'liten', tekst: `Laget ${tidKort(opprettet)}` })] : []));
+  tegnSjekk(id);
   panelVed = panelVerdier();
   p.hidden = false;
   $('hoved').classList.add('med-panel');
   oppdaterPanelStatus();
-  document.querySelectorAll('.rad.valgt').forEach((r) => r.classList.remove('valgt'));
-  document.querySelector(`.rad[data-oppgave="${CSS.escape(id)}"]`)?.classList.add('valgt');
+  document.querySelectorAll('.rad.valgt, .tavlekort.valgt').forEach((r) => r.classList.remove('valgt'));
+  document.querySelector(`[data-oppgave="${CSS.escape(id)}"]`)?.classList.add('valgt');
+}
+
+function nyListeNavn() {
+  return new Promise((ferdig) => {
+    const d = $('dialog');
+    const inp = el('input', { id: 'l-navn', maxlength: '60', autocomplete: 'off', placeholder: 'F.eks. Hemsedal' });
+    const skjema = el('form', { method: 'dialog' }, el('h2', { tekst: 'Ny liste' }), el('label', { for: 'l-navn', tekst: 'Navn' }), inp,
+      el('div', { klasse: 'knapper' }, el('button', { type: 'submit', klasse: 'hoved', tekst: 'Lag liste' }),
+        el('button', { type: 'button', klasse: 'knapp', tekst: 'Avbryt', onclick: () => { d.close(); ferdig(null); } })));
+    skjema.addEventListener('submit', (e) => { e.preventDefault(); const n = rensListenavn(inp.value); if (!n) return; d.close(); ferdig(n); });
+    d.replaceChildren(skjema);
+    d.addEventListener('cancel', () => ferdig(null), { once: true });
+    d.showModal(); inp.focus();
+  });
+}
+
+// ---------------------------------------------------------------- sjekklista på jobben (data.sjekkliste)
+
+let sjekkLagrer = Promise.resolve();
+function lagreSjekk(id) {
+  // Øyeblikksbilde nå (ikke når køen kommer fram): et bytte til en annen jobb skal aldri lagre den jobbens liste her.
+  const lokal = sjekk.map((x) => ({ ...x }));
+  const grunn = sjekkGrunn;
+  sjekkLagrer = sjekkLagrer.then(async () => {
+    try {
+      // Endret av en annen på kontoret siden vi hentet? Flett per linje (ingen av endringene går tapt).
+      const server = lesSjekkliste(lager.oppgaver.get(id));
+      const r = await endreOppgave(id, { sjekkliste: rensSjekkliste(flettSjekkliste(grunn, server, lokal)) });
+      if (valgt !== id) return;
+      const resultat = lesSjekkliste(r);
+      const lik = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+      const snap = new Map(lokal.map((x) => [x.id, x]));
+      const naa = new Map(sjekk.map((x) => [x.id, x]));
+      // Nytt grunnlag: linjer som ikke er rørt her siden øyeblikksbildet, regnes som serverens (så serverens versjon vinner neste gang);
+      // linjer endret her etterpå, beholder serverens versjon som grunnlag (så vår endring vinner).
+      // NB: alltid kopier – grunnlaget må aldri dele objekter med utkastet (en avkrysning ville endret begge).
+      sjekkGrunn = resultat.map((x) => ({ ...(naa.has(x.id) && snap.has(x.id) && lik(naa.get(x.id), snap.get(x.id)) ? naa.get(x.id) : x) }));
+      // Linjer som kom fra serveren, legges til lokalt; tegnes når ingen skriver i lista.
+      for (const x of resultat) if (!naa.has(x.id)) sjekk.push({ ...x });
+      sjekkVersjon = JSON.stringify(r?.data?.sjekkliste ?? null);
+      if (!$('p-sjekk')?.contains(document.activeElement)) {
+        sjekk = sjekk.map((x) => (snap.has(x.id) && lik(x, snap.get(x.id)) ? resultat.find((y) => y.id === x.id) ?? (x.tekst.trim() ? null : x) : x)).filter(Boolean).map((x) => ({ ...x }));
+        sjekkGrunn = resultat.map((x) => ({ ...x }));
+        tegnSjekk(id);
+      }
+    } catch (e) { vis(feiltekst(e), { feil: true }); }
+  });
+  return sjekkLagrer;
+}
+
+function tegnSjekk(id, fokus = null) {
+  const boks = $('p-sjekk');
+  if (!boks) return;
+  const les = !lager.kanEndre;
+  const t = sjekkTelling(sjekk);
+  const rader = sjekk.map((x, i) => {
+    const inp = el('input', { value: x.tekst, disabled: les, 'aria-label': x.type === 'overskrift' ? 'Overskrift' : x.type === 'tekst' ? 'Tekst' : 'Sjekkpunkt', 'data-test': 'sjekk-tekst' });
+    inp.addEventListener('input', () => { x.tekst = inp.value; });
+    inp.addEventListener('change', () => lagreSjekk(id));
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sjekk.splice(i + 1, 0, { id: crypto.randomUUID().toLowerCase(), type: x.type === 'overskrift' ? 'punkt' : x.type, tekst: '', ferdig: false });
+        lagreSjekk(id); tegnSjekk(id, i + 1);
+      } else if (e.key === 'Backspace' && !inp.value) {
+        e.preventDefault();
+        sjekk.splice(i, 1); lagreSjekk(id); tegnSjekk(id, Math.max(0, i - 1));
+      }
+    });
+    const boksen = x.type === 'punkt' ? el('input', { type: 'checkbox', checked: x.ferdig, disabled: les, 'aria-label': `Ferdig: ${x.tekst}`, 'data-test': 'sjekk-hake', onchange: (e) => { x.ferdig = e.target.checked; lagreSjekk(id); tegnSjekk(id); } }) : null;
+    return el('li', { klasse: `sjekk-${x.type}${x.ferdig ? ' gjort' : ''}` }, boksen, inp,
+      les ? null : el('button', { type: 'button', klasse: 'fjern', 'aria-label': 'Fjern linjen', tekst: '×', onclick: () => { sjekk.splice(i, 1); lagreSjekk(id); tegnSjekk(id); } }));
+  });
+  const ny = (type) => () => { sjekk.push({ id: crypto.randomUUID().toLowerCase(), type, tekst: '', ferdig: false }); tegnSjekk(id, sjekk.length - 1); };
+  const fraSkjema = harNivaa('kontroller', 'se') && synligeMaler().length && !les
+    ? el('select', { klasse: 'fra-skjema', 'aria-label': 'Sett inn punkter fra skjema', 'data-test': 'sjekk-fra-skjema', onchange: (e) => {
+      const m = lager.maler.get(e.target.value); if (!m) return;
+      sjekk.push(...fraMal(m)); lagreSjekk(id); tegnSjekk(id);
+    } }, el('option', { value: '', tekst: 'Sett inn punkter fra skjema …' }), ...synligeMaler().map((m) => el('option', { value: m.id, tekst: m.navn })))
+    : null;
+  boks.replaceChildren(...[
+    el('div', { klasse: 'sjekk-topp' }, el('h3', { tekst: 'Sjekkliste' }), el('span', { klasse: 'liten', tekst: t.alle ? `${t.ferdig}/${t.alle} ferdig` : '' })),
+    t.alle ? el('div', { klasse: 'fremdrift' }, el('span', { style: `width:${Math.round((t.ferdig / t.alle) * 100)}%` })) : null,
+    el('ul', {}, ...rader),
+    les ? null : el('div', { klasse: 'knapper' },
+      el('button', { type: 'button', klasse: 'knapp liten-knapp', 'data-test': 'sjekk-nytt-punkt', tekst: '+ Sjekkpunkt', onclick: ny('punkt') }),
+      el('button', { type: 'button', klasse: 'knapp liten-knapp', tekst: '+ Tekst', onclick: ny('tekst') }),
+      el('button', { type: 'button', klasse: 'knapp liten-knapp', tekst: '+ Overskrift', onclick: ny('overskrift') }),
+      fraSkjema),
+    les || !sjekk.length ? null : el('p', { klasse: 'liten', tekst: 'Enter = ny linje · Backspace på tom linje sletter den. Sjekklista vises foreløpig ikke i appen.' })].filter(Boolean));
+  if (fokus !== null) boks.querySelectorAll('[data-test="sjekk-tekst"]')[fokus]?.focus();
 }
 
 function oppdaterPanelStatus() {
@@ -560,7 +879,17 @@ function oppdaterPanelStatus() {
   const s = $('p-status');
   if (s) s.textContent = `Status: ${statusTekst(o)}`;
   const b = $('p-ferdig');
-  if (b) b.textContent = erFerdig(o) ? 'Åpne igjen' : 'Ferdig';
+  if (b) b.textContent = erFerdig(o) ? 'Åpne igjen' : 'Marker ferdig';
+  // Sjekklista endret et annet sted (en annen på kontoret): tegnes på nytt når ingen skriver i den.
+  const naa = JSON.stringify(o.data?.sjekkliste ?? null);
+  if (naa !== sjekkVersjon && !$('p-sjekk')?.contains(document.activeElement)) {
+    sjekkVersjon = naa; sjekk = lesSjekkliste(o); sjekkGrunn = lesSjekkliste(o); tegnSjekk(valgt);
+  }
+  // Notatet endret i appen mens panelet er åpent, og ikke rørt her: vis det nye.
+  const n = $('p-notat');
+  if (n && document.activeElement !== n && panelVed && n.value === panelVed.notat && (o.data?.notat ?? '') !== n.value) {
+    n.value = o.data?.notat ?? ''; panelVed.notat = n.value;
+  }
 }
 
 function lukkPanel() {
@@ -568,38 +897,43 @@ function lukkPanel() {
   valgt = null;
   $('panel').hidden = true;
   $('hoved').classList.remove('med-panel');
-  document.querySelectorAll('.rad.valgt').forEach((r) => r.classList.remove('valgt'));
+  document.querySelectorAll('.rad.valgt, .tavlekort.valgt').forEach((r) => r.classList.remove('valgt'));
 }
 
 function panelVerdier() {
-  return { tekst: $('p-tekst').value, notat: $('p-notat').value, kunde: $('p-kunde').value, montor: $('p-montor').value, frist: $('p-frist').value };
+  return { tekst: $('p-tekst').value, notat: $('p-notat').value, kunde: $('p-kunde').value, montor: $('p-montor').value, frist: $('p-frist').value, liste: $('p-liste').value };
 }
 
-let lagrer = false;
-async function lagrePanel(id) {
-  if (lagrer) return;
-  lagrer = true;
-  const knapp = document.querySelector('#p-skjema button[type=submit]');
-  if (knapp) knapp.disabled = true;
-  try {
-    await gjor(async () => {
+// Lagringene går i kø. Hva som er endret, regnes ut med en gang (øyeblikksbilde), så et bytte til en annen jobb
+// mens forrige lagring pågår, verken mister endringen eller sammenligner mot feil jobb (K8).
+let panelKo = Promise.resolve();
+function lagrePanel(id) {
+  if (valgt !== id || !$('p-tekst')) return panelKo;
+  const na = panelVerdier();
+  const v = panelVed ?? {};
+  const e = {};
+  if (na.tekst !== v.tekst) e.tekst = na.tekst;
+  if (na.notat !== v.notat) e.notat = na.notat;
+  if (na.kunde !== v.kunde) e.kundeId = na.kunde || null;
+  if (na.frist !== v.frist) e.frist = fraIsoDag(na.frist);
+  if (na.liste !== v.liste && na.liste !== '__ny') e.liste = na.liste;
+  const montorEndret = na.montor !== v.montor;
+  if (!Object.keys(e).length && !montorEndret) return panelKo;
+  panelVed = na;
+  panelKo = panelKo.then(async () => {
+    const ok = await gjor(async () => {
       // Bare feltene brukeren har endret i panelet: det andre har kanskje montøren endret i mellomtiden (K8).
-      const na = panelVerdier();
-      const v = panelVed ?? {};
-      const e = {};
-      if (na.tekst !== v.tekst) e.tekst = na.tekst;
-      if (na.notat !== v.notat) e.notat = na.notat;
-      if (na.kunde !== v.kunde) e.kundeId = na.kunde || null;
-      if (na.frist !== v.frist) e.frist = fraIsoDag(na.frist);
       if (Object.keys(e).length) await endreOppgave(id, e);
-      if (na.montor !== v.montor) await tildel(id, na.montor || null);
-      panelVed = na;
-      vis('Lagret.', { ms: 3000 });
+      if (montorEndret) await tildel(id, na.montor || null);
+      vis('Lagret.', { ms: 2500 });
+      return true;
     });
-  } finally {
-    lagrer = false;
-    if (knapp) knapp.disabled = false;
-  }
+    // Feilet: feltene regnes som ulagret igjen (neste endring eller «Lagre» prøver på nytt).
+    if (!ok && valgt === id && panelVed === na) panelVed = v;
+    const topp = valgt === id ? document.querySelector('#panel .panel-topp .listemerke') : null;
+    if (ok && topp && 'liste' in e) topp.replaceChildren(el('span', { klasse: 'prikk', style: `background:${listeFarge(na.liste)}` }), na.liste || 'Innboks');
+  });
+  return panelKo;
 }
 
 async function slett(id) {
@@ -614,13 +948,30 @@ async function slett(id) {
 
 function tegnKundekort(k) {
   const kort = $('kundekort');
-  const felt = [['Adresse', k.adresse], ['Telefon', k.telefon], ['E-post', k.epost], ['Notat', k.notater]];
+  const les = !lager.kanEndre;
+  // Feltene endres rett i kortet (som i prototypen) og lagres når du går ut av feltet – bare feltet du endret (K8).
+  const felt = (navn, nokkel, { type = 'text', flerlinje = false, plass = '' } = {}) => {
+    const id = `kk-${nokkel}`;
+    const inp = flerlinje ? el('textarea', { id, disabled: les, placeholder: plass, rows: '2' }) : el('input', { id, type, value: k[nokkel] ?? '', disabled: les, placeholder: plass, autocomplete: 'off', spellcheck: 'false' });
+    if (flerlinje) inp.value = k[nokkel] ?? '';
+    const ved = inp.value;
+    inp.addEventListener('change', () => gjor(async () => {
+      if (inp.value === ved) return;
+      if (nokkel === 'navn' && !inp.value.trim()) { inp.value = ved; throw new Error('Kunden må ha et navn.'); }
+      await endreKunde(k.id, { [nokkel]: inp.value });
+      vis('Kunden er lagret.', { ms: 2500 });
+    }));
+    return el('div', { klasse: `kk-felt${flerlinje ? ' bred' : ''}` }, el('label', { for: id, tekst: navn }), inp);
+  };
   kort.replaceChildren(
-    el('dl', {}, ...felt.flatMap(([n, v]) => [el('dt', { tekst: n }), el('dd', { tekst: v || '–' })])),
-    el('div', { klasse: 'knapper' },
-      lager.kanEndre ? el('button', { type: 'button', klasse: 'knapp', tekst: 'Endre kunde', onclick: () => kundeDialog(k) }) : null,
-      lager.kanSlette ? el('button', { type: 'button', klasse: 'knapp fare', tekst: 'Slett kunde', onclick: () => slettKundeNaa(k) }) : null),
-    ...kundeTillegg(k));
+    el('div', { klasse: 'kk-rutenett' },
+      felt('Navn', 'navn'),
+      felt('Adresse', 'adresse', { plass: 'Legg til adresse' }),
+      felt('Telefon', 'telefon', { type: 'tel', plass: 'Legg til telefon' }),
+      felt('E-post', 'epost', { type: 'email', plass: 'Legg til e-post' }),
+      felt('Notater (vises i appen)', 'notater', { flerlinje: true, plass: 'F.eks. parkering, hvem som er hjemme' })),
+    el('div', { klasse: 'kk-knapper' }, ...kundeTillegg(k), el('span', { klasse: 'fyll' }),
+      lager.kanSlette ? el('button', { type: 'button', klasse: 'knapp fare liten-knapp', tekst: 'Slett kunde', onclick: () => slettKundeNaa(k) }) : null));
   kort.hidden = false;
 }
 
@@ -712,6 +1063,7 @@ function standardFraVisning() {
     kundeId: visning.type === 'kunde' ? visning.id : null,
     medlemId: visning.type === 'montor' ? visning.id : null,
     frist: visning.type === 'idag' ? idag() : null,
+    liste: visning.type === 'liste' ? visning.navn : '',
   };
 }
 
@@ -780,7 +1132,7 @@ async function leggTilNaa(linje) {
   const medlemId = t.montor?.medlem_id ?? std.medlemId;
   const f = t.frist ?? std.frist;
   const ok = await gjor(async () => {
-    const o = await nyOppgave({ tekst: t.tekst, kundeId, frist: f, medlemId });
+    const o = await nyOppgave({ tekst: t.tekst, kundeId, frist: f, medlemId, liste: std.liste });
     if (o.tildelFeil) { vis(`Oppgaven er lagt til, men kunne ikke tildeles: ${feiltekst(o.tildelFeil)}`, { feil: true }); return true; }
     vis(medlemId ? `Lagt til og tildelt ${montor(medlemId)?.navn}. Varsel er sendt.` : 'Lagt til.', {
       angre: async () => { await slettOppgaveAngre(o.id); },
@@ -846,7 +1198,8 @@ async function start() {
   oppsettInnlogging();
   oppsettHurtig();
   oppsettSok();
-  $('ny-kunde').addEventListener('click', async () => { const k = await kundeDialog(); if (k) gaaTil({ type: 'kunde', id: k.id }); });
+  oppsettMeny();
+  settOppSkjemaer(tegn);
   startTidsvakt();
   const o = hentOkt();
   if (o) {

@@ -1,9 +1,10 @@
 // Kundesiden (jobb 1135): faner for oppgaver, skjema, bilder/tegninger og Tripletex; visningene «Alle kunder», «Til godkjenning»
 // og «Skjemamaler»; panel for ett skjema og for en mal; visning av ett bilde med punktene. All tekst med textContent.
+import { ikon } from './ikoner.js';
 import { $, el, vis, gjor, feiltekst, bekreft, tidKort } from './ui.js';
 import { lager, synlig, antallAapne, harNivaa } from './data.js';
 import {
-  PUNKTTYPER, punktType, svarFor, navnPaa, antallAvvik, skjemaStatus, skjemaForKunde, tilGodkjenning, synligeMaler,
+  PUNKTTYPER, punktType, bildePakrevd, svarFor, navnPaa, antallAvvik, skjemaStatus, skjemaForKunde, tilGodkjenning, synligeMaler,
   kanGodkjenne, kanLageMaler, godkjenn, lagreMal, slettMal,
   bilderForKunde, erPdf, bildeKommentar, bildeTid, filAdresse, fil,
   tt, tripletexKoblet, kundeITripletex, kanSende, hentSendinger, sendingerFor, send, kvittering, tripletexFeil,
@@ -128,7 +129,7 @@ async function sendAlt(k) {
 
 // ---------------------------------------------------------------- faner på kunden
 
-export function faner(k, fane) {
+export function faner(k, fane, ekstra = []) {
   const aapne = antallAapne(k.id);
   const skjema = skjemaForKunde(k.id);
   const bilder = bilderForKunde(k.id);
@@ -138,9 +139,11 @@ export function faner(k, fane) {
     onclick: () => kontekst.gaaTil({ type: 'kunde', id: k.id, fane: kode }),
   }, tekst, antall ? el('span', { klasse: `antall${varsel ? ' varsel' : ''}`, tekst: String(antall) }) : null);
   return el('div', { klasse: 'faner', role: 'tablist' },
-    f('oppgaver', 'Oppgaver', aapne),
-    harNivaa('kontroller', 'se') ? f('skjema', 'Skjema', tilG || skjema.length, tilG > 0) : null,
+    f('oppgaver', 'Jobber', aapne),
+    harNivaa('kontroller', 'se') ? f('skjema', 'Skjemaer', tilG || skjema.length, tilG > 0) : null,
+    f('dokumenter', 'Dokumenter', null),
     harNivaa('bilder', 'se') ? f('bilder', 'Bilder og tegninger', bilder.length) : null,
+    ...ekstra.map((e) => f(e.kode, e.tekst, e.antall)),
     tripletexKoblet() ? f('tripletex', 'Sendt til Tripletex', sendingerFor(k.id).filter((s) => s.status === 'sendt').length) : null);
 }
 
@@ -150,7 +153,7 @@ export function skjemaRad(u, { visKunde = false } = {}) {
   const under = [visKunde && k ? `# ${k.navn}` : null, u.sted || null,
     u.levert_tid ? `levert ${tid(u.levert_tid)}${u.levert_av ? ` av ${navnPaa(u.levert_av)}` : ''}` : `startet ${tid(u.laget_tid)}`].filter(Boolean).join(' · ');
   return el('div', { klasse: `rad${aapentSkjema === u.id ? ' valgt' : ''}`, 'data-skjema': u.id, onclick: () => aapneSkjema(u.id) },
-    el('span', { 'aria-hidden': 'true', tekst: '📋' }),
+    ikon('skjemaer'),
     el('div', { klasse: 'midt' }, el('div', { klasse: 'tekst', tekst: u.tittel }), el('div', { klasse: 'under', tekst: under })),
     el('div', { klasse: 'hoyre' },
       a ? el('span', { klasse: 'avvik', tekst: `${a} AVVIK` }) : null,
@@ -221,7 +224,7 @@ export function kunderVisning(kunder) {
   }, `${navn} (${alle.filter(pass[kode]).length})`)));
   const deler = [chips];
   deler.push(...rader.map((i) => el('div', { klasse: 'rad', 'data-test': 'kunde-rad', 'data-kunde': i.k.id, onclick: () => kontekst.gaaTil({ type: 'kunde', id: i.k.id }) },
-    el('span', { 'aria-hidden': 'true', tekst: '👤' }),
+    ikon('kunde'),
     el('div', { klasse: 'midt' }, el('div', { klasse: 'tekst', tekst: i.k.navn }), el('div', { klasse: 'under', tekst: i.k.adresse || '' })),
     el('div', { klasse: 'hoyre' },
       el('span', { klasse: `brikke ${i.aapne ? 'tatt' : 'aapen'}`, tekst: i.aapne ? `${i.aapne} åpne` : 'Ingen åpne' }),
@@ -246,7 +249,7 @@ export function malerVisning() {
   else deler.push(el('p', { klasse: 'liten', tekst: 'Bare installatøren kan lage og endre bedriftens maler.' }));
   const liste = synligeMaler();
   deler.push(...liste.map((m) => el('div', { klasse: `rad${aapenMal === m.id ? ' valgt' : ''}`, 'data-mal': m.id, onclick: () => aapneMal(m.id) },
-    el('span', { 'aria-hidden': 'true', tekst: '🗂️' }),
+    ikon('skjemaer'),
     el('div', { klasse: 'midt' }, el('div', { klasse: 'tekst', tekst: m.navn }), el('div', { klasse: 'under', tekst: [flertall((m.punkter ?? []).length, 'punkt', 'punkter'), m.beskrivelse].filter(Boolean).join(' · ') })),
     el('div', { klasse: 'hoyre' }, el('span', { klasse: 'liten', tekst: `endret ${tid(m.endret_tid)}` })))));
   if (!liste.length) deler.push(el('div', { klasse: 'tom', tekst: 'Bedriften har ingen skjemamaler ennå.' }));
@@ -358,6 +361,9 @@ function punktVisning(u, p, nr) {
   } else if ((sv?.bilder ?? []).length) {
     li.append(el('div', { klasse: 'liten', tekst: 'Bildet er ikke synket til serveren ennå.' }));
   }
+  // «Bilde påkrevd» (jobb 1166): eldre apper krever ikke bildet, så kontoret ser det her før godkjenning.
+  if (bildePakrevd(p) && !(sv?.bilder ?? []).length) li.append(el('div', { klasse: 'svar avvik', 'data-test': 'mangler-pakrevd-bilde', tekst: 'Påkrevd bilde mangler' }));
+  else if (bildePakrevd(p)) li.append(el('div', { klasse: 'liten', tekst: 'Bilde påkrevd ✓' }));
   if (sv?.svart_av || sv?.enhet_tid) li.append(el('div', { klasse: 'liten', tekst: [navnPaa(sv.svart_av), tid(sv.enhet_tid)].filter(Boolean).join(' · ') }));
   return li;
 }

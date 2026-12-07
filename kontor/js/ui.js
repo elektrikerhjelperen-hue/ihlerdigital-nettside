@@ -10,6 +10,8 @@ export function el(tag, attr = {}, ...barn) {
     if (k === 'klasse') e.className = v;
     else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
     else if (k === 'tekst') e.textContent = v;
+    // CSP (style-src 'self') stopper style-attributter: sett egenskapene én og én via CSSOM.
+    else if (k === 'style') for (const d of String(v).split(';')) { const i = d.indexOf(':'); if (i > 0) e.style.setProperty(d.slice(0, i).trim(), d.slice(i + 1).trim()); }
     else e.setAttribute(k, v === true ? '' : v);
   }
   for (const b of barn.flat()) if (b != null && b !== false) e.append(b instanceof Node ? b : document.createTextNode(String(b)));

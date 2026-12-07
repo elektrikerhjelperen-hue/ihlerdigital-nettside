@@ -5,7 +5,8 @@ import {
   klone, lik, hentSti, brukEndringer, patchKropp, flettKonflikt, konfliktMerke, sekunder, fraSekunder, dagStart,
 } from './flett.js';
 
-// K6: bare kolonnene som trengs. Aldri rom_id, besok_id, rom, kursfortegnelser eller adgangskoder.
+// K6: bare kolonnene som trengs, aldri adgangskoder. Rom, kursfortegnelser, besøk og beregninger hentes (bare lesing) i appdata.js
+// med KOLONNER_APP (jobb 1166); her aldri rom_id/besok_id på oppgavene.
 // Jobb 1135 (pilot): bilder/PDF på kunden (ikke rommenes bilder) og bedriftens skjema (maler, utfyllinger, svar).
 const KOLONNER = {
   kunde: 'id,navn,adresse,telefon,epost,notater,data,versjon,slettet_tid,endret_tid',
@@ -354,7 +355,7 @@ export const angreSlettKunde = (id) => endre('kunde', id, { slettet_tid: null })
 
 // Oppgaver
 
-export async function nyOppgave({ tekst, kundeId = null, frist: f = null, notat = '', medlemId = null }) {
+export async function nyOppgave({ tekst, kundeId = null, frist: f = null, notat = '', medlemId = null, liste = '' }) {
   if (!tekst.trim()) throw new Error('Oppgaven må ha en tekst.');
   const o = await sett('oppgave', {
     id: nyId(), bedrift_id: lager.bedrift.id, versjon: 1, slettet_tid: null,
@@ -362,6 +363,7 @@ export async function nyOppgave({ tekst, kundeId = null, frist: f = null, notat 
     data: {
       opprettet: sekunder(new Date()), notat, frist: f ? sekunder(dagStart(f)) : null,
       paminnelse: null, varselId: '', utfort: null,
+      ...(liste ? { liste } : {}),
     },
   });
   if (o && medlemId) {
@@ -371,7 +373,7 @@ export async function nyOppgave({ tekst, kundeId = null, frist: f = null, notat 
   return o;
 }
 
-export function endreOppgave(id, { tekst, notat, kundeId, frist: f } = {}) {
+export function endreOppgave(id, { tekst, notat, kundeId, frist: f, liste, sjekkliste } = {}) {
   const e = {};
   if (tekst !== undefined) {
     if (!tekst.trim()) throw new Error('Oppgaven må ha en tekst.');
@@ -380,6 +382,9 @@ export function endreOppgave(id, { tekst, notat, kundeId, frist: f } = {}) {
   if (notat !== undefined) e['data.notat'] = notat;
   if (kundeId !== undefined) e.kunde_id = kundeId || null;
   if (f !== undefined) e['data.frist'] = f ? sekunder(dagStart(f)) : null;
+  // Liste og sjekkliste (jobb 1166): egne nøkler i data, appen beholder dem (ukjente nøkler huskes).
+  if (liste !== undefined) e['data.liste'] = liste || null;
+  if (sjekkliste !== undefined) e['data.sjekkliste'] = sjekkliste;
   return endre('oppgave', id, e);
 }
 

@@ -1,0 +1,26 @@
+/* Appdata på kundekortet (rom, kursfortegnelse, besøk, beregninger). Bare lesing. */
+.app-blokk { margin-bottom: 14px; }
+.rom-rutenett { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; margin: 8px 0 14px; }
+.rom-kort { display: flex; gap: 10px; justify-content: space-between; border: 1px solid var(--linje); background: var(--flate); border-radius: 8px; padding: 10px; }
+.rom-tekst { flex: 1; min-width: 0; }
+.rom-navn { font-weight: 700; margin-bottom: 4px; overflow-wrap: anywhere; }
+.rom-info { display: grid; grid-template-columns: 74px 1fr; gap: 2px 8px; margin: 0 0 6px; font-size: 14px; }
+.rom-info dt { color: var(--gra); }
+.rom-info dd { margin: 0; white-space: pre-wrap; overflow-wrap: break-word; min-width: 0; }
+.rom-kontroller { display: flex; gap: 6px; flex-wrap: wrap; }
+.rom-svg { width: 120px; height: 90px; flex: none; border: 1px solid var(--linje); border-radius: 6px; background: var(--flate); }
+.rom-svg polygon { fill: var(--gul); fill-opacity: .35; stroke: var(--tekst); stroke-width: 1.5; stroke-linejoin: round; }
+.etasje-tegning { margin: 6px 0; }
+.etasje-tegning img { max-width: 100%; border: 1px solid var(--linje); border-radius: 6px; background: #fff; }
+.tabell-rull { overflow-x: auto; margin-top: 8px; }
+.kurs-tabell { border-collapse: collapse; width: 100%; font-size: 14px; }
+.kurs-tabell th, .kurs-tabell td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--linje); white-space: nowrap; }
+.kurs-tabell td:nth-child(2), .kurs-tabell td:nth-child(7) { white-space: normal; min-width: 140px; }
+.kurs-tabell th { color: var(--gra); font-weight: 600; }
+.app-rad { cursor: default; }
+.app-rad:hover { background: none; }
+.beregning-del { margin-top: 8px; }
+.beregning-liste { display: grid; grid-template-columns: minmax(80px, 200px) 1fr; gap: 3px 12px; margin: 2px 0 0; }
+.beregning-liste dt { color: var(--gra); }
+.beregning-liste dd { margin: 0; overflow-wrap: anywhere; }
+.beregning-liste dd.utheva { font-weight: 800; }
