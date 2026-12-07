@@ -713,9 +713,31 @@ button:focus-visible{outline:2px solid #EAB308;outline-offset:2px}
                 </button>
               </sc-for>
               <div style="flex:1"></div>
-              <sc-raw-select value="{{docCust}}" sc-camel-on-change="{{onDocCust}}" aria-label="Filtrer på kunde" style="height:40px; border-radius:10px; border:1px solid #E7E5E0; background:#fff; font-size:14px; color:#18181B; padding:0 8px">
-                <sc-for list="{{custOpts}}" as="o" hint-placeholder-count="5"><option value="{{o.id}}">{{o.name}}</option></sc-for>
-              </sc-raw-select>
+              <div style="position:relative; flex:0 1 300px; min-width:220px">
+                <sc-if value="{{hasDocCust}}" hint-placeholder-val="{{ false }}">
+                  <div style="display:flex; align-items:center; gap:8px; height:40px; padding:0 6px 0 12px; border-radius:10px; border:1px solid #EAB308; background:#FFF8D6; box-sizing:border-box">
+                    <span style="flex:1; min-width:0; font-size:14px; font-weight:600; color:#18181B; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{docCustName}}</span>
+                    <button type="button" sc-camel-on-click="{{clearDocCust}}" aria-label="Fjern kundefilter" style="width:28px; height:28px; border:0; border-radius:7px; background:transparent; cursor:pointer; font-size:16px; color:#52525B">×</button>
+                  </div>
+                </sc-if>
+                <sc-if value="{{noDocCust}}" hint-placeholder-val="{{ true }}">
+                  <label style="position:relative; display:flex; align-items:center">
+                    <span style="position:absolute; left:10px; display:flex; color:#A1A1AA"><svg width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span>
+                    <input value="{{docQ}}" sc-camel-on-change="{{onDocQ}}" sc-camel-on-key-down="{{docQKey}}" placeholder="Søk kunde eller dokument" aria-label="Søk kunde eller dokument" style="width:100%; box-sizing:border-box; height:40px; padding:0 12px 0 32px; border-radius:10px; border:1px solid #E7E5E0; background:#fff; font-size:14px; color:#18181B">
+                  </label>
+                  <sc-if value="{{showDocSug}}" hint-placeholder-val="{{ false }}">
+                    <div style="position:absolute; z-index:20; top:44px; left:0; right:0; background:#fff; border:1px solid #E7E5E0; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.12); padding:6px">
+                      <sc-for list="{{docSug}}" as="o" hint-placeholder-count="3">
+                        <button type="button" sc-camel-on-click="{{o.pick}}" style="width:100%; display:flex; align-items:center; gap:10px; min-height:40px; padding:0 8px; border:0; border-radius:8px; background: {{o.bg}}; cursor:pointer; text-align:left; color:#18181B; font-size:14px">
+                          <span style="width:24px; height:24px; border-radius:7px; background:#E4E4E7; color:#3F3F46; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center">{{o.initial}}</span>
+                          <span style="flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{o.name}}</span>
+                          <span style="font-size:12px; color:#52525B">{{o.count}} filer</span>
+                        </button>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                </sc-if>
+              </div>
               <button type="button" sc-camel-on-click="{{uploadHere}}" style="height:40px; padding:0 14px; border-radius:10px; border:0; background:#FFD60A; font-size:14px; font-weight:700; cursor:pointer; color:#18181B">Last opp</button>
             </div>
             <sc-if value="{{showDocRows}}" hint-placeholder-val="{{ true }}">
@@ -870,7 +892,7 @@ class Component extends DCLogic {
     this.state = {
       view: 'board', sel: 'k2', who: '', q: '', quick: '', dragId: null, overCol: null, newList: '',
       showSync: false, toast: null, focusId: null, tplSel: 't1', tplItem: '',
-      custTab: 'jobs', docFolder: 'alle', docCust: '',
+      custTab: 'jobs', docFolder: 'alle', docCust: '', docQ: '', docSugI: 0,
       editMenu: false, menuDrag: null, menuOver: null,
       ...this.lastMeny(),
       customers: [
@@ -1141,7 +1163,13 @@ class Component extends DCLogic {
         pick: () => this.setState({ custTab: x[0] })
       }));
     }
-    const dc = s.docs.filter((f) => !s.docCust || f.cust === s.docCust);
+    const dq = (s.docQ || '').trim().toLowerCase();
+    const custLbl = (id) => { const c = s.customers.find((x) => x.id === id); return c ? c.label : ''; };
+    const dc = s.docs.filter((f) => (!s.docCust || f.cust === s.docCust) && (!dq || f.name.toLowerCase().indexOf(dq) >= 0 || custLbl(f.cust).toLowerCase().indexOf(dq) >= 0));
+    const sugC = dq ? s.customers.filter((c) => (c.label + ' ' + (c.address || '') + ' ' + (c.contact || '')).toLowerCase().indexOf(dq) >= 0).slice(0, 6) : [];
+    const velgKunde = (id) => this.setState({ docCust: id, docQ: '', docSugI: 0 });
+    const docSug = sugC.map((c, i) => ({ name: c.label, initial: c.label.charAt(0), count: s.docs.filter((f) => f.cust === c.id).length,
+      bg: i === (s.docSugI || 0) ? '#FFF1A8' : 'transparent', pick: () => velgKunde(c.id) }));
     const folders = [['alle', 'Alle'], ['sluttkontroll', 'Sluttkontroller'], ['skjema', 'Skjemaer'], ['filer', 'Andre filer'], ['bilder', 'Bilder']].map((x) => ({
       name: x[1], count: x[0] === 'alle' ? dc.length : dc.filter((f) => f.folder === x[0]).length,
       bg: s.docFolder === x[0] ? '#FFF1A8' : '#fff', bc: s.docFolder === x[0] ? '#EAB308' : '#E7E5E0',
@@ -1328,6 +1356,16 @@ class Component extends DCLogic {
       folders: folders, docRows: docRows, docsEmpty: docRows.length === 0,
       showDocRows: s.docFolder !== 'bilder', showDocImgs: s.docFolder === 'bilder', docImgs: docRows,
       docCust: s.docCust, onDocCust: (e) => this.setState({ docCust: e.target.value }), custOpts: custOpts,
+      docQ: s.docQ, onDocQ: (e) => this.setState({ docQ: e.target.value, docSugI: 0 }),
+      docQKey: (e) => {
+        if (e.key === 'ArrowDown') { e.preventDefault(); this.setState({ docSugI: Math.min((s.docSugI || 0) + 1, Math.max(sugC.length - 1, 0)) }); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); this.setState({ docSugI: Math.max((s.docSugI || 0) - 1, 0) }); }
+        else if (e.key === 'Enter' && sugC.length) { e.preventDefault(); velgKunde(sugC[s.docSugI || 0].id); }
+        else if (e.key === 'Escape') this.setState({ docQ: '' });
+      },
+      showDocSug: sugC.length > 0, docSug: docSug,
+      hasDocCust: !!s.docCust, noDocCust: !s.docCust, docCustName: custLbl(s.docCust),
+      clearDocCust: () => this.setState({ docCust: '' }),
       uploadHere: () => {
         const f = s.docFolder === 'alle' ? 'filer' : s.docFolder;
         this.addDoc({ name: f === 'bilder' ? 'Nytt bilde' : 'Ny fil.pdf', type: f === 'bilder' ? 'jpg' : 'pdf', folder: f, cust: s.docCust }, 'Lastet opp (demo)');
