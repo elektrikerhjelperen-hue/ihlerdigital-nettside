@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<!-- Streng CSP: bare egne filer og Supabase-serveren, ingen tredjepart og ingen sporing. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src https://aqrhxkmywxbwmqhcybng.supabase.co; base-uri 'none'; form-action 'none'; manifest-src 'self'; worker-src 'self'">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Radon">
+<title>Radoninspektøren</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikoner/ikon-192.png">
+<link rel="apple-touch-icon" href="ikoner/apple-touch-icon.png">
+<link rel="stylesheet" href="stil.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<noscript>Radoninspektøren trenger JavaScript.</noscript>
+
+<header class="topp" id="topp" hidden>
+  <div class="merke"><span class="prikk">R</span><span>Radoninspektøren<small id="firmanavn"></small></span></div>
+  <nav class="faner" id="faner" aria-label="Meny"></nav>
+  <span id="testmerke-topp" class="testmerke" hidden>Test</span>
+  <div class="brukermeny">
+    <button type="button" id="meny-knapp" class="menyknapp" aria-haspopup="true" aria-expanded="false" aria-label="Meny"></button>
+    <div id="meny" class="meny" hidden>
+      <div id="meny-hvem" class="meny-hvem"></div>
+      <select id="meny-firma" hidden aria-label="Firma"></select>
+      <button type="button" data-tema-knapp>Lys / mørk</button>
+      <button type="button" id="meny-avvik">Meld avvik</button>
+      <button type="button" id="meny-bil">Bil-modus</button>
+      <button type="button" id="meny-maler" hidden>Sjekklister</button>
+      <button type="button" id="logg-ut">Logg ut</button>
+    </div>
+  </div>
+</header>
+
+<section id="innlogging" class="innlogging" hidden>
+  <div class="boks">
+    <div class="merke stor"><span class="prikk">R</span><span>Radoninspektøren</span></div>
+    <p id="testmerke" class="testmerke" hidden>Testbasen – bare oppdiktede data</p>
+    <p id="ut-melding" class="info" hidden></p>
+    <form id="skjema-epost" autocomplete="on">
+      <label for="epost">E-post</label>
+      <input id="epost" type="email" autocomplete="email" inputmode="email" required>
+      <button type="submit" class="knapp gul stor-knapp">Send kode</button>
+    </form>
+    <form id="skjema-kode" hidden>
+      <label for="kode">Kode fra e-posten</label>
+      <input id="kode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required>
+      <button type="submit" class="knapp gul stor-knapp">Logg inn</button>
+      <button type="button" id="ny-epost" class="lenke">Annen e-post</button>
+    </form>
+    <p id="inn-feil" class="feiltekst" role="alert" hidden></p>
+    <button type="button" class="lenke" data-tema-knapp>Lys / mørk</button>
+  </div>
+</section>
+
+<main id="hoved" hidden>
+  <section id="vis-kalender" class="visning"></section>
+  <section id="vis-kunder" class="visning"></section>
+  <section id="vis-mindag" class="visning"></section>
+  <section id="vis-tilbud" class="visning"></section>
+  <section id="vis-ansatte" class="visning"></section>
+  <section id="vis-bil" class="visning"></section>
+  <section id="vis-maler" class="visning"></section>
+  <section id="vis-oversikt" class="visning"></section>
+  <section id="vis-avvik" class="visning"></section>
+  <section id="vis-firma" class="visning"></section>
+  <section id="vis-ingen" class="visning"></section>
+</main>
+
+<nav class="bunnmeny" id="bunnmeny" aria-label="Meny" hidden></nav>
+
+<dialog id="dialog-avtale" class="dialog"></dialog>
+<dialog id="dialog-skjema" class="dialog"></dialog>
+<dialog id="dialog-tilbud" class="dialog stor-dialog"></dialog>
+<dialog id="dialog-sjekk" class="dialog stor-dialog"></dialog>
+<dialog id="dialog-bilde" class="dialog bildedialog"></dialog>
+<dialog id="dialog-avvik" class="dialog avvikdialog"></dialog>
+<dialog id="dialog-bekreft" class="dialog liten-dialog"></dialog>
+<div id="melding" class="toast" role="status" hidden></div>
+</body>
+</html>

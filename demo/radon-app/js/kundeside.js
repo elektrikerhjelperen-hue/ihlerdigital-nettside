@@ -1,0 +1,70 @@
+// Kundens side: åpner tilbudet fra lenken (t.html#nøkkel) uten innlogging, viser det og lar kunden trykke «Godta».
+// Bare den offentlige nøkkelen brukes; serveren gir bare tilbudet som hører til nøkkelen (radon_kundetilbud).
+// Ingenting lagres i nettleseren.
+import { SERVER } from './config.js';
+import { $, el, bekreft, vis as melding } from './ui.js';
+import { tilbudArk, arkData, pdfKnapp } from './tilbudvis.js';
+import { datoNorsk } from './tilbudlogikk.js';
+
+const token = location.hash.replace(/^#/, '').trim().toLowerCase();
+
+async function rpc(navn, p) {
+  const r = await fetch(`${SERVER.url}/rest/v1/rpc/${navn}`, {
+    method: 'POST', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+    headers: { apikey: SERVER.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify(p),
+  });
+  const t = await r.text();
+  const data = t ? JSON.parse(t) : null;
+  if (!r.ok) { const e = new Error(data?.message ?? `HTTP ${r.status}`); e.kode = data?.code; throw e; }
+  return data;
+}
+
+function vis(t) {
+  const hoved = $('kunde');
+  if (!t) {
+    hoved.replaceChildren(el('div', { klasse: 'kort midtboks' }, el('h1', { tekst: 'Fant ikke tilbudet' }), el('p', { klasse: 'muted', tekst: 'Sjekk lenken, eller kontakt firmaet.' })));
+    return;
+  }
+  document.title = `Tilbud ${t.nummer} – ${t.firma_navn}`;
+  const data = arkData(t, { lenke: location.href });
+  let topp;
+  if (t.status === 'akseptert') {
+    topp = el('div', { klasse: 'kvittering', id: 'godtatt' }, el('b', { tekst: '✓ Tilbudet er godtatt' }),
+      el('span', { tekst: `${datoNorsk(t.akseptert_tid)}. ${t.firma_navn} tar kontakt for å avtale tid.` }));
+  } else if (t.utlopt) {
+    topp = el('div', { klasse: 'varsel', tekst: `Tilbudet gikk ut ${datoNorsk(t.gyldig_til)}. Kontakt ${t.firma_navn} for et nytt.` });
+  } else {
+    topp = el('button', {
+      type: 'button', klasse: 'knapp gul stor-knapp', id: 'godta', tekst: 'Godta tilbudet',
+      onclick: async (ev) => {
+        const knapp = ev.currentTarget;
+        if (!await bekreft('Godta tilbudet?', `${t.firma_navn} får beskjed og tar kontakt for å avtale tid.`, 'Godta', 'Avbryt')) return;
+        knapp.disabled = true;
+        try { vis(await rpc('radon_godta_tilbud', { p_token: token })); } catch (e) {
+          melding(e.message === 'tilbudet er utløpt' ? 'Tilbudet er utløpt.' : 'Det gikk ikke. Prøv igjen.', { feil: true });
+          knapp.disabled = false;
+        }
+      },
+    });
+  }
+  hoved.replaceChildren(
+    el('div', { klasse: 'kundetopp' }, el('span', { klasse: 'prikk', tekst: (t.firma_navn ?? 'R')[0] }), el('b', { tekst: t.firma_navn })),
+    SERVER.test ? el('p', { klasse: 'testmerke', tekst: 'Testbasen – bare oppdiktede data' }) : '',
+    topp,
+    tilbudArk(data),
+    el('div', { klasse: 'handlinger' }, pdfKnapp(data, { tekst: 'Last ned PDF' })));
+}
+
+(async () => {
+  let t = null;
+  try { t = /^[0-9a-f]{64}$/.test(token) ? await rpc('radon_kundetilbud', { p_token: token }) : null; } catch (e) {
+    $('kunde').replaceChildren(el('div', { klasse: 'kort midtboks' }, el('h1', { tekst: 'Får ikke kontakt' }),
+      el('button', { type: 'button', klasse: 'knapp gul', tekst: 'Prøv igjen', onclick: () => location.reload() })));
+    console.error(e);
+    return;
+  }
+  vis(t);
+  // «Åpnet» merkes når siden faktisk vises (ikke når en SMS-/chat-app lager forhåndsvisning av lenken).
+  if (t?.status === 'sendt') rpc('radon_merk_apnet', { p_token: token }).catch(() => {});
+})();

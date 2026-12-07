@@ -1,0 +1,82 @@
+// Sjekklister (admin): firmaets mal for sluttkontrollen og befaringssjekklisten. Punkter (avkrysning) og felt (tall/tekst).
+// Endringer gjelder nye lister; utfylte kontroller beholder punktene de ble fylt ut med.
+import { el, vis as melding, feiltekst, bekreft } from './ui.js';
+import { hentMaler, lagreMal } from './data.js';
+import { SLAG, nyId, sjekkMal } from './sjekklogikk.js';
+import { klone, lik } from './flett.js';
+
+const M = { rot: null };
+export function nullstill() { M.rot = null; }
+
+export async function vis(rot) {
+  M.rot = rot;
+  const maler = await hentMaler({ fersk: true });
+  if (!M.rot) return;
+  rot.replaceChildren(
+    el('div', { klasse: 'sidehode' }, el('h1', { tekst: 'Sjekklister' })),
+    el('div', { klasse: 'malgrid' }, ...Object.keys(SLAG).map((slag) => malKort(slag, maler[slag]))));
+}
+
+function malKort(slag, grunnlag) {
+  const mal = klone({ aktiv: grunnlag.aktiv, punkter: grunnlag.punkter, felt: grunnlag.felt });
+  const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+  const punktListe = el('div', { klasse: 'malliste' });
+  const feltListe = el('div', { klasse: 'malliste' });
+  const kort = el('form', { klasse: 'kort malkort', 'data-mal': slag, novalidate: true });
+
+  const tegnPunkter = () => punktListe.replaceChildren(...mal.punkter.map((p, i) => el('div', { klasse: 'malrad' },
+    el('input', { verdi: p.tekst, maxlength: 200, 'aria-label': `Punkt ${i + 1}`, 'data-malpunkt': i, oninput: (e) => { p.tekst = e.target.value; } }),
+    el('button', { type: 'button', klasse: 'knapp lys liten-knapp', 'aria-label': 'Flytt opp', tekst: '↑', disabled: i === 0, onclick: () => { [mal.punkter[i - 1], mal.punkter[i]] = [mal.punkter[i], mal.punkter[i - 1]]; tegnPunkter(); } }),
+    el('button', { type: 'button', klasse: 'knapp lys liten-knapp', 'aria-label': 'Fjern punktet', tekst: '×', onclick: () => { mal.punkter.splice(i, 1); tegnPunkter(); } }))));
+  const tegnFelt = () => feltListe.replaceChildren(...mal.felt.map((f, i) => el('div', { klasse: 'malrad feltrad' },
+    el('input', { verdi: f.navn, maxlength: 60, 'aria-label': `Felt ${i + 1}`, 'data-malfelt': i, oninput: (e) => { f.navn = e.target.value; } }),
+    el('input', { verdi: f.enhet ?? '', maxlength: 12, klasse: 'enhet', placeholder: 'Enhet', 'aria-label': 'Enhet', oninput: (e) => { f.enhet = e.target.value; } }),
+    el('select', { 'aria-label': 'Type', onchange: (e) => { f.type = e.target.value; } },
+      el('option', { value: 'tall', tekst: 'Tall', selected: f.type === 'tall' }), el('option', { value: 'tekst', tekst: 'Tekst', selected: f.type === 'tekst' })),
+    el('button', { type: 'button', klasse: 'knapp lys liten-knapp', 'aria-label': 'Fjern feltet', tekst: '×', onclick: () => { mal.felt.splice(i, 1); tegnFelt(); } }))));
+  tegnPunkter(); tegnFelt();
+
+  const aktiv = el('input', { type: 'checkbox', id: `mal-aktiv-${slag}`, checked: mal.aktiv, disabled: slag === 'sluttkontroll', onchange: (e) => { mal.aktiv = e.target.checked; } });
+
+  kort.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    feil.hidden = true;
+    for (const p of mal.punkter) p.tekst = p.tekst.trim();
+    for (const f of mal.felt) { f.navn = f.navn.trim(); f.enhet = (f.enhet ?? '').trim(); }
+    const m = sjekkMal(mal);
+    if (m) { feil.textContent = m; feil.hidden = false; return; }
+    // Bare feltene som er endret, så en annens samtidige endring i et annet felt ikke overskrives.
+    const felt = Object.fromEntries(['aktiv', 'punkter', 'felt'].filter((k) => !lik(mal[k], grunnlag[k])).map((k) => [k, mal[k]]));
+    if (!Object.keys(felt).length) { melding('Ingen endringer.'); return; }
+    const k = ev.submitter; k.disabled = true;
+    try {
+      const ny = await lagreMal(slag, grunnlag, felt);
+      Object.assign(grunnlag, ny);
+      melding('Lagret. Gjelder nye sjekklister.');
+      await vis(M.rot);
+    } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { k.disabled = false; }
+  });
+
+  kort.append(
+    el('h2', { tekst: SLAG[slag].navn }),
+    el('p', { klasse: 'muted liten', tekst: slag === 'sluttkontroll' ? 'Fylles ut før en montering meldes ferdig.' : 'På befaringer, når den er slått på.' }),
+    slag === 'befaring' ? el('label', { klasse: 'sjekkpunkt', for: `mal-aktiv-${slag}` }, aktiv, el('span', { tekst: 'Bruk befaringssjekkliste' })) : '',
+    el('h3', { tekst: 'Punkter' }), punktListe,
+    el('button', {
+      type: 'button', klasse: 'knapp lys', 'data-nytt-punkt': slag, tekst: '+ Punkt',
+      onclick: () => { mal.punkter.push({ id: nyId(`punkt-${mal.punkter.length + 1}`, mal.punkter.map((p) => p.id)), tekst: '' }); tegnPunkter(); punktListe.querySelector('.malrad:last-child input')?.focus(); },
+    }),
+    el('h3', { tekst: 'Felt (tall og tekst)' }), feltListe,
+    el('button', {
+      type: 'button', klasse: 'knapp lys', tekst: '+ Felt',
+      onclick: () => { mal.felt.push({ id: nyId(`felt-${mal.felt.length + 1}`, mal.felt.map((f) => f.id)), navn: '', enhet: '', type: 'tall' }); tegnFelt(); feltListe.querySelector('.malrad:last-child input')?.focus(); },
+    }),
+    feil,
+    el('div', { klasse: 'handlinger' },
+      el('button', { type: 'submit', klasse: 'knapp gul', 'data-lagre-mal': slag, tekst: 'Lagre' }),
+      el('button', {
+        type: 'button', klasse: 'knapp lys', tekst: 'Angre',
+        onclick: async () => { if (await bekreft('Angre endringene?', '', 'Angre', 'Tilbake')) vis(M.rot); },
+      })));
+  return kort;
+}

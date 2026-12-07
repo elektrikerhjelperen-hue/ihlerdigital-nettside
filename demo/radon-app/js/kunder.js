@@ -1,0 +1,210 @@
+// Kunder: søk, liste, ny kunde, kundens side (endre, avtaler, ring/e-post/naviger).
+import { $, el, vis as melding, feiltekst, bekreft, erIos, debounce, ikon, typeMerke } from './ui.js';
+import { TYPER, klokke, datoKort, fullAdresse, kartLenke, gyldigEpost } from './tid.js';
+import { kanSkrive, erPlanlegger, kanTilbud, hentArkiv, hentKunde, lagreKunde, slettKunde, hentAvtaler, medlem, visningsnavn, farge, KUNDEFELT } from './data.js';
+import { apneAvtale } from './avtaledialog.js';
+import { nyttTilbud } from './tilbudskjema.js';
+import { bildeBoks } from './bilder.js';
+import { sjekklisteBoks } from './sjekkliste.js';
+
+const T = { rot: null, sok: '', ferdige: false, kunde: null, liste: [] };
+
+export function nullstill() { T.rot = null; T.sok = ''; T.ferdige = false; T.kunde = null; T.liste = []; }
+
+export async function vis(rot, { param = [] } = {}) {
+  T.rot = rot;
+  if (param[0]) await visKunde(param[0]);
+  else await visListe();
+}
+
+export async function oppfrisk() {
+  if (!T.rot) return;
+  if (T.kunde) {
+    // Ikke tegn skjemaet på nytt mens noen skriver i det.
+    if (T.rot.querySelector('form.kundeskjema')?.dataset.endret === '1') return;
+    await visKunde(T.kunde.id, { stille: true });
+  } else await fyllListe();
+}
+
+// ---------------------------------------------------------------- liste
+
+async function visListe() {
+  T.kunde = null;
+  const sok = el('input', { type: 'search', klasse: 'sok', id: 'kunde-sok', placeholder: 'Søk navn, adresse, telefon, notat', 'aria-label': 'Søk', verdi: T.sok, enterkeyhint: 'search', autocomplete: 'off' });
+  const filter = el('div', { klasse: 'bryter', role: 'group', 'aria-label': 'Vis' },
+    ...[[false, 'Alle'], [true, 'Ferdige jobber']].map(([v, t]) => el('button', {
+      type: 'button', klasse: T.ferdige === v ? 'aktiv' : '', 'aria-pressed': String(T.ferdige === v), 'data-filter': v ? 'ferdige' : 'alle', tekst: t,
+      onclick: (ev) => {
+        T.ferdige = v;
+        for (const b of filter.children) { const p = b === ev.currentTarget; b.classList.toggle('aktiv', p); b.setAttribute('aria-pressed', String(p)); }
+        fyllListe().catch((e) => melding(feiltekst(e), { feil: true }));
+      },
+    })));
+  sok.addEventListener('input', debounce(() => { T.sok = sok.value; fyllListe().catch((e) => melding(feiltekst(e), { feil: true })); }, 200));
+  T.rot.replaceChildren(
+    el('div', { klasse: 'sidehode' },
+      el('h1', { tekst: 'Kunder' }),
+      kanSkrive('kunder') ? el('button', { type: 'button', klasse: 'knapp gul', id: 'ny-kunde', tekst: '+ Ny kunde', onclick: nyKunde }) : ''),
+    el('div', { klasse: 'rad arkivrad' }, sok, filter),
+    el('div', { klasse: 'liste', id: 'kundeliste' }));
+  await fyllListe();
+}
+
+let listeNr = 0;
+async function fyllListe() {
+  const nr = ++listeNr;
+  const rader = await hentArkiv(T.sok.trim(), T.ferdige);
+  if (nr !== listeNr || !T.rot || T.kunde) return;
+  T.liste = rader;
+  const boks = T.rot.querySelector('#kundeliste');
+  if (!boks) return;
+  boks.replaceChildren(...(rader.length ? rader.map((k) => el('button', { type: 'button', klasse: 'linje', 'data-kunde': k.id, onclick: () => { location.hash = `kunder/${k.id}`; } },
+    el('div', {}, el('b', { tekst: k.navn }), el('span', { klasse: 'muted', tekst: fullAdresse(k) || ' ' })),
+    el('div', { klasse: 'arkivtall' },
+      k.telefon ? el('span', { klasse: 'muted', tekst: k.telefon }) : '',
+      k.antall_bilder ? el('span', { klasse: 'chip', title: 'Bilder', 'data-antall-bilder': k.antall_bilder }, ikon('kamera'), String(k.antall_bilder)) : '',
+      k.antall_kontroller ? el('span', { klasse: 'chip ok', title: 'Sluttkontroller', 'data-antall-kontroller': k.antall_kontroller }, ikon('sjekk'), String(k.antall_kontroller)) : '')))
+    : [el('p', { klasse: 'muted', tekst: T.sok || T.ferdige ? 'Ingen treff.' : 'Ingen kunder ennå.' })]));
+}
+
+// ---------------------------------------------------------------- skjema (ny og endre)
+
+function kundeFelt(k, skriv) {
+  const f = (navn, lbl, attr = {}) => el('div', {}, el('label', { for: `k-${navn}`, tekst: lbl }),
+    el(navn === 'notat' ? 'textarea' : 'input', { id: `k-${navn}`, name: navn, verdi: k?.[navn] ?? '', disabled: !skriv, ...attr }));
+  return [
+    f('navn', 'Navn', { required: true, maxlength: 160, autocomplete: 'off' }),
+    f('adresse', 'Adresse', { maxlength: 200, autocomplete: 'off' }),
+    el('div', { klasse: 'to-felt' },
+      f('postnr', 'Postnr', { inputmode: 'numeric', maxlength: 4, pattern: '[0-9]{4}', autocomplete: 'off' }),
+      f('poststed', 'Poststed', { maxlength: 80, autocomplete: 'off' })),
+    el('div', { klasse: 'to-felt' },
+      f('telefon', 'Telefon', { type: 'tel', maxlength: 40, autocomplete: 'off' }),
+      f('epost', 'E-post', { type: 'email', maxlength: 200, autocomplete: 'off' })),
+    f('notat', 'Notat', { maxlength: 4000, rows: 3 }),
+  ];
+}
+
+function lesFelt(skjema) {
+  return Object.fromEntries(KUNDEFELT.map((n) => [n, (skjema.querySelector(`[name=${n}]`)?.value ?? '').trim()]));
+}
+
+function sjekkFelt(v) {
+  if (!v.navn) return 'Skriv navn.';
+  if (v.postnr && !/^\d{4}$/.test(v.postnr)) return 'Postnummer er fire siffer.';
+  if (v.epost && !gyldigEpost(v.epost)) return 'Sjekk e-posten.';
+  return '';
+}
+
+function nyKunde() {
+  const d = $('dialog-skjema');
+  const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+  const skjema = el('form', {
+    novalidate: true,
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const v = lesFelt(skjema);
+      const m = sjekkFelt(v);
+      if (m) { feil.textContent = m; feil.hidden = false; return; }
+      const knapp = ev.submitter; knapp.disabled = true;
+      try {
+        const { rad } = await lagreKunde(null, v);
+        d.close();
+        melding('Kunden er lagret.');
+        location.hash = `kunder/${rad.id}`;
+      } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { knapp.disabled = false; }
+    },
+  },
+  el('div', { klasse: 'innhold' }, el('h2', { tekst: 'Ny kunde' }), ...kundeFelt(null, true), feil),
+  el('div', { klasse: 'knapper' },
+    el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Avbryt', onclick: () => d.close() }),
+    el('button', { type: 'submit', klasse: 'knapp gul', tekst: 'Lagre' })));
+  d.replaceChildren(skjema);
+  d.showModal();
+  skjema.querySelector('#k-navn').focus();
+}
+
+// ---------------------------------------------------------------- kundens side
+
+async function visKunde(id, { stille = false } = {}) {
+  const [k, avtaler] = await Promise.all([
+    hentKunde(id),
+    hentAvtaler(new Date(Date.now() - 864e5 * 730), new Date(Date.now() + 864e5 * 730), { kunde: id }).catch(() => []),
+  ]);
+  if (!T.rot) return;
+  if (!k || k.slettet_tid) {
+    T.kunde = null;
+    T.rot.replaceChildren(el('button', { type: 'button', klasse: 'tilbake', tekst: '‹ Kunder', onclick: () => { location.hash = 'kunder'; } }), el('p', { tekst: 'Fant ikke kunden.' }));
+    return;
+  }
+  if (stille && T.kunde && T.kunde.versjon === k.versjon && T.avtaleNokkel === JSON.stringify(avtaler.map((a) => [a.id, a.versjon]))) return;
+  T.kunde = k;
+  T.avtaleNokkel = JSON.stringify(avtaler.map((a) => [a.id, a.versjon]));
+  const skriv = kanSkrive('kunder');
+  const adr = fullAdresse(k);
+  const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+  const skjema = el('form', {
+    klasse: 'kort kundeskjema', novalidate: true,
+    oninput: () => { skjema.dataset.endret = '1'; },
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const v = lesFelt(skjema);
+      const m = sjekkFelt(v);
+      if (m) { feil.textContent = m; feil.hidden = false; return; }
+      const knapp = ev.submitter; knapp.disabled = true; feil.hidden = true;
+      try {
+        const { flettet } = await lagreKunde(T.kunde, v);
+        skjema.dataset.endret = '';
+        melding(flettet ? 'Lagret (flettet med endringer fra en annen).' : 'Lagret.');
+        await visKunde(id);
+      } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { knapp.disabled = false; }
+    },
+  },
+  el('h2', { tekst: 'Kunde' }),
+  ...kundeFelt(k, skriv),
+  feil,
+  skriv ? el('div', { klasse: 'handlinger' },
+    el('button', { type: 'submit', klasse: 'knapp gul', tekst: 'Lagre' }),
+    el('button', {
+      type: 'button', klasse: 'knapp lys', tekst: 'Slett kunde',
+      onclick: async () => {
+        if (!await bekreft('Slette kunden?', k.navn, 'Slett', 'Avbryt', { fare: true })) return;
+        try { await slettKunde(k.id); melding('Kunden er slettet.'); location.hash = 'kunder'; } catch (e) { melding(feiltekst(e), { feil: true }); }
+      },
+    })) : '');
+
+  const naa = Date.now();
+  const kommende = avtaler.filter((a) => a.slutt >= naa);
+  const tidligere = avtaler.filter((a) => a.slutt < naa).reverse();
+  const avtLinje = (a) => el('button', { type: 'button', klasse: 'linje', onclick: async () => { const r = await apneAvtale({ avtale: a }); if (r) await visKunde(id); } },
+    el('div', {}, el('b', { tekst: `${datoKort(a.start)} ${klokke(a.start)}–${klokke(a.slutt)}` }),
+      el('span', { klasse: 'muted' }, el('i', { klasse: 'fargeprikk', stil: { '--c': farge(a.montor_id) } }), `${visningsnavn(medlem(a.montor_id))}${a.ferdig_tid ? ' · ferdig' : ''}`)),
+    typeMerke(a.type, TYPER[a.type].navn));
+
+  T.rot.replaceChildren(
+    el('button', { type: 'button', klasse: 'tilbake', tekst: '‹ Kunder', onclick: () => { location.hash = 'kunder'; } }),
+    el('div', { klasse: 'sidehode' }, el('div', {}, el('h1', { tekst: k.navn }), el('div', { klasse: 'muted', tekst: adr }))),
+    el('div', { klasse: 'handlinger' },
+      kanTilbud() ? el('button', {
+        type: 'button', klasse: 'knapp gul', id: 'kunde-tilbud', tekst: '+ Tilbud',
+        onclick: () => nyttTilbud({ kunde: k }),
+      }) : '',
+      erPlanlegger() ? el('button', {
+        type: 'button', klasse: 'knapp gul', id: 'kunde-ny-avtale', tekst: '+ Ny avtale',
+        onclick: async () => { const r = await apneAvtale({ forslag: { kunde: k } }); if (r?.lagret) await visKunde(id); },
+      }) : '',
+      k.telefon ? el('a', { klasse: 'knapp lys', href: `tel:${k.telefon.replace(/[^\d+]/g, '')}` }, ikon('tlf'), 'Ring') : '',
+      k.epost ? el('a', { klasse: 'knapp lys', href: `mailto:${k.epost}` }, 'E-post') : '',
+      adr ? el('a', { klasse: 'knapp lys', href: kartLenke(adr, erIos()), target: '_blank', rel: 'noopener' }, ikon('naviger'), 'Naviger') : ''),
+    el('div', { klasse: 'kundegrid' },
+      skjema,
+      el('div', { klasse: 'kort' },
+        el('h2', { tekst: 'Avtaler' }),
+        el('div', { klasse: 'avtliste' },
+          ...(kommende.length ? kommende.map(avtLinje) : [el('p', { klasse: 'muted', tekst: 'Ingen avtaler fremover.' })]),
+          ...(tidligere.length ? [el('h3', { klasse: 'muted liten', tekst: 'Tidligere' }), ...tidligere.map(avtLinje)] : [])))),
+    el('div', { klasse: 'kort dokkort', id: 'kunde-dok' },
+      el('h2', { tekst: 'Dokumentasjon' }),
+      sjekklisteBoks(k.id, avtaler, () => visKunde(id, { stille: true })),
+      bildeBoks({ kunde: k.id, kanLeggeInn: skriv })));
+}

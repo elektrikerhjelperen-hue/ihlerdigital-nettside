@@ -1,0 +1,196 @@
+// Oversikt (bare admin): hva som er gjort og ikke gjort denne uka/måneden – store tall, trykk = lista bak tallet.
+// Bare tall per firma og avtale: ingen ansattnavn, ingen posisjon (overvåking av ansatte er ikke lov).
+// Nederst: «Last ned alle data» (zip med regneark, data.json og bildene), laget i nettleseren og aldri lagret på serveren.
+import { el, vis as melding, feiltekst, ikon, bekreft, gjor } from './ui.js';
+import { S, hentOversikt, hentOversiktListe, hentEksport } from './data.js';
+import { hentFil } from './api.js';
+import { TYPER, TYPE_REKKE, datoKort, klokke } from './tid.js';
+import { periode, tekstfiler, bildeliste, zipNavn, GRENSE_STOR, GRENSE_MAKS, mb } from './eksportlogikk.js';
+import { lagZip } from './zip.js';
+
+const O = { rot: null, slag: 'uke', forskyvning: 0, data: null, liste: null, nokkel: '' };
+export function nullstill() { periodeNa = null; E.tekst = ''; O.rot = null; O.slag = 'uke'; O.forskyvning = 0; O.data = null; O.liste = null; O.nokkel = ''; frigi(); }
+
+const urler = new Set();
+function frigi() { for (const u of urler) URL.revokeObjectURL(u); urler.clear(); }
+
+// Perioden regnes ut når den velges og lagres, så tallene og lista bak alltid gjelder samme tidsrom (også over midnatt).
+let periodeNa = null;
+const P = () => (periodeNa ??= periode(O.slag, new Date(), O.forskyvning));
+
+export async function vis(rot) {
+  O.rot = rot;
+  periodeNa = null; // «denne uka» regnes ut på nytt når Oversikt åpnes
+  O.liste = null;
+  await last();
+}
+export const oppfrisk = () => (O.liste ? undefined : last({ stille: true }));
+
+let nr = 0;
+async function last({ stille = false } = {}) {
+  const mitt = ++nr;
+  const p = P();
+  const data = await hentOversikt(p.fra, p.til);
+  if (mitt !== nr || !O.rot) return;
+  const nokkel = JSON.stringify(data);
+  if (stille && nokkel === O.nokkel) return;
+  O.data = data; O.nokkel = nokkel;
+  tegn();
+}
+
+function byttPeriode(slag, forskyvning) { periodeNa = null; O.slag = slag; O.forskyvning = forskyvning; O.liste = null; gjor(last); }
+
+function hode() {
+  const p = P();
+  return [
+    el('div', { klasse: 'sidehode' },
+      el('h1', { tekst: 'Oversikt' }),
+      el('div', { klasse: 'bryter', role: 'group', 'aria-label': 'Periode' },
+        el('button', { type: 'button', klasse: O.slag === 'uke' ? 'aktiv' : '', id: 'o-uke', tekst: 'Uke', onclick: () => byttPeriode('uke', 0) }),
+        el('button', { type: 'button', klasse: O.slag === 'maned' ? 'aktiv' : '', id: 'o-maned', tekst: 'Måned', onclick: () => byttPeriode('maned', 0) }))),
+    el('div', { klasse: 'datonav o-nav' },
+      el('button', { type: 'button', 'aria-label': 'Forrige', tekst: '‹', onclick: () => byttPeriode(O.slag, O.forskyvning - 1) }),
+      el('button', { type: 'button', id: 'o-tittel', tekst: p.tittel, 'aria-label': `${p.tittel}. Trykk for ${O.slag === 'uke' ? 'denne uka' : 'denne måneden'}`, onclick: () => byttPeriode(O.slag, 0) }),
+      el('button', { type: 'button', 'aria-label': 'Neste', tekst: '›', onclick: () => byttPeriode(O.slag, O.forskyvning + 1) })),
+  ];
+}
+
+/** Ett stort tall som kan trykkes (åpner lista bak). */
+function tall(n, navn, liste, klasse = '') {
+  return el('button', {
+    type: 'button', klasse: `flis ${klasse}`, 'data-tall': `${liste.del}:${liste.type ?? ''}:${liste.status ?? ''}`, disabled: n === 0 && liste.del !== 'avvik',
+    onclick: () => (liste.del === 'avvik' ? (location.hash = 'avvik') : visListe({ ...liste, tittel: liste.tittel ?? navn })),
+  }, el('b', { tekst: String(n) }), el('span', { tekst: navn }));
+}
+
+function seksjon(tittel, ...innhold) {
+  return el('section', { klasse: 'o-seksjon' }, el('h2', { tekst: tittel }), ...innhold);
+}
+
+function tegn() {
+  if (!O.rot || !O.data) return;
+  frigi();
+  const d = O.data;
+  const typer = TYPE_REKKE.filter((t) => d.avtaler[t]?.planlagt > 0);
+  const avtaler = typer.length ? typer.map((t) => {
+    const a = d.avtaler[t];
+    const navn = TYPER[t].navn;
+    return el('div', { klasse: 'o-rad', 'data-type': t },
+      el('div', { klasse: 'o-navn' }, ikon(t), el('span', { tekst: navn })),
+      el('div', { klasse: 'fliser tre' },
+        tall(a.planlagt, 'Planlagt', { del: 'avtale', type: t, status: 'planlagt', tittel: `${navn} – planlagt` }),
+        tall(a.ferdig, 'Ferdig', { del: 'avtale', type: t, status: 'ferdig', tittel: `${navn} – ferdig` }, 'gronn'),
+        tall(a.ikke_ferdig, 'Ikke ferdig', { del: 'avtale', type: t, status: 'ikke_ferdig', tittel: `${navn} – ikke ferdig` }, a.ikke_ferdig ? 'rod' : '')));
+  }) : [el('p', { klasse: 'muted', tekst: 'Ingen avtaler i perioden.' })];
+
+  const bilder = d.bilder.siste.map((b) => {
+    const img = el('img', { alt: `Bilde hos ${b.kunde}`, loading: 'lazy' });
+    hentFil(b.sti).then((blob) => { if (!img.isConnected && !O.rot) return; const u = URL.createObjectURL(blob); urler.add(u); img.src = u; }).catch(() => { img.alt = 'Får ikke hentet bildet'; img.classList.add('mangler'); });
+    return el('button', { type: 'button', klasse: 'miniatyr', 'data-bilde': b.id, 'aria-label': `Bilde hos ${b.kunde}`, onclick: () => { location.hash = `kunder/${b.kunde_id}`; } }, img);
+  });
+
+  O.rot.replaceChildren(
+    ...hode(),
+    seksjon('Avtaler', ...avtaler),
+    seksjon('Tilbud', el('div', { klasse: 'fliser tre' },
+      tall(d.tilbud.sendt, 'Sendt', { del: 'tilbud', status: 'sendt', tittel: 'Tilbud sendt' }),
+      tall(d.tilbud.apnet, 'Åpnet', { del: 'tilbud', status: 'apnet', tittel: 'Tilbud åpnet' }),
+      tall(d.tilbud.akseptert, 'Godtatt', { del: 'tilbud', status: 'akseptert', tittel: 'Tilbud godtatt' }, 'gronn'))),
+    seksjon('Sluttkontroll', el('div', { klasse: 'fliser tre' },
+      tall(d.kontroller.utfylt, 'Utfylt', { del: 'kontroll', status: 'utfylt', tittel: 'Sluttkontroll utfylt' }, 'gronn'),
+      tall(d.kontroller.hoppet_over, 'Hoppet over', { del: 'kontroll', status: 'hoppet_over', tittel: 'Sluttkontroll hoppet over' }, d.kontroller.hoppet_over ? 'oransje' : ''))),
+    seksjon('Avvik', el('div', { klasse: 'fliser tre' },
+      tall(d.avvik.apne, 'Åpne nå', { del: 'avvik' }, d.avvik.apne ? 'rod' : ''),
+      tall(d.avvik.meldt, 'Meldt', { del: 'avvik' }))),
+    seksjon(`Bilder (${d.bilder.antall})`,
+      bilder.length ? el('div', { klasse: 'bilderute o-bilder' }, ...bilder) : el('p', { klasse: 'muted', tekst: 'Ingen bilder i perioden.' }),
+      d.bilder.antall > bilder.length ? el('button', { type: 'button', klasse: 'lenke', id: 'o-alle-bilder', tekst: `Vis alle ${d.bilder.antall}`, onclick: () => visListe({ del: 'bilde', tittel: 'Bilder' }) }) : ''),
+    seksjon('Alle data', eksportBoks()));
+}
+
+// ---------------------------------------------------------------- lista bak et tall
+
+async function visListe(l) {
+  const p = P();
+  O.liste = l;
+  const rader = await gjor(() => hentOversiktListe(p.fra, p.til, l.del, l.type ?? null, l.status ?? null));
+  if (!rader || O.liste !== l || !O.rot) return;
+  frigi();
+  O.rot.replaceChildren(
+    el('button', { type: 'button', klasse: 'lenke tilbake', id: 'o-tilbake', tekst: '‹ Oversikten', onclick: () => { O.liste = null; tegn(); scrollTo(0, 0); } }),
+    el('h1', { tekst: `${l.tittel} (${rader.length})` }),
+    el('p', { klasse: 'muted', tekst: p.tittel }),
+    el('div', { klasse: 'liste o-liste', id: 'o-liste' }, ...(rader.length ? rader.map((r) => {
+      const d = new Date(r.dato);
+      return el('button', { type: 'button', klasse: 'linje', 'data-rad': r.id, onclick: () => { location.hash = `kunder/${r.kunde_id}`; } },
+        el('span', { klasse: 'o-dato', tekst: `${datoKort(d)} ${klokke(d)}` }),
+        el('span', { klasse: 'o-kunde' }, el('b', { tekst: r.kunde }), r.adresse ? el('span', { klasse: 'muted liten', tekst: r.adresse }) : ''),
+        el('span', { klasse: `chip o-status ${r.status === 'Ikke ferdig' ? 'rod' : ''}`, tekst: r.status }));
+    }) : [el('p', { klasse: 'muted', tekst: 'Ingen.' })])));
+  scrollTo(0, 0);
+}
+
+// ---------------------------------------------------------------- eksport
+
+// Eksporten kan ta tid (bilder). Tilstanden ligger her, så en ny tegning av oversikten (oppfrisking) ikke mister den.
+const E = { pagar: false, tekst: '' };
+function eksportStatus(t) {
+  E.tekst = t;
+  const s = document.getElementById('eksport-status');
+  if (s) s.textContent = t;
+}
+
+function eksportBoks() {
+  const status = el('p', { klasse: 'muted liten', id: 'eksport-status', role: 'status', tekst: E.tekst });
+  const knapp = el('button', { type: 'button', klasse: 'knapp lys', id: 'eksport', disabled: E.pagar }, ikon('nedlasting'), 'Last ned alle data (zip)');
+  knapp.addEventListener('click', async () => {
+    if (E.pagar) return;
+    E.pagar = true; knapp.disabled = true;
+    try { await eksporter(eksportStatus); } catch (e) { melding(feiltekst(e), { feil: true }); eksportStatus(''); } finally {
+      E.pagar = false;
+      const k = document.getElementById('eksport'); if (k) k.disabled = false;
+    }
+  });
+  return el('div', { klasse: 'eksport' },
+    el('p', { klasse: 'muted', tekst: 'Kunder, avtaler, tilbud, sluttkontroller og avvik som regneark (Excel) og én datafil, pluss alle bildene.' }),
+    knapp, status);
+}
+
+async function eksporter(vis) {
+  const firma = S.firma?.firma_id;
+  const sammeFirma = () => !!firma && S.firma?.firma_id === firma; // logget ut eller byttet firma underveis: avbryt
+  vis('Henter data …');
+  const data = await hentEksport();
+  const bilder = bildeliste(data);
+  const sum = bilder.reduce((n, b) => n + (b.bytes || 0), 0);
+  if (sum > GRENSE_MAKS) throw new Error(`Bildene er ${mb(sum)} – for mye for nettleseren i én zip. Ta kontakt med Ihler Digital for eksport fra serveren.`);
+  if (sum > GRENSE_STOR && !await bekreft('Stor nedlasting', `Bildene er ${mb(sum)}. Det kan ta lang tid og bruke mye mobildata. Fortsette?`, 'Last ned', 'Avbryt')) {
+    vis('');
+    return;
+  }
+  const filer = [];
+  const mangler = [];
+  for (const [i, b] of bilder.entries()) {
+    if (!sammeFirma()) { vis(''); return; }
+    vis(`Henter bilder: ${i + 1} av ${bilder.length} …`);
+    try { filer.push({ navn: b.navn, data: new Uint8Array(await (await hentFil(b.sti)).arrayBuffer()) }); } catch { mangler.push(b.navn); }
+  }
+  const tekster = tekstfiler(data);
+  if (mangler.length) {
+    const les = tekster.find((f) => f.navn === 'LES-MEG.txt');
+    les.tekst += `\r\nDisse bildene kunne ikke hentes (prøv igjen senere):\r\n${mangler.join('\r\n')}\r\n`;
+  }
+  if (!sammeFirma()) { vis(''); return; }
+  vis('Lager zip-fila …');
+  const deler = lagZip([...tekster.map((f) => ({ navn: f.navn, data: f.tekst })), ...filer]);
+  const blob = new Blob(deler, { type: 'application/zip' });
+  const url = URL.createObjectURL(blob);
+  const a = el('a', { href: url, download: zipNavn(S.firma.firma_navn) });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000); // bare i minnet, frigis etter et minutt
+  const ant = ['kunder', 'avtaler', 'tilbud', 'sjekklister', 'avvik'].map((n) => `${data[n].length} ${n}`).join(', ');
+  vis(`Lastet ned: ${ant}, ${filer.length} bilder (${mb(blob.size)}).${mangler.length ? ` ${mangler.length} bilder manglet.` : ''}`);
+  melding(mangler.length ? `Ferdig, men ${mangler.length} bilder kunne ikke hentes.` : 'Eksporten er lastet ned.', { feil: !!mangler.length });
+}

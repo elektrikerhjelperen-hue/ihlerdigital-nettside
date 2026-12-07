@@ -1,0 +1,163 @@
+// Tilbud: oversikt (sendt / åpnet / akseptert / utløper), nytt tilbud med ett trykk («Snakk inn» eller «+ Nytt tilbud»),
+// «Sett opp» for godtatte, og prislisten (bare admin).
+import { $, el, vis as melding, feiltekst, ikon, bekreft } from './ui.js';
+import { erAdmin, erPlanlegger, hentTilbudListe, eksempelPrisliste, lagrePrisvare, medlem, visningsnavn, farge } from './data.js';
+import { kr, status, utloperSnart, STATUS, datoNorsk } from './tilbudlogikk.js';
+import { TYPER, TYPE_REKKE } from './tid.js';
+import { nyttTilbud, apneTilbud, lastVarer, prisliste, kanLytte } from './tilbudskjema.js';
+import { settOppTilbud } from './avtaledialog.js';
+
+const FILTER = [['sendt', 'Sendt'], ['apnet', 'Åpnet'], ['akseptert', 'Akseptert'], ['utloper', 'Utløper']];
+const T = { rot: null, liste: [], filter: null, nokkel: '' };
+
+export function nullstill() { T.rot = null; T.liste = []; T.filter = null; T.nokkel = ''; }
+
+export async function vis(rot) {
+  T.rot = rot;
+  byggRamme();
+  await Promise.all([last(), lastVarerOgEksempel()]);
+}
+
+export const oppfrisk = () => last({ stille: true });
+
+async function lastVarerOgEksempel() {
+  let v = await lastVarer();
+  // Testbasen: tom prisliste får eksempelpriser (serveren gjør det bare på testbasen).
+  if (!v.length && erAdmin()) { if (await eksempelPrisliste().catch(() => 0)) v = await lastVarer(); }
+  return v;
+}
+
+const iFilter = (t, f) => {
+  const s = status(t);
+  if (f === 'akseptert') return s === 'akseptert' || s === 'planlagt';
+  if (f === 'utloper') return utloperSnart(t) || s === 'utlopt';
+  return s === f;
+};
+
+function byggRamme() {
+  T.rot.replaceChildren(
+    el('div', { klasse: 'sidehode' },
+      el('h1', { tekst: 'Tilbud' }),
+      erAdmin() ? el('button', { type: 'button', klasse: 'lenke', id: 'prisliste', tekst: 'Prisliste', onclick: () => prislisteDialog() }) : ''),
+    el('div', { klasse: 'storknapper' },
+      kanLytte() ? el('button', {
+        type: 'button', klasse: 'knapp gul', id: 'tilbud-snakk',
+        // Talegjenkjenningen må startes i samme trykk (nettleserne krever det), så ingen venting før nyttTilbud.
+        onclick: () => apneNy({ lytt: true }),
+      }, ikon('mikrofon'), 'Snakk inn tilbud') : '',
+      el('button', { type: 'button', klasse: `knapp ${kanLytte() ? 'lys' : 'gul'}`, id: 'nytt-tilbud', onclick: () => apneNy({}) }, ikon('pluss'), 'Nytt tilbud')),
+    el('div', { klasse: 'fliser', id: 'tilbud-fliser', role: 'group', 'aria-label': 'Vis' }),
+    el('div', { klasse: 'liste', id: 'tilbudliste' }));
+}
+
+async function apneNy(opts) {
+  await nyttTilbud(opts);
+  await last(); // også ved Avbryt: «Forhåndsvis» har allerede lagret utkastet
+}
+
+async function last({ stille = false } = {}) {
+  const liste = await hentTilbudListe();
+  if (!T.rot) return;
+  const nokkel = JSON.stringify(liste.map((t) => [t.id, t.versjon]));
+  if (stille && nokkel === T.nokkel) return;
+  T.liste = liste; T.nokkel = nokkel;
+  tegn();
+}
+
+function tegn() {
+  const fliser = T.rot.querySelector('#tilbud-fliser');
+  fliser.replaceChildren(...FILTER.map(([f, navn]) => el('button', {
+    type: 'button', klasse: `flis ${f}`, 'aria-pressed': String(T.filter === f), 'data-filter': f,
+    onclick: () => { T.filter = T.filter === f ? null : f; tegn(); },
+  }, el('b', { tekst: String(T.liste.filter((t) => iFilter(t, f)).length) }), el('span', { tekst: navn }))));
+  const vis = T.filter ? T.liste.filter((t) => iFilter(t, T.filter)) : T.liste;
+  T.rot.querySelector('#tilbudliste').replaceChildren(...(vis.length ? vis.map(linje) : [el('p', { klasse: 'muted', tekst: 'Ingen tilbud.' })]));
+}
+
+function linje(t) {
+  const s = status(t);
+  const pakke = t.linjer.find((l) => l.slag === 'pakke') ?? t.linjer[0];
+  const snart = utloperSnart(t);
+  return el('div', { klasse: 'tilbudlinje', 'data-tilbud': t.id, 'data-nummer': String(t.nummer), stil: { '--c': farge(t.laget_av) } },
+    el('button', { type: 'button', klasse: 'linje', onclick: async () => { await apneTilbud(t); await last(); } },
+      el('div', {},
+        el('b', { tekst: t.kunde_navn ?? 'Kunde' }),
+        el('span', { klasse: 'muted', tekst: `${t.nummer} · ${pakke?.navn ?? ''}` }),
+        el('span', { klasse: 'muted liten' }, el('i', { klasse: 'fargeprikk' }), visningsnavn(medlem(t.laget_av)),
+          ['sendt', 'apnet'].includes(s) ? ` · til ${datoNorsk(t.gyldig_til)}` : '')),
+      el('div', { klasse: 'hoyre' },
+        el('b', { tekst: kr(t.sum_ore) }),
+        el('span', { klasse: `status ${s}${snart ? ' snart' : ''}`, tekst: snart && s !== 'utlopt' ? 'Utløper snart' : STATUS[s] }))),
+    s === 'akseptert' && erPlanlegger() ? el('button', {
+      type: 'button', klasse: 'knapp gul sett-opp', tekst: 'Sett opp',
+      onclick: async () => { const a = await settOppTilbud(t); if (a) { melding('Jobben er satt i kalenderen.'); await last(); } },
+    }) : '');
+}
+
+// ---------------------------------------------------------------- prisliste (admin)
+
+function prislisteDialog() {
+  const d = $('dialog-skjema');
+  const tegnListe = () => {
+    const v = prisliste();
+    const rad = (x) => el('button', { type: 'button', klasse: 'linje', onclick: () => vareDialog(x) },
+      el('div', {}, el('b', { tekst: x.navn }), x.beskrivelse ? el('span', { klasse: 'muted', tekst: x.beskrivelse }) : ''),
+      el('b', { tekst: kr(x.pris_ore) }));
+    d.replaceChildren(
+      el('div', { klasse: 'innhold' },
+        el('h2', { tekst: 'Prisliste' }),
+        el('h3', { klasse: 'liten muted', tekst: 'Pakker (fast pris inkl. mva)' }),
+        el('div', { klasse: 'liste' }, ...v.filter((x) => x.slag === 'pakke').map(rad)),
+        el('button', { type: 'button', klasse: 'knapp lys', tekst: '+ Ny pakke', onclick: () => vareDialog({ slag: 'pakke' }) }),
+        el('h3', { klasse: 'liten muted', tekst: 'Tillegg' }),
+        el('div', { klasse: 'liste' }, ...v.filter((x) => x.slag === 'tillegg').map(rad)),
+        el('button', { type: 'button', klasse: 'knapp lys', tekst: '+ Nytt tillegg', onclick: () => vareDialog({ slag: 'tillegg' }) })),
+      el('div', { klasse: 'knapper' }, el('button', { type: 'button', klasse: 'knapp gul', tekst: 'Ferdig', onclick: () => d.close() })));
+  };
+  const vareDialog = (x) => {
+    const ny = !x.id;
+    const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+    const f = (id, lbl, attr) => [el('label', { for: id, tekst: lbl }), el(attr.tag ?? 'input', { id, ...attr, tag: undefined })];
+    const skjema = el('form', {
+      novalidate: true,
+      onsubmit: async (ev) => {
+        ev.preventDefault();
+        const verdi = (id) => skjema.querySelector(`#${id}`)?.value.trim() ?? '';
+        const pris = Math.round(Number(verdi('v-pris').replace(/\s/g, '').replace(',', '.')) * 100);
+        if (!verdi('v-navn')) { feil.textContent = 'Skriv navn.'; feil.hidden = false; return; }
+        if (!Number.isFinite(pris) || pris < 0) { feil.textContent = 'Sjekk prisen.'; feil.hidden = false; return; }
+        const alle = { slag: x.slag, navn: verdi('v-navn'), beskrivelse: verdi('v-beskrivelse'), pris_ore: pris, stikkord: verdi('v-stikkord') };
+        if (x.slag === 'pakke') { alle.avtale_type = verdi('v-type'); alle.varighet_min = Number(verdi('v-varighet')) || null; }
+        const felt = ny ? alle : Object.fromEntries(Object.entries(alle).filter(([k, val]) => k !== 'slag' && val !== (x[k] ?? (k === 'varighet_min' ? null : ''))));
+        try {
+          if (ny || Object.keys(felt).length) await lagrePrisvare(ny ? null : x, felt);
+          await lastVarer(); tegnListe();
+        } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
+      },
+    },
+    el('div', { klasse: 'innhold' },
+      el('h2', { tekst: ny ? (x.slag === 'pakke' ? 'Ny pakke' : 'Nytt tillegg') : x.navn }),
+      ...f('v-navn', 'Navn', { maxlength: 120, verdi: x.navn ?? '', autocomplete: 'off' }),
+      ...f('v-beskrivelse', 'Beskrivelse', { maxlength: 400, verdi: x.beskrivelse ?? '', autocomplete: 'off' }),
+      ...f('v-pris', 'Pris inkl. mva (kr)', { inputmode: 'decimal', verdi: x.pris_ore != null ? String(x.pris_ore / 100).replace('.', ',') : '', autocomplete: 'off' }),
+      x.slag === 'pakke' ? el('div', { klasse: 'to-felt' },
+        el('div', {}, el('label', { for: 'v-type', tekst: 'Jobb i kalenderen' }),
+          el('select', { id: 'v-type' }, ...TYPE_REKKE.map((t) => el('option', { value: t, tekst: TYPER[t].navn, selected: (x.avtale_type ?? 'montering') === t })))),
+        el('div', {}, ...f('v-varighet', 'Minutter', { inputmode: 'numeric', verdi: String(x.varighet_min ?? 240) }))) : '',
+      ...f('v-stikkord', 'Ord som kjennes igjen i tale', { maxlength: 200, verdi: x.stikkord ?? '', autocomplete: 'off' }),
+      feil,
+      ny ? '' : el('button', {
+        type: 'button', klasse: 'lenke fare-lenke', tekst: 'Slett fra prislisten',
+        onclick: async () => {
+          if (!await bekreft(`Slette ${x.navn}?`, '', 'Slett', 'Avbryt', { fare: true })) return;
+          try { await lagrePrisvare(x, { slettet: true }); await lastVarer(); tegnListe(); } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
+        },
+      })),
+    el('div', { klasse: 'knapper' },
+      el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Tilbake', onclick: tegnListe }),
+      el('button', { type: 'submit', klasse: 'knapp gul', tekst: 'Lagre' })));
+    d.replaceChildren(skjema);
+  };
+  tegnListe();
+  d.showModal();
+}

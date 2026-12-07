@@ -1,0 +1,57 @@
+// Bil-modus: rene funksjoner (testes i test/bil.test.mjs). Ingen DOM her.
+import { kr, isoIdag, datoNorsk } from './tilbudlogikk.js';
+
+/** Neste jobb i dag: første som ikke er ferdig og ikke er over. Ellers første som ikke er ferdig. */
+export function nesteJobb(avtaler, na = new Date()) {
+  const igjen = avtaler.filter((a) => !a.ferdig_tid).sort((a, b) => a.start - b.start);
+  return igjen.find((a) => a.slutt > na) ?? igjen[0] ?? null;
+}
+
+const sifre = (s) => String(s ?? '').replace(/\D/g, '').replace(/^47(?=\d{8}$)/, '');
+const enkel = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Hvilken kunde mener brukeren? tolket = { navn, telefon, … } fra tolkTale.
+ * medTlf = treff på telefonnummer, medNavn = treff på navn (fra serveren).
+ * Gir { kunde } (sikker), { valg: [..] } (flere mulige, maks 3) eller { ny: true }.
+ */
+export function finnKunde(tolket, medTlf = [], medNavn = []) {
+  const tlf = sifre(tolket.telefon);
+  if (tlf.length === 8) {
+    const t = medTlf.filter((k) => sifre(k.telefon) === tlf);
+    if (t.length === 1) return { kunde: t[0] };
+    if (t.length > 1) return { valg: t.slice(0, 3) };
+    return { ny: true }; // nytt nummer = ny kunde, selv om noen andre heter det samme
+  }
+  const n = enkel(tolket.navn);
+  if (!n) return { ny: true };
+  const like = medNavn.filter((k) => enkel(k.navn) === n);
+  // Bare helt likt navn velges av seg selv. Delvis likt («Lie» → «Hanne Lie») spør alltid «Hvilken kunde?».
+  if (like.length === 1) return { kunde: like[0] };
+  const ordene = n.split(' ');
+  const delvis = medNavn.filter((k) => { const kn = enkel(k.navn).split(' '); return ordene.every((o) => kn.includes(o)); });
+  const mulige = like.length ? like : delvis;
+  return mulige.length ? { valg: mulige.slice(0, 3) } : { ny: true };
+}
+
+/** SMS med lenken (ett trykk). iOS: sms:NR&body=, ellers sms:NR?body=. */
+export function smsLenke(telefon, tekst, ios = false) {
+  const nr = sifre(telefon);
+  const til = nr.length === 8 ? `+47${nr}` : String(telefon ?? '').replace(/[^\d+]/g, '');
+  return `sms:${til}${ios ? '&' : '?'}body=${encodeURIComponent(tekst)}`;
+}
+
+export const smsTekst = (firmaNavn, lenke) => `Hei! Her er tilbudet fra ${firmaNavn}: ${lenke}`;
+
+/** Henvendelsen legges øverst i kundens notat, med dato. */
+export function henvendelseNotat(gammelt, tekst, idag = isoIdag()) {
+  const ny = `Henvendelse ${datoNorsk(idag)}: ${String(tekst ?? '').replace(/\s+/g, ' ').trim()}`;
+  const g = String(gammelt ?? '').trim();
+  return (g ? `${ny}\n${g}` : ny); // for langt (> 4000) avvises i bil.js, aldri kuttet
+}
+
+/** Det som leses opp før sending. linjer = [{ navn, antall }]. */
+export function tilbudOpplesning(kundeNavn, linjer, sumOre) {
+  const deler = linjer.map((l) => (l.antall > 1 ? `${l.antall} ${l.navn}` : l.navn));
+  return `Tilbud til ${kundeNavn}. ${deler.join(', ')}. Sum ${kr(sumOre).replace(/\s/g, ' ')}.`; // hardt mellomrom → vanlig (for opplesningen)
+}

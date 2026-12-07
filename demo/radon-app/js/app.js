@@ -1,0 +1,297 @@
+// Radoninspektøren: innlogging, firma, meny og visningene. Ren JavaScript, ingen rammeverk.
+import { SERVER } from './config.js';
+import { hentOkt, sendKode, bekreftKode, loggUtServer, vedUtlogget, ApiFeil } from './api.js';
+import { S, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanTilbud, erAdmin, erMontor, visningsnavn, medlem } from './data.js';
+import { $, el, ikon, vis, feiltekst, gjor } from './ui.js';
+import * as kalender from './kalender.js';
+import * as kunder from './kunder.js';
+import * as mindag from './mindag.js';
+import * as ansatte from './ansatte.js';
+import * as tilbud from './tilbud.js';
+import * as bil from './bil.js';
+import * as maler from './maler.js';
+import * as oversikt from './oversikt.js';
+import * as avvik from './avvik.js';
+import { glemBilder } from './bilder.js';
+import { glemMaler } from './data.js';
+
+// Alle har «Min dag» og «Kalender» (kalenderen viser seg selv + dem admin har gitt innsyn i).
+const VISNINGER = {
+  mindag: { navn: 'Min dag', ikon: 'mindag', modul: mindag, synlig: () => true },
+  kalender: { navn: 'Kalender', ikon: 'kalender', modul: kalender, synlig: () => true },
+  tilbud: { navn: 'Tilbud', ikon: 'tilbud', modul: tilbud, synlig: () => kanTilbud() },
+  kunder: { navn: 'Kunder', ikon: 'kunder', modul: kunder, synlig: () => kanSe('kunder') },
+  ansatte: { navn: 'Ansatte', ikon: 'ansatte', modul: ansatte, synlig: () => erAdmin() },
+  oversikt: { navn: 'Oversikt', ikon: 'oversikt', modul: oversikt, synlig: () => erAdmin() },
+  // Avvik: admin ser alle (fra Oversikt), andre sine egne (fra «Meld avvik»). Ingen egen fane.
+  avvik: { navn: 'Avvik', ikon: 'avvik', modul: avvik, synlig: () => true, skjult: true },
+  // Bil-modus: ikke i menyen; slås på i Min dag eller menyen oppe til høyre, og huskes på enheten.
+  bil: { navn: 'Bil-modus', ikon: 'bil', modul: bil, synlig: () => true, skjult: true },
+  // Sjekklister (admin): i menyen oppe til høyre.
+  maler: { navn: 'Sjekklister', ikon: 'sjekk', modul: maler, synlig: () => erAdmin(), skjult: true },
+};
+let aktiv = null;
+let pollTimer = null;
+let oppsettTimer = null;
+
+// ---------------------------------------------------------------- tema
+
+function settTema(t) {
+  const mork = t === 'mork' || (t !== 'lys' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.tema = mork ? 'mork' : 'lys';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#111111');
+}
+function byttTema() {
+  const ny = document.documentElement.dataset.tema === 'mork' ? 'lys' : 'mork';
+  try { localStorage.setItem('ri-tema', ny); } catch { /* */ }
+  settTema(ny);
+}
+
+// ---------------------------------------------------------------- innlogging
+
+let innEpost = '';
+function visInnlogging(melding = '') {
+  stoppTimere();
+  for (const id of ['topp', 'hoved', 'bunnmeny']) $(id).hidden = true;
+  $('innlogging').hidden = false;
+  $('testmerke').hidden = !SERVER.test;
+  $('ut-melding').hidden = !melding;
+  $('ut-melding').textContent = melding;
+  $('skjema-epost').hidden = false;
+  $('skjema-kode').hidden = true;
+  $('inn-feil').hidden = true;
+  $('epost').focus();
+}
+
+function innFeil(e) {
+  $('inn-feil').textContent = e instanceof ApiFeil && e.status === 429 ? 'For mange forsøk. Vent litt og prøv igjen.' : feiltekst(e);
+  $('inn-feil').hidden = false;
+}
+
+function kobleInnlogging() {
+  $('skjema-epost').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const knapp = ev.submitter;
+    knapp.disabled = true;
+    $('inn-feil').hidden = true;
+    try {
+      innEpost = $('epost').value.trim().toLowerCase();
+      await sendKode(innEpost);
+      $('skjema-epost').hidden = true;
+      $('skjema-kode').hidden = false;
+      $('kode').value = '';
+      $('kode').focus();
+    } catch (e) { innFeil(e); } finally { knapp.disabled = false; }
+  });
+  $('skjema-kode').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const knapp = ev.submitter;
+    knapp.disabled = true;
+    $('inn-feil').hidden = true;
+    try {
+      await bekreftKode(innEpost, $('kode').value);
+      await start();
+    } catch (e) {
+      innFeil(e instanceof ApiFeil && (e.status === 400 || e.status === 403) ? new Error('Feil eller utløpt kode.') : e);
+    } finally { knapp.disabled = false; }
+  });
+  $('ny-epost').addEventListener('click', () => visInnlogging());
+}
+
+async function loggUt(melding = '') {
+  await loggUtServer();
+  S.firma = null; S.oppsett = null; S.medlemmer = [];
+  aktiv = null;
+  document.body.classList.remove('bilmodus');
+  bil.settPa(false); // neste som logger inn på samme telefon starter i vanlig visning
+  glemBilder(); glemMaler();
+  for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
+  visInnlogging(melding);
+}
+
+// ---------------------------------------------------------------- meny
+
+function byggMeny() {
+  const synlige = Object.entries(VISNINGER).filter(([, v]) => !v.skjult && v.synlig());
+  const knapp = (navn, v) => el('button', { type: 'button', 'data-vis': navn, onclick: () => { location.hash = navn; } }, ikon(v.ikon), el('span', { tekst: v.navn }));
+  $('faner').replaceChildren(...synlige.map(([n, v]) => knapp(n, v)));
+  $('bunnmeny').replaceChildren(...synlige.map(([n, v]) => knapp(n, v)));
+  $('bunnmeny').hidden = synlige.length < 2;
+  $('firmanavn').textContent = S.firma.firma_navn;
+  const meg = medlem(S.firma.medlem_id);
+  $('meny-hvem').textContent = `${visningsnavn(meg ?? { navn: S.firma.navn, epost: S.oppsett.epost })} · ${S.oppsett.epost}`;
+  const liste = S.oppsett.medlemskap;
+  $('meny-maler').hidden = !erAdmin();
+  $('meny-firma').hidden = liste.length < 2;
+  $('meny-firma').replaceChildren(...liste.map((m) => el('option', { value: m.firma_id, tekst: m.firma_navn, selected: m.firma_id === S.firma.firma_id })));
+}
+
+function lukkMeny() { $('meny').hidden = true; $('meny-knapp').setAttribute('aria-expanded', 'false'); }
+
+function kobleMeny() {
+  $('meny-knapp').append(ikon('meny'));
+  $('meny-knapp').addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('meny').hidden = !$('meny').hidden;
+    $('meny-knapp').setAttribute('aria-expanded', String(!$('meny').hidden));
+  });
+  document.addEventListener('click', (e) => { if (!$('meny').contains(e.target)) lukkMeny(); });
+  $('logg-ut').addEventListener('click', () => { lukkMeny(); loggUt(); });
+  $('meny-bil').addEventListener('click', () => { lukkMeny(); bilModus(true); });
+  $('meny-maler').addEventListener('click', () => { lukkMeny(); location.hash = 'maler'; });
+  $('meny-avvik').addEventListener('click', async () => { lukkMeny(); if (await avvik.meldAvvikDialog() && aktiv === 'avvik') await oppfrisk(); });
+  for (const b of document.querySelectorAll('[data-tema-knapp]')) b.addEventListener('click', () => { byttTema(); lukkMeny(); });
+  $('meny-firma').addEventListener('change', async (e) => {
+    S.firma = S.oppsett.medlemskap.find((m) => m.firma_id === e.target.value) ?? S.firma;
+    lukkMeny();
+    for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
+    glemBilder(); glemMaler();
+    await gjor(async () => { await hentMedlemmer(); byggMeny(); aktiv = null; await visRute(); });
+  });
+}
+
+// ---------------------------------------------------------------- visninger og ruter
+
+function standardVisning({ medBil = true } = {}) {
+  if (medBil && bil.erPa()) return 'bil';
+  return erMontor() ? 'mindag' : 'kalender';
+}
+
+/** Bil-modus på (huskes) / av (tilbake til vanlig visning). */
+export function bilModus(pa) {
+  bil.settPa(pa);
+  location.hash = pa ? 'bil' : standardVisning({ medBil: false });
+}
+
+async function visRute() {
+  if (!S.firma) return;
+  const [navn, ...rest] = location.hash.replace(/^#/, '').split('/');
+  let valgt = VISNINGER[navn]?.synlig() ? navn : standardVisning();
+  if (!valgt) { visSeksjon('ingen'); visIngenTilgang(); return; }
+  if (valgt !== navn) { history.replaceState(null, '', `#${valgt}`); }
+  const ny = valgt !== aktiv;
+  aktiv = valgt;
+  visSeksjon(valgt);
+  document.body.classList.toggle('bilmodus', valgt === 'bil');
+  for (const b of document.querySelectorAll('[data-vis]')) b.classList.toggle('aktiv', b.dataset.vis === valgt);
+  await gjor(() => VISNINGER[valgt].modul.vis($(`vis-${valgt}`), { param: valgt === navn ? rest : [], ny }));
+}
+
+function visSeksjon(navn) {
+  for (const s of document.querySelectorAll('.visning')) s.classList.toggle('aktiv', s.id === `vis-${navn}`);
+}
+
+function visIngenTilgang() {
+  $('vis-ingen').replaceChildren(el('div', { klasse: 'kort midtboks' },
+    el('h1', { tekst: 'Ingen tilgang' }),
+    el('p', { klasse: 'muted', tekst: `Innlogget som ${S.oppsett?.epost ?? ''}.` }),
+    el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Logg ut', onclick: () => loggUt() })));
+}
+
+function visFirmaskjema() {
+  const sek = $('vis-firma');
+  const feil = el('p', { klasse: 'feiltekst', hidden: true });
+  const skjema = el('form', {
+    klasse: 'kort midtboks',
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      const knapp = ev.submitter; knapp.disabled = true; feil.hidden = true;
+      try {
+        await lagFirma(skjema.querySelector('#firma-navn').value.trim(), skjema.querySelector('#mitt-navn').value.trim());
+        await start();
+        location.hash = 'ansatte';
+      } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { knapp.disabled = false; }
+    },
+  },
+  el('h1', { tekst: 'Nytt firma' }),
+  el('label', { for: 'firma-navn', tekst: 'Firmanavn' }), el('input', { id: 'firma-navn', required: true, maxlength: 120, autocomplete: 'organization' }),
+  el('label', { for: 'mitt-navn', tekst: 'Ditt navn' }), el('input', { id: 'mitt-navn', required: true, maxlength: 80, autocomplete: 'name' }),
+  feil,
+  el('button', { type: 'submit', klasse: 'knapp gul stor-knapp', tekst: 'Lag firma' }),
+  el('button', { type: 'button', klasse: 'lenke', tekst: 'Logg ut', onclick: () => loggUt() }));
+  sek.replaceChildren(skjema);
+  visSeksjon('firma');
+  skjema.querySelector('#firma-navn').focus();
+}
+
+// ---------------------------------------------------------------- oppfrisking
+
+function stoppTimere() {
+  clearInterval(pollTimer); clearInterval(oppsettTimer);
+  pollTimer = null; oppsettTimer = null;
+}
+
+/** Ny henting av det som vises (andres endringer) hvert 15. sekund og når appen kommer fram igjen. */
+async function oppfrisk() {
+  if (!aktiv || document.hidden) return;
+  if (document.querySelector('dialog[open]') || document.body.classList.contains('drar-pagar')) return;
+  try { await VISNINGER[aktiv].modul.oppfrisk?.(); } catch (e) { if (!(e instanceof ApiFeil && e.status === 0)) console.error(e); }
+}
+
+/** Tilgangen sjekkes igjen hvert minutt (fjernet ansatt / endret tilgang slår inn uten ny innlogging). */
+async function sjekkTilgang() {
+  const for_ = JSON.stringify(S.firma);
+  try {
+    await hentOppsett();
+  } catch (e) { if (!(e instanceof ApiFeil && e.status === 0)) console.error(e); return; }
+  if (!S.firma) {
+    stoppTimere();
+    $('bunnmeny').hidden = true;
+    $('faner').replaceChildren();
+    aktiv = null;
+    visSeksjon('ingen');
+    visIngenTilgang();
+    return;
+  }
+  if (JSON.stringify(S.firma) !== for_) { await hentMedlemmer(); byggMeny(); aktiv = null; await visRute(); }
+}
+
+// ---------------------------------------------------------------- start
+
+async function start() {
+  $('innlogging').hidden = true;
+  $('hoved').hidden = false;
+  try {
+    await hentOppsett();
+  } catch (e) {
+    if (e instanceof ApiFeil && e.status === 401) { await loggUt('Logg inn igjen.'); return; }
+    $('vis-ingen').replaceChildren(el('div', { klasse: 'kort midtboks' }, el('h1', { tekst: 'Får ikke kontakt' }), el('p', { tekst: feiltekst(e) }),
+      el('button', { type: 'button', klasse: 'knapp gul', tekst: 'Prøv igjen', onclick: () => location.reload() })));
+    visSeksjon('ingen');
+    return;
+  }
+  $('testmerke-topp').hidden = !SERVER.test;
+  if (!S.firma) {
+    $('topp').hidden = true; $('bunnmeny').hidden = true;
+    if (S.oppsett.nye_firma) visFirmaskjema(); else { visSeksjon('ingen'); visIngenTilgang(); }
+    return;
+  }
+  $('topp').hidden = false;
+  await hentMedlemmer();
+  byggMeny();
+  aktiv = null;
+  await visRute();
+  stoppTimere();
+  pollTimer = setInterval(oppfrisk, 15_000);
+  oppsettTimer = setInterval(sjekkTilgang, 60_000);
+}
+
+function init() {
+  let tema = null;
+  try { tema = localStorage.getItem('ri-tema'); } catch { /* */ }
+  settTema(tema);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { let t = null; try { t = localStorage.getItem('ri-tema'); } catch { /* */ } settTema(t); });
+  kobleInnlogging();
+  kobleMeny();
+  bil.vedVanlig(() => bilModus(false));
+  mindag.vedBil(() => bilModus(true));
+  mindag.vedAvvik((v) => avvik.meldAvvikDialog(v));
+  vedUtlogget((grunn) => loggUt(grunn === 'tid' ? 'Du er logget ut etter 12 timer.' : 'Logg inn igjen.'));
+  addEventListener('hashchange', () => { if (S.firma) visRute(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.firma) oppfrisk(); });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (hentOkt()) start(); else visInnlogging();
+}
+
+window.addEventListener('error', (e) => console.error(e.error ?? e.message));
+init();

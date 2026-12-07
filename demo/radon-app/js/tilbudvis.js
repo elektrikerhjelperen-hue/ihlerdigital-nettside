@@ -1,0 +1,53 @@
+// Tilbudet som et A4-lignende ark på skjermen (forhåndsvisning i appen og kundens side), og PDF-nedlasting.
+// All tekst settes med textContent (via el).
+import { el } from './ui.js';
+import { kr, mvaAv, datoNorsk, isoIdag } from './tilbudlogikk.js';
+import { tilbudPdf } from './pdf.js';
+
+/** Data til arket/PDF fra en tilbudsrad (appen) eller kundens svar. */
+export function arkData(t, { firmaNavn, lenke } = {}) {
+  return {
+    firma_navn: t.firma_navn ?? firmaNavn ?? '', nummer: t.nummer,
+    // Norsk dato (ikke UTC-dagen i tidsstempelet)
+    dato: isoIdag(new Date(t.sendt_tid ?? t.opprettet ?? Date.now())), gyldig_til: t.gyldig_til,
+    kunde_navn: t.kunde_navn, kunde_adresse: t.kunde_adresse, kunde_postnr: t.kunde_postnr, kunde_poststed: t.kunde_poststed,
+    kunde_telefon: t.kunde_telefon, kunde_epost: t.kunde_epost,
+    linjer: t.linjer ?? [], sum_ore: t.sum_ore ?? 0, notat: t.notat ?? '', lenke: lenke ?? null,
+  };
+}
+
+export function tilbudArk(d) {
+  const tr = (l) => el('tr', {},
+    el('td', {}, el(l.slag === 'pakke' ? 'b' : 'span', { tekst: l.navn }), l.beskrivelse ? el('small', { tekst: l.beskrivelse }) : ''),
+    el('td', { klasse: 'tall', tekst: String(l.antall) }),
+    el('td', { klasse: 'tall', tekst: kr(l.antall * l.pris_ore) }));
+  return el('article', { klasse: 'ark', 'data-ark': '' },
+    el('header', {},
+      el('h2', { tekst: d.firma_navn }),
+      el('div', { klasse: 'nr' }, el('b', { tekst: `Tilbud nr. ${d.nummer ?? '–'}` }),
+        el('span', { tekst: `Gyldig til ${datoNorsk(d.gyldig_til)}` }))),
+    el('div', { klasse: 'til' },
+      el('b', { tekst: d.kunde_navn ?? '' }),
+      ...[d.kunde_adresse, [d.kunde_postnr, d.kunde_poststed].filter(Boolean).join(' ')].filter(Boolean).map((s) => el('span', { tekst: s }))),
+    el('table', {},
+      el('thead', {}, el('tr', {}, el('th', { tekst: 'Beskrivelse' }), el('th', { klasse: 'tall', tekst: 'Antall' }), el('th', { klasse: 'tall', tekst: 'Sum' }))),
+      el('tbody', {}, ...d.linjer.map(tr))),
+    el('div', { klasse: 'sum' }, el('span', { tekst: 'Sum inkl. mva' }), el('b', { 'data-sum': '', tekst: kr(d.sum_ore) })),
+    el('div', { klasse: 'mva' }, el('span', { tekst: 'herav mva 25 %' }), el('span', { tekst: kr(mvaAv(d.sum_ore)) })),
+    d.notat ? el('p', { klasse: 'merknad', tekst: d.notat }) : '');
+}
+
+/** «PDF»-knapp: lager fila i nettleseren og åpner/laster den ned. */
+export function pdfKnapp(d, { klasse = 'knapp lys', tekst = 'PDF' } = {}) {
+  return el('button', {
+    type: 'button', klasse, tekst, 'data-pdf': '',
+    onclick: () => {
+      const url = URL.createObjectURL(new Blob([tilbudPdf(d)], { type: 'application/pdf' }));
+      const a = el('a', { href: url, download: `tilbud-${d.nummer ?? 'utkast'}.pdf`, target: '_blank', rel: 'noopener' });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    },
+  });
+}

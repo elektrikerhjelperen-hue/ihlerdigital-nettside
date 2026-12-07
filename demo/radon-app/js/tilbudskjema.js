@@ -1,0 +1,311 @@
+// Nytt tilbud fra telefonen på under ett minutt: snakk inn (eller skriv), kunde, pakke + tillegg, forhåndsvis, send.
+// «Send» lager lenken kunden åpner (t.html#nøkkel). Ingen e-post/SMS sendes herfra (krever leverandør – venter på Kristian).
+import { $, el, vis as melding, feiltekst, bekreft, debounce, ikon } from './ui.js';
+import { SERVER } from './config.js';
+import { S, hentKunder, lagreKunde, hentPrisliste, lagreTilbud, sendTilbud, forkastTilbud } from './data.js';
+import { kr, tolkTale, isoIdag, plussDager, status as tilbudStatus, STATUS } from './tilbudlogikk.js';
+import { fullAdresse } from './tid.js';
+import { tilbudArk, arkData, pdfKnapp } from './tilbudvis.js';
+
+const SR = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null;
+export const kanLytte = () => !!SR;
+
+let varer = null; // prislisten (lastes når Tilbud vises, så «Snakk inn» kan starte med en gang)
+export async function lastVarer() { varer = await hentPrisliste(); return varer; }
+export const prisliste = () => varer ?? [];
+
+/** Lenken kunden får. Samme sted som appen ligger. */
+export const kundeLenke = (token) => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}t.html#${token}`;
+
+let ferdigSvar = null;
+
+/**
+ * Nytt tilbud. { kunde } = valgt kunde (fra kundekortet). { lytt: true } = start talegjenkjenning med en gang
+ * (må kalles direkte fra et trykk). Gir Promise som løses når dialogen lukkes (med tilbudet, eller null).
+ */
+export async function nyttTilbud({ kunde = null, lytt = false } = {}) {
+  // Prislisten er vanligvis lastet (Tilbud-skjermen). Da er det ingen venting her, og «Snakk inn» starter i samme trykk.
+  if (varer === null) {
+    try { await lastVarer(); } catch (e) { melding(feiltekst(e), { feil: true }); return null; }
+  }
+  return apne(null, { kunde, lytt });
+}
+
+/** Åpne et tilbud: utkast kan endres, sendte vises med lenke og PDF. */
+export function apneTilbud(t) {
+  return t.status === 'utkast' ? apne(t, {}) : visSendt(t);
+}
+
+function dialog() {
+  const d = $('dialog-tilbud');
+  return d;
+}
+
+function lukkMed(d, verdi) {
+  const svar = ferdigSvar; ferdigSvar = null;
+  if (d.open) d.close();
+  svar?.(verdi);
+}
+
+function apne(t, { kunde = null, lytt = false }) {
+  return new Promise((los) => {
+    ferdigSvar = los;
+    const d = dialog();
+    d.addEventListener('close', () => { stoppLytting(); if (ferdigSvar === los) { ferdigSvar = null; los(null); } }, { once: true });
+    if (!d.open) d.showModal();
+    skjema(d, t, { kunde, lytt });
+  });
+}
+
+// ---------------------------------------------------------------- tale
+
+let lytter = null;
+function stoppLytting() { try { lytter?.stop(); } catch { /* */ } lytter = null; }
+
+// ---------------------------------------------------------------- skjema
+
+function skjema(d, t, { kunde = null, lytt = false }) {
+  const v = prisliste();
+  let valgt = kunde ?? (t ? { id: t.kunde_id, navn: t.kunde_navn, adresse: t.kunde_adresse, postnr: t.kunde_postnr, poststed: t.kunde_poststed, telefon: t.kunde_telefon, epost: t.kunde_epost } : null);
+  const pakker = v.filter((x) => x.slag === 'pakke');
+  const tillegg = v.filter((x) => x.slag === 'tillegg');
+  let pakkeId = t?.linjer.find((l) => l.slag === 'pakke')?.vare_id ?? null;
+  const antall = new Map((t?.linjer ?? []).filter((l) => l.slag === 'tillegg').map((l) => [l.vare_id, l.antall]));
+  const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+
+  // ---- tale
+  const tale = el('textarea', { id: 't-tale', rows: 2, maxlength: 1000, placeholder: 'Kunde, adresse, telefon, pakke …', 'aria-label': 'Snakk inn eller skriv' });
+  const mik = el('button', { type: 'button', klasse: 'knapp gul mik', id: 't-mik' }, ikon('mikrofon'), el('span', { tekst: 'Snakk inn' }));
+  const settMik = (pa) => { mik.classList.toggle('lytter', pa); mik.querySelector('span').textContent = pa ? 'Lytter … trykk for å stoppe' : 'Snakk inn'; };
+  const startLytting = () => {
+    if (!SR) { tale.focus(); return; } // ingen talegjenkjenning: tastaturets mikrofon (diktering) i feltet
+    if (lytter) { stoppLytting(); settMik(false); return; }
+    const r = new SR();
+    r.lang = 'nb-NO'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+    const for_ = tale.value.trim();
+    r.onresult = (e) => {
+      let fast = ''; let midl = '';
+      for (const res of e.results) (res.isFinal ? (fast += res[0].transcript) : (midl += res[0].transcript));
+      tale.value = [for_, fast, midl].filter((s) => s.trim()).join(' ').replace(/\s+/g, ' ');
+      if (fast) brukTale(tale.value);
+    };
+    r.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') melding(e.error === 'not-allowed' ? 'Mikrofonen er ikke tillatt.' : 'Fikk ikke tak i talen.', { feil: true }); };
+    r.onend = () => { if (lytter === r) lytter = null; settMik(false); brukTale(tale.value); };
+    try { r.start(); lytter = r; settMik(true); } catch (e) { console.error(e); tale.focus(); }
+  };
+  mik.addEventListener('click', startLytting);
+  tale.addEventListener('input', debounce(() => brukTale(tale.value), 500));
+
+  // ---- kunde
+  const kundeBoks = el('div', { klasse: 'kundevalg', id: 't-kunde' });
+  const kf = {};
+  const felt = (navn, lbl, attr = {}) => {
+    kf[navn] = el('input', { id: `tk-${navn}`, name: navn, autocomplete: 'off', ...attr });
+    kf[navn].addEventListener('input', () => { delete kf[navn].dataset.auto; });
+    return el('div', {}, el('label', { for: `tk-${navn}`, tekst: lbl }), kf[navn]);
+  };
+  const forslag = el('div', { klasse: 'forslag', hidden: true });
+  const nyFelt = el('div', { klasse: 'nykunde' },
+    el('div', { klasse: 'kundevalg' }, felt('navn', 'Kunde', { maxlength: 160, required: true, enterkeyhint: 'next' }), forslag),
+    felt('adresse', 'Adresse', { maxlength: 200 }),
+    el('div', { klasse: 'to-felt' }, felt('postnr', 'Postnr', { inputmode: 'numeric', maxlength: 4 }), felt('poststed', 'Poststed', { maxlength: 80 })),
+    el('div', { klasse: 'to-felt' }, felt('telefon', 'Telefon', { type: 'tel', maxlength: 40 }), felt('epost', 'E-post', { type: 'email', maxlength: 200, inputmode: 'email' })));
+  const visForslag = debounce(async () => {
+    const q = kf.navn.value.trim();
+    let rader = [];
+    try { rader = q.length >= 2 ? await hentKunder(q, 6) : []; } catch { /* */ }
+    forslag.replaceChildren(...rader.map((k) => el('button', { type: 'button', onclick: () => { velgKunde(k); } },
+      el('b', { tekst: k.navn }), el('span', { klasse: 'muted liten', tekst: fullAdresse(k) }))));
+    forslag.hidden = !rader.length;
+  }, 250);
+  kf.navn.addEventListener('input', visForslag);
+  kf.navn.addEventListener('blur', () => setTimeout(() => { forslag.hidden = true; }, 200));
+  const velgKunde = (k) => { valgt = k; forslag.hidden = true; tegnKunde(); };
+  const tegnKunde = () => {
+    if (valgt) {
+      kundeBoks.replaceChildren(el('label', { tekst: 'Kunde' }), el('div', { klasse: 'valgt-kunde' },
+        el('div', {}, el('b', { tekst: valgt.navn }), el('span', { klasse: 'muted liten', tekst: [fullAdresse(valgt), valgt.telefon].filter(Boolean).join(' · ') })),
+        el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Bytt', onclick: () => { valgt = null; tegnKunde(); kf.navn.focus(); } })));
+    } else kundeBoks.replaceChildren(nyFelt);
+  };
+  tegnKunde();
+
+  // ---- pakker og tillegg
+  const pakkeBoks = el('div', { klasse: 'pakker', role: 'group', 'aria-label': 'Pakke' });
+  const tilleggBoks = el('div', { klasse: 'tillegg' });
+  const sumTekst = el('b', { id: 't-sum' });
+  const linjer = () => [...(pakkeId ? [{ vare_id: pakkeId, antall: 1 }] : []), ...tillegg.filter((x) => antall.get(x.id) > 0).map((x) => ({ vare_id: x.id, antall: antall.get(x.id) }))];
+  const tegnVarer = () => {
+    pakkeBoks.replaceChildren(...pakker.map((p) => el('button', {
+      type: 'button', 'aria-pressed': String(p.id === pakkeId), 'data-vare': p.navn,
+      onclick: () => { pakkeId = p.id === pakkeId ? null : p.id; tegnVarer(); },
+    }, el('b', { tekst: p.navn }), el('span', { tekst: kr(p.pris_ore) }))));
+    tilleggBoks.replaceChildren(...tillegg.map((x) => {
+      const n = antall.get(x.id) ?? 0;
+      const sett = (ny) => { antall.set(x.id, Math.max(0, Math.min(ny, 999))); tegnVarer(); };
+      return el('div', { klasse: `tilleggrad${n ? ' valgt' : ''}`, 'data-vare': x.navn },
+        el('div', { klasse: 'hvem' }, el('b', { tekst: x.navn }), el('span', { klasse: 'muted', tekst: kr(x.pris_ore) })),
+        el('div', { klasse: 'teller' },
+          el('button', { type: 'button', 'aria-label': `Færre ${x.navn}`, disabled: !n, onclick: () => sett(n - 1) }, ikon('minus')),
+          el('span', { tekst: String(n) }),
+          el('button', { type: 'button', 'aria-label': `Flere ${x.navn}`, onclick: () => sett(n + 1) }, ikon('pluss'))));
+    }));
+    const sum = linjer().reduce((s, l) => s + l.antall * (v.find((x) => x.id === l.vare_id)?.pris_ore ?? 0), 0);
+    sumTekst.textContent = kr(sum);
+    const fh = d.querySelector('#t-forhandsvis');
+    if (fh) fh.textContent = sum ? `Forhåndsvis · ${kr(sum)}` : 'Forhåndsvis';
+  };
+  tegnVarer();
+
+  // ---- tale → felt (fyller bare tomme felt, eller felt tale har fylt før)
+  function brukTale(tekst) {
+    const r = tolkTale(tekst, v);
+    if (!valgt) {
+      for (const [k, verdi] of Object.entries(r.kunde)) {
+        if (kf[k] && (!kf[k].value.trim() || kf[k].dataset.auto)) { kf[k].value = verdi; kf[k].dataset.auto = '1'; }
+      }
+      // Kjent telefonnummer: bruk kunden som finnes.
+      if (r.kunde.telefon) {
+        const sifre = r.kunde.telefon.replace(/\D/g, '');
+        hentKunder(sifre, 3).then((rader) => {
+          const treff = rader.filter((k) => k.telefon.replace(/\D/g, '').endsWith(sifre));
+          if (treff.length === 1 && !valgt) { velgKunde(treff[0]); melding(`Kjent kunde: ${treff[0].navn}`); }
+        }).catch(() => {});
+      }
+    }
+    const p = r.linjer.find((l) => v.find((x) => x.id === l.vare_id)?.slag === 'pakke');
+    if (p) pakkeId = p.vare_id;
+    for (const l of r.linjer) if (v.find((x) => x.id === l.vare_id)?.slag === 'tillegg') antall.set(l.vare_id, l.antall);
+    tegnVarer();
+  }
+
+  const gyldig = el('input', { id: 't-gyldig', type: 'date', verdi: t?.gyldig_til ?? plussDager(isoIdag(), 30), min: isoIdag() });
+  const merknad = el('textarea', { id: 't-merknad', rows: 2, maxlength: 2000, verdi: t?.notat ?? '' });
+
+  // ---- lagre (utkast) og gå til forhåndsvisning
+  const lagre = async () => {
+    feil.hidden = true;
+    if (!valgt) {
+      const k = Object.fromEntries(Object.entries(kf).map(([n, i]) => [n, i.value.trim()]));
+      if (!k.navn) throw new Error('Skriv kundens navn.');
+      if (k.postnr && !/^\d{4}$/.test(k.postnr)) throw new Error('Postnummer er fire siffer.');
+      const { rad } = await lagreKunde(null, k);
+      valgt = rad; tegnKunde();
+    }
+    const l = linjer();
+    if (!l.length) throw new Error('Velg en pakke eller et tillegg.');
+    const alle = { kunde_id: valgt.id, linjer: l, notat: merknad.value.trim(), gyldig_til: gyldig.value || plussDager(isoIdag(), 30) };
+    if (!t) return lagreTilbud(null, alle);
+    // Bare det som er endret.
+    const endret = {};
+    if (alle.kunde_id !== t.kunde_id) endret.kunde_id = alle.kunde_id;
+    if (JSON.stringify(alle.linjer) !== JSON.stringify(t.linjer.map((x) => ({ vare_id: x.vare_id, antall: x.antall })))) endret.linjer = alle.linjer;
+    if (alle.notat !== t.notat) endret.notat = alle.notat;
+    if (alle.gyldig_til !== t.gyldig_til) endret.gyldig_til = alle.gyldig_til;
+    return Object.keys(endret).length ? lagreTilbud(t, endret) : t;
+  };
+
+  const skjemaEl = el('form', {
+    novalidate: true,
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      stoppLytting(); settMik(false);
+      const knapp = ev.submitter ?? skjemaEl.querySelector('[type=submit]');
+      knapp.disabled = true;
+      try {
+        const lagret = await lagre();
+        forhandsvis(d, lagret);
+      } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; feil.scrollIntoView({ block: 'nearest' }); } finally { knapp.disabled = false; }
+    },
+  },
+  el('div', { klasse: 'innhold' },
+    el('h2', { tekst: t ? `Tilbud ${t.nummer}` : 'Nytt tilbud' }),
+    SERVER.test ? el('span', { klasse: 'testmerke', tekst: 'Test' }) : '',
+    el('div', { klasse: 'talefelt' }, mik, tale),
+    kundeBoks,
+    pakker.length ? el('label', { tekst: 'Pakke' }) : '', pakkeBoks,
+    tillegg.length ? el('label', { tekst: 'Tillegg' }) : '', tilleggBoks,
+    !v.length ? el('p', { klasse: 'varsel', tekst: 'Prislisten er tom.' }) : '',
+    el('div', { klasse: 'to-felt' },
+      el('div', {}, el('label', { for: 't-gyldig', tekst: 'Gyldig til' }), gyldig),
+      el('div', { klasse: 'sumboks' }, el('label', { tekst: 'Sum inkl. mva' }), sumTekst)),
+    el('label', { for: 't-merknad', tekst: 'Merknad til kunden' }), merknad,
+    feil,
+    t ? el('button', {
+      type: 'button', klasse: 'lenke fare-lenke', tekst: 'Forkast utkastet',
+      onclick: async () => {
+        if (!await bekreft('Forkaste utkastet?', '', 'Forkast', 'Avbryt', { fare: true })) return;
+        try { await forkastTilbud(t); melding('Utkastet er forkastet.'); lukkMed(d, { forkastet: t }); } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
+      },
+    }) : ''),
+  el('div', { klasse: 'knapper' },
+    el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Avbryt', onclick: () => lukkMed(d, null) }),
+    el('button', { type: 'submit', klasse: 'knapp gul lagre', id: 't-forhandsvis', tekst: 'Forhåndsvis' })));
+  d.replaceChildren(skjemaEl);
+  tegnVarer();
+  d.scrollTop = 0;
+  if (lytt) startLytting();
+  else if (!valgt && !t) setTimeout(() => { if (!lytter) kf.navn.focus(); }, 30);
+}
+
+// ---------------------------------------------------------------- forhåndsvisning og send
+
+function forhandsvis(d, t) {
+  const data = arkData(t, { firmaNavn: S.firma.firma_navn });
+  const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+  d.replaceChildren(
+    el('div', { klasse: 'innhold' },
+      el('h2', { tekst: 'Forhåndsvisning' }),
+      tilbudArk(data),
+      feil),
+    el('div', { klasse: 'knapper' },
+      el('button', { type: 'button', klasse: 'knapp lys venstre', tekst: '‹ Endre', onclick: () => skjema(d, t, {}) }),
+      pdfKnapp(data),
+      el('button', {
+        type: 'button', klasse: 'knapp gul lagre', id: 't-send', tekst: 'Send',
+        onclick: async (ev) => {
+          const knapp = ev.currentTarget; knapp.disabled = true; feil.hidden = true;
+          try {
+            const sendt = await sendTilbud(t);
+            visSendt(sendt, d);
+          } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { knapp.disabled = false; }
+        },
+      })));
+  d.scrollTop = 0;
+}
+
+/** Sendt/åpnet/akseptert tilbud: lenken (kopier), PDF og arket. */
+function visSendt(t, dEnd = null) {
+  const d = dEnd ?? dialog();
+  const ny = !dEnd;
+  const p = ny ? new Promise((los) => {
+    ferdigSvar = los;
+    d.addEventListener('close', () => { if (ferdigSvar === los) { ferdigSvar = null; los(null); } }, { once: true });
+  }) : null;
+  const lenke = t.token ? kundeLenke(t.token) : '';
+  const data = arkData(t, { firmaNavn: S.firma.firma_navn, lenke });
+  const st = tilbudStatus(t);
+  const lenkeFelt = el('input', { id: 't-lenke', readonly: true, verdi: lenke, 'aria-label': 'Lenken til kunden' });
+  d.replaceChildren(
+    el('div', { klasse: 'innhold' },
+      el('h2', {}, `Tilbud ${t.nummer} `, el('span', { klasse: `status ${st}`, tekst: STATUS[st] })),
+      el('p', { klasse: 'muted', tekst: `${t.kunde_navn ?? ''} · ${kr(t.sum_ore)}` }),
+      lenke ? el('div', { klasse: 'lenkeboks' },
+        SERVER.test ? el('span', { klasse: 'testmerke', tekst: 'Test: ingen e-post/SMS sendt' }) : '',
+        lenkeFelt,
+        el('div', { klasse: 'handlinger' },
+          el('button', {
+            type: 'button', klasse: 'knapp gul', id: 't-kopier', tekst: 'Kopier lenken',
+            onclick: async () => {
+              try { await navigator.clipboard.writeText(lenke); melding('Lenken er kopiert.'); } catch { lenkeFelt.select(); document.execCommand?.('copy'); melding('Lenken er kopiert.'); }
+            },
+          }),
+          pdfKnapp(data))) : '',
+      tilbudArk(data)),
+    el('div', { klasse: 'knapper' },
+      el('button', { type: 'button', klasse: 'knapp gul lagre', tekst: 'Ferdig', onclick: () => lukkMed(d, { tilbud: t }) })));
+  if (ny && !d.open) d.showModal();
+  d.scrollTop = 0;
+  if (!ny) melding('Lenken er klar.');
+  return p;
+}

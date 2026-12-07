@@ -1,0 +1,99 @@
+// Min dag (montør på mobil): egne avtaler for dagen med adresse, Naviger, ring og ferdig-markering.
+import { el, vis as melding, feiltekst, erIos, ikon, gjor, typeMerke } from './ui.js';
+import { TYPER, dagStart, pluss, datoLang, tidsrom, fullAdresse, kartLenke } from './tid.js';
+import { S, hentAvtaler, medlem, visningsnavn, farge, hentMaler } from './data.js';
+import { ferdigKnappTrykket, apneSjekkliste } from './sjekkliste.js';
+import { bildeKnapper, bildeBoks } from './bilder.js';
+import { slagFor } from './sjekklogikk.js';
+
+const M = { rot: null, dato: dagStart(new Date()), avtaler: [], nokkel: '' };
+
+export function nullstill() { M.rot = null; M.dato = dagStart(new Date()); M.avtaler = []; M.nokkel = ''; }
+
+export async function vis(rot) {
+  M.rot = rot;
+  await last();
+}
+
+export const oppfrisk = () => last({ stille: true });
+
+let tilBil = null;
+/** app.js: slå på bil-modus. */
+export function vedBil(fn) { tilBil = fn; }
+let tilAvvik = null;
+/** app.js: åpne «Meld avvik» (med kunden når den meldes fra en jobb). */
+export function vedAvvik(fn) { tilAvvik = fn; }
+
+let nr = 0;
+async function last({ stille = false } = {}) {
+  const mitt = ++nr;
+  const [rader, maler] = await Promise.all([hentAvtaler(M.dato, pluss(M.dato, 1), { bareMine: true }), hentMaler().catch(() => null)]);
+  if (mitt !== nr || !M.rot) return;
+  M.maler = maler;
+  const nokkel = JSON.stringify(rader.map((a) => [a.id, a.versjon]));
+  if (stille && nokkel === M.nokkel) return;
+  M.avtaler = rader; M.nokkel = nokkel;
+  tegn();
+}
+
+function bla(n) { M.dato = pluss(M.dato, n); gjor(last); }
+
+function tegn() {
+  const meg = medlem(S.firma.medlem_id);
+  const fornavn = visningsnavn(meg).split(' ')[0];
+  const idag = dagStart(new Date()).getTime() === M.dato.getTime();
+  const igjen = M.avtaler.filter((a) => !a.ferdig_tid).length;
+  const datoTekst = datoLang(M.dato);
+  M.rot.replaceChildren(
+    el('div', { klasse: 'mhode' },
+      el('div', { klasse: 'dato', tekst: datoTekst[0].toUpperCase() + datoTekst.slice(1) }),
+      el('h1', { tekst: `Hei, ${fornavn}` }),
+      el('div', { klasse: 'muted', id: 'mindag-antall', tekst: M.avtaler.length ? `${M.avtaler.length} ${M.avtaler.length === 1 ? 'jobb' : 'jobber'}${igjen < M.avtaler.length ? ` · ${igjen} igjen` : ''}` : 'Ingen jobber' }),
+      el('div', { klasse: 'rad' }, el('div', { klasse: 'datonav' },
+        el('button', { type: 'button', 'aria-label': 'Forrige dag', tekst: '‹', onclick: () => bla(-1) }),
+        el('button', { type: 'button', tekst: idag ? 'I dag' : 'Til i dag', onclick: () => { M.dato = dagStart(new Date()); gjor(last); } }),
+        el('button', { type: 'button', 'aria-label': 'Neste dag', tekst: '›', onclick: () => bla(1) })),
+        el('div', { klasse: 'rad' },
+          el('button', { type: 'button', klasse: 'knapp lys', id: 'mindag-avvik', onclick: () => tilAvvik?.({}) }, ikon('avvik'), 'Meld avvik'),
+          el('button', { type: 'button', klasse: 'knapp lys', id: 'bil-pa', onclick: () => tilBil?.() }, ikon('bil'), 'Bil-modus')))),
+    ...M.avtaler.map(jobbKort));
+}
+
+function jobbKort(a) {
+  const t = TYPER[a.type];
+  const slag = slagFor(a.type, M.maler);
+  // Bildene på jobben: miniatyrer + «Ta bilde» (kamera) rett på kortet.
+  const bilder = bildeBoks({ kunde: a.kunde_id, avtale: a.id, tittel: 'Bilder', skjulTom: true });
+  const bilde = bildeKnapper({ kunde: a.kunde_id, avtale: a.id, vedLagt: () => bilder.oppdater() });
+  const adr = fullAdresse({ adresse: a.kunde_adresse, postnr: a.kunde_postnr, poststed: a.kunde_poststed });
+  const ferdigKnapp = el('button', {
+    type: 'button', klasse: `knapp ferdigknapp ${a.ferdig_tid ? 'lenke' : 'gronn'}`, 'data-ferdig': a.id,
+    onclick: async (ev) => {
+      const knapp = ev.currentTarget;
+      knapp.disabled = true;
+      try {
+        if (await ferdigKnappTrykket(a)) await gjor(last);
+      } finally { knapp.disabled = false; }
+    },
+  }, a.ferdig_tid ? 'Angre ferdig' : [ikon('hake'), 'Ferdig']);
+  return el('article', { klasse: `jobb${a.ferdig_tid ? ' ferdig' : ''}`, 'data-id': a.id, stil: { '--c': farge(a.montor_id) } },
+    el('div', { klasse: 'topplinje' },
+      el('span', { klasse: 'tid', tekst: tidsrom(a.start, a.slutt) }),
+      typeMerke(a.type, t.navn)),
+    el('h2', { tekst: a.kunde_navn ?? 'Kunde' }),
+    adr ? el('div', { klasse: 'adr' }, ikon('pin'), el('span', { tekst: adr })) : '',
+    a.notat ? el('p', { klasse: 'notat', tekst: a.notat }) : '',
+    // Ikke ferdig: «Ferdig» rett under Naviger/Ring (det viktigste). Ferdig: «Angre ferdig» nederst og liten.
+    el('div', { klasse: 'knapper' },
+      adr ? el('a', { klasse: 'knapp gul', href: kartLenke(adr, erIos()), target: '_blank', rel: 'noopener' }, ikon('naviger'), 'Naviger')
+        : '',
+      a.kunde_telefon ? el('a', { klasse: 'knapp lys', href: `tel:${a.kunde_telefon.replace(/[^\d+]/g, '')}` }, ikon('tlf'), 'Ring') : '',
+      a.ferdig_tid ? '' : ferdigKnapp,
+      bilde.knapper,
+      slag ? el('button', {
+        type: 'button', klasse: 'knapp lys hel', 'data-sjekk': a.id,
+        onclick: async () => { const r = await apneSjekkliste(a, slag); if (r) await gjor(last); },
+      }, ikon('sjekk'), `${a.ferdig_tid ? 'Vis ' : ''}${slag === 'sluttkontroll' ? (a.ferdig_tid ? 'sluttkontroll' : 'Sluttkontroll') : (a.ferdig_tid ? 'sjekkliste' : 'Sjekkliste')}`) : ''),
+    bilder,
+    a.ferdig_tid ? el('div', { klasse: 'angre' }, ferdigKnapp) : '');
+}
