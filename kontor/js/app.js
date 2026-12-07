@@ -793,7 +793,7 @@ function aapnePanel(id) {
       les || sammeListe(ln, FAKTURA) ? null : el('button', { type: 'button', klasse: 'hoved', 'data-test': 'p-faktura', tekst: 'Klar til fakturering →', onclick: () => flyttListe(id, FAKTURA).then(() => aapnePanel(id)) }),
       les ? null : el('button', { type: 'button', klasse: 'knapp', id: 'p-ferdig', tekst: erFerdig(o) ? 'Åpne igjen' : 'Marker ferdig', onclick: () => fullfor(id, !erFerdig(o)).then(() => aapnePanel(id)) }),
       el('button', { type: 'button', klasse: 'knapp', 'data-test': 'p-pdf', tekst: 'Last ned PDF', onclick: () => gjor(async () => {
-        const o2 = lager.oppgaver.get(id); const blob = await lagJobbPdf(o2);
+        const o2 = lager.oppgaver.get(id); const blob = new Blob([await lagJobbPdf(o2)], { type: 'application/pdf' });
         const a = el('a', { href: URL.createObjectURL(blob), download: `Jobb – ${(o2.tekst || 'jobb').replace(/[\\/:*?"<>|]/g, '-').slice(0, 60)}.pdf` });
         document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
       }) }),
