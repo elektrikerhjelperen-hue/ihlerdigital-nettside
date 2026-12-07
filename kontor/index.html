@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<!-- Streng CSP: bare egne filer, bare Supabase-serveren, ingen sporing. connect-src = den ekte serveren (testserveren bytter den).
+     Cloudflare Turnstile (robotsjekken) er eneste tredjepart, og bare når den er slått på i config.js. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src https://aqrhxkmywxbwmqhcybng.supabase.co; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'; manifest-src 'self'">
+<title>Elektrikerhjelpen Kontor</title>
+<link rel="stylesheet" href="stil.css">
+<link rel="icon" href="data:,">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<noscript>Elektrikerhjelpen Kontor trenger JavaScript.</noscript>
+
+<!-- Innlogging -->
+<section id="innlogging" class="innlogging" hidden>
+  <div class="boks">
+    <div class="merke">Elektrikerhjelpen Kontor</div>
+    <p id="testmerke" class="testmerke" hidden>Testbasen (ikke ekte data)</p>
+    <p id="ut-melding" class="melding" hidden></p>
+    <form id="skjema-epost" autocomplete="on">
+      <label for="epost">E-post (samme konto som i appen)</label>
+      <input id="epost" type="email" autocomplete="email" required>
+      <div id="robotsjekk"></div>
+      <button type="submit" class="hoved">Send kode</button>
+    </form>
+    <form id="skjema-kode" hidden>
+      <label for="kode">Koden fra e-posten</label>
+      <input id="kode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required>
+      <button type="submit" class="hoved">Logg inn</button>
+      <button type="button" id="ny-epost" class="lenke">Bruk en annen e-post</button>
+    </form>
+    <p id="inn-feil" class="feil" role="alert" hidden></p>
+    <p class="liten">Kundene lagres ikke i nettleseren. Du logges ut etter 8 timer, eller etter 30 minutter uten bruk.</p>
+    <button type="button" class="lenke" data-tema-knapp>◐ Tema</button>
+  </div>
+</section>
+
+<!-- Velg bedrift / ingen tilgang -->
+<section id="velg" class="innlogging" hidden>
+  <div class="boks">
+    <div class="merke">Elektrikerhjelpen Kontor</div>
+    <h2 id="velg-tittel">Velg bedrift</h2>
+    <p id="velg-tekst" class="melding"></p>
+    <ul id="velg-liste" class="velg-liste"></ul>
+    <button type="button" class="lenke" data-loggut>Logg ut</button>
+  </div>
+</section>
+
+<!-- Hovedsiden -->
+<div id="hoved" class="ramme" hidden>
+  <header class="topp">
+    <span class="merke">Elektrikerhjelpen Kontor</span>
+    <span id="bedrift-navn" class="bedrift"></span>
+    <span id="testmerke2" class="testmerke" hidden>Testbasen</span>
+    <span class="fyll"></span>
+    <span id="oppdatert" class="oppdatert"></span>
+    <button type="button" class="lenke lys" data-tema-knapp title="Bytt mellom lys, mørk og som maskinen">◐ Tema</button>
+    <button type="button" class="lenke lys" data-loggut>Logg ut</button>
+  </header>
+
+  <nav class="side" aria-label="Oversikt">
+    <input id="sok" type="search" placeholder="Søk kunde eller oppgave" autocomplete="off" aria-label="Søk">
+    <h3>Oppgaver</h3>
+    <ul id="nav-visninger" class="nav"></ul>
+    <h3 id="nav-dok-tittel">Skjema</h3>
+    <ul id="nav-dok" class="nav"></ul>
+    <h3>Montører</h3>
+    <ul id="nav-montorer" class="nav"></ul>
+    <h3>Kunder</h3>
+    <ul id="nav-kunder" class="nav"></ul>
+    <button type="button" id="ny-kunde" class="lenke ny" hidden>+ Ny kunde</button>
+  </nav>
+
+  <main class="innhold">
+    <h1 id="tittel"></h1>
+    <form id="hurtig" class="hurtig" autocomplete="off" hidden>
+      <div class="hurtig-rad">
+        <input id="hurtig-linje" placeholder="Ny oppgave, f.eks. «Bytt jordfeilbryter #Berg @Kari i morgen»" aria-label="Ny oppgave" aria-describedby="hurtig-hjelp">
+        <button type="submit" class="hoved">Legg til</button>
+      </div>
+      <ul id="forslag" class="forslag" role="listbox" hidden></ul>
+      <div id="hurtig-tolket" class="tolket" aria-live="polite"></div>
+      <p id="hurtig-hjelp" class="liten">Hurtiglegg-til: # = kunde, @ = montør, «i dag», «i morgen», «fredag», «12.1». Enter lagrer. Tasten Q går hit.</p>
+    </form>
+    <div id="kundekort" class="kort" hidden></div>
+    <div id="liste" class="liste"></div>
+    <p class="liten" id="hjelp-oppgave">Klikk en oppgave for å endre tekst, notat, frist, kunde og montør. Dra en oppgave til en kunde, en montør eller en dag.</p>
+  </main>
+
+  <aside id="panel" class="panel" hidden aria-label="Oppgave"></aside>
+</div>
+
+<div id="melding" class="toast" role="status" hidden></div>
+<dialog id="dialog"></dialog>
+<dialog id="dialog-bekreft"></dialog>
+</body>
+</html>

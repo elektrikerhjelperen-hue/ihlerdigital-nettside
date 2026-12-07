@@ -1,0 +1,204 @@
+// Kall mot Supabase (Auth, PostgREST, Edge Functions) med fetch – ingen tredjepartsbibliotek.
+// Innloggingen (tokens) ligger i sessionStorage (borte når fanen lukkes) og i minnet. Aldri kundedata i nettleserens lager.
+import { SERVER } from './config.js';
+
+const OKT_NOKKEL = 'ehk-okt';
+export const MAKS_OKT_MS = 8 * 60 * 60 * 1000; // K7: 8 timer
+export const MAKS_STILLE_MS = 30 * 60 * 1000; // K7: 30 min uten bruk
+
+let okt = null; // { access_token, refresh_token, expires_at (s), start (ms), sist (ms), bruker }
+let fornyer = null;
+let generasjon = 0; // økes ved hver inn-/utlogging, så en fornying som er underveis ikke gjenoppretter en økt etter utlogging
+const lyttere = new Set();
+
+export class ApiFeil extends Error {
+  constructor(status, kode, melding) {
+    super(melding || `HTTP ${status}`);
+    this.status = status;
+    this.kode = kode;
+  }
+}
+
+/** Kalles når innloggingen er borte (fornying nektet / 401 etter fornying). */
+export function vedUtlogget(fn) { lyttere.add(fn); }
+
+function lagre() {
+  try {
+    if (okt) sessionStorage.setItem(OKT_NOKKEL, JSON.stringify(okt));
+    else sessionStorage.removeItem(OKT_NOKKEL);
+  } catch { /* privat modus o.l.: bare i minnet */ }
+}
+
+export function hentOkt() {
+  if (okt) return okt;
+  try { okt = JSON.parse(sessionStorage.getItem(OKT_NOKKEL) || 'null'); } catch { okt = null; }
+  return okt;
+}
+
+export function merkAktiv() {
+  if (!okt) return;
+  const naa = Date.now();
+  if (naa - okt.sist > 15_000) { okt.sist = naa; lagre(); }
+}
+
+/** Grunn til å logge ut nå (8 t / 30 min), ellers null. */
+export function utloptGrunn(naa = Date.now()) {
+  if (!okt) return null;
+  if (naa - okt.start >= MAKS_OKT_MS) return 'tid';
+  if (naa - okt.sist >= MAKS_STILLE_MS) return 'stille';
+  return null;
+}
+
+// kropp = JSON; skjema = FormData (multipart, nettleseren setter Content-Type); somBlob = svaret er en fil.
+async function raa(metode, sti, { kropp, skjema, hoder = {}, token, somBlob = false } = {}) {
+  // Absolutt adresse (innloggingen sendes med) bare til den falske tripletex-send i testene (127.0.0.1 på testbasen).
+  if (/^https?:/.test(sti) && !(SERVER.test && sti.startsWith('http://127.0.0.1:'))) throw new ApiFeil(0, 'ugyldig', 'Ugyldig adresse');
+  let r;
+  try {
+    r = await fetch((/^https?:/.test(sti) ? '' : SERVER.url) + sti, {
+      method: metode,
+      headers: {
+        apikey: SERVER.key,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(kropp !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...hoder,
+      },
+      body: skjema ?? (kropp !== undefined ? JSON.stringify(kropp) : undefined),
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    });
+  } catch (e) {
+    throw new ApiFeil(0, 'nett', 'Får ikke kontakt med serveren. Sjekk nettet.');
+  }
+  if (somBlob && r.ok) return r.blob();
+  const tekst = await r.text();
+  let data = null;
+  if (tekst) { try { data = JSON.parse(tekst); } catch { data = tekst; } }
+  if (!r.ok) {
+    const d = data && typeof data === 'object' ? data : {};
+    throw new ApiFeil(r.status, d.code ?? d.error_code ?? d.error ?? d.feil ?? null,
+      d.message ?? d.msg ?? d.error_description ?? `Serveren svarte ${r.status}`);
+  }
+  return data;
+}
+
+// ---------------------------------------------------------------- innlogging
+
+function settOkt(svar) {
+  const naa = Date.now();
+  // Fornying beholder start og sist bruk: bakgrunnshenting skal ikke flytte 30-minuttersgrensen (K7).
+  okt = {
+    access_token: svar.access_token,
+    refresh_token: svar.refresh_token,
+    expires_at: svar.expires_at ?? Math.floor(naa / 1000) + (svar.expires_in ?? 3600),
+    start: okt?.start ?? naa,
+    sist: okt?.sist ?? naa,
+    bruker: svar.user?.id ?? okt?.bruker ?? null,
+  };
+  lagre();
+}
+
+export async function sendKode(epost, captchaToken = null) {
+  const e = epost.trim().toLowerCase();
+  if (SERVER.test && e.endsWith('@example.com')) {
+    // Bare testbasen: fast kode 123456 uten e-post (jobb 952).
+    await raa('POST', '/rest/v1/rpc/test_fast_kode', { kropp: { p_epost: e } });
+    return;
+  }
+  // create_user: false – nettsiden lager aldri nye kontoer (kontoen lages i appen).
+  await raa('POST', '/auth/v1/otp', {
+    kropp: {
+      email: e,
+      create_user: false,
+      ...(captchaToken ? { gotrue_meta_security: { captcha_token: captchaToken } } : {}),
+    },
+  });
+}
+
+export async function bekreftKode(epost, kode) {
+  okt = null;
+  generasjon++;
+  const svar = await raa('POST', '/auth/v1/verify', {
+    kropp: { type: 'email', email: epost.trim().toLowerCase(), token: kode.trim() },
+  });
+  settOkt(svar);
+}
+
+async function forny() {
+  if (!okt?.refresh_token) throw new ApiFeil(401, 'ingen_okt', 'Ikke innlogget');
+  if (!fornyer) {
+    const gen = generasjon;
+    fornyer = raa('POST', '/auth/v1/token?grant_type=refresh_token', { kropp: { refresh_token: okt.refresh_token } })
+      .then((svar) => {
+        if (gen !== generasjon || !okt) throw new ApiFeil(401, 'ingen_okt', 'Logget ut');
+        settOkt(svar);
+      })
+      .finally(() => { fornyer = null; });
+  }
+  return fornyer;
+}
+
+async function gyldigToken() {
+  if (!okt) throw new ApiFeil(401, 'ingen_okt', 'Ikke innlogget');
+  // Utløpt økt (8 t / 30 min): ingen nettkall, heller ikke fornying (f.eks. når PC-en våkner og hentingen fyrer først).
+  if (utloptGrunn()) throw new ApiFeil(401, 'utlopt', 'Økta er utløpt');
+  if (okt.expires_at - 60 < Date.now() / 1000) {
+    try { await forny(); } catch (e) { if (fornyingNektet(e)) utlogget(); throw e; }
+  }
+  return okt.access_token;
+}
+
+// Bare når serveren faktisk nekter innloggingen (ikke nettfeil, 5xx eller 429): ellers beholdes økta og det skrevne.
+const fornyingNektet = (e) => e.status === 400 || e.status === 401 || e.status === 403;
+
+function utlogget() {
+  for (const fn of lyttere) { try { fn('borte'); } catch { /* */ } }
+}
+
+/** Logger ut på serveren (trekker refresh-tokenet) og tømmer alt lokalt. */
+export async function loggUtServer() {
+  const t = okt?.access_token;
+  okt = null;
+  generasjon++;
+  fornyer = null;
+  lagre();
+  try { sessionStorage.clear(); } catch { /* */ }
+  if (t) { try { await raa('POST', '/auth/v1/logout?scope=local', { token: t }); } catch { /* best mulig */ } }
+}
+
+// ---------------------------------------------------------------- data
+
+export async function kall(metode, sti, { kropp, skjema, hoder, somBlob } = {}) {
+  let token = await gyldigToken();
+  try {
+    return await raa(metode, sti, { kropp, skjema, hoder, token, somBlob });
+  } catch (e) {
+    if (e.status !== 401) throw e;
+    try { await forny(); } catch (f) { if (fornyingNektet(f)) utlogget(); throw f; }
+    if (!okt) throw new ApiFeil(401, 'ingen_okt', 'Ikke innlogget');
+    token = okt.access_token;
+    try { return await raa(metode, sti, { kropp, skjema, hoder, token, somBlob }); } catch (g) { if (g.status === 401) utlogget(); throw g; }
+  }
+}
+
+/** En fil fra bøtta «bedrift» (bilde, miniatyr, PDF) med innloggingen. Bare i minnet (Blob), aldri i nettleserens lager. */
+export function hentFil(sti) {
+  const ren = String(sti).split('/').map(encodeURIComponent).join('/');
+  return kall('GET', `/storage/v1/object/authenticated/bedrift/${ren}`, { somBlob: true });
+}
+
+/** Edge Function «tripletex-send» (multipart: meta + fil). Adressen kan byttes i testene (SERVER.tripletexSend). */
+export function tripletexSend(meta, blob, filnavn) {
+  const f = new FormData();
+  f.append('meta', JSON.stringify(meta));
+  f.append('fil', blob, filnavn);
+  return kall('POST', SERVER.tripletexSend ?? '/functions/v1/tripletex-send', { skjema: f });
+}
+
+export const rpc = (navn, param = {}) => kall('POST', `/rest/v1/rpc/${navn}`, { kropp: param });
+
+/** send-push etter tildeling. Feil her stopper ingenting (som i appen). */
+export async function sendPush() {
+  try { return await kall('POST', '/functions/v1/send-push', { kropp: {} }); } catch { return null; }
+}
