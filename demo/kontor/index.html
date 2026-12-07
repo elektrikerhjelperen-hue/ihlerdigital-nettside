@@ -504,6 +504,7 @@ button:focus-visible{outline:2px solid #EAB308;outline-offset:2px}
                       <button type="button" sc-camel-on-click="{{k.open}}" style="flex:1; min-width:0; border:0; background:none; padding:0; text-align:left; cursor:pointer; display:flex; flex-direction:column; gap:3px">
                         <span style="font-size:14px; font-weight:600; line-height:1.35; color: {{k.tc}}; text-decoration: {{k.td}}">{{k.title}}</span>
                         <sc-if value="{{k.hasCustomer}}" hint-placeholder-val="{{ true }}"><span style="font-size:12px; color:#52525B">{{k.customer}}</span></sc-if>
+                        <sc-if value="{{k.hasNote}}" hint-placeholder-val="{{ false }}"><span style="display:flex; gap:5px; align-items:flex-start; font-size:12px; color:#713F12; background:#FFF8D6; border-radius:6px; padding:4px 6px; margin-top:4px; line-height:1.35"><svg width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 12px; margin-top:1px"><path d="M4 4h16v12H8l-4 4z"></path></svg>{{k.noteSnip}}</span></sc-if>
                       </button>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
@@ -844,9 +845,14 @@ button:focus-visible{outline:2px solid #EAB308;outline-offset:2px}
             <button type="button" sc-camel-on-click="{{d.openCust}}" style="align-self:flex-start; display:flex; align-items:center; gap:6px; height:34px; padding:0 12px; border-radius:9px; border:1px solid #E7E5E0; background:#FAFAF8; font-size:13px; font-weight:600; cursor:pointer; color:#18181B">Åpne kundekort, skjemaer og filer →</button>
           </sc-if>
 
-          <div style="display:flex; flex-direction:column; gap:8px; border-top:1px solid #EFEFEB; padding-top:14px">
+          <div style="display:flex; flex-direction:column; gap:6px; border-top:1px solid #EFEFEB; padding-top:14px">
+            <span style="font-size:13px; font-weight:700">Notat</span>
+            <textarea value="{{d.note}}" sc-camel-on-change="{{d.onNote}}" aria-label="Notat" placeholder="Skriv et notat til jobben …" rows="4" style="width:100%; box-sizing:border-box; min-height:96px; padding:10px 12px; border-radius:10px; border:1px solid #E7E5E0; background:#FFFEF5; font:inherit; font-size:14px; line-height:1.5; color:#18181B; resize:vertical"></textarea>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:8px; padding-top:6px">
             <div style="display:flex; align-items:center; gap:10px">
-              <span style="font-size:13px; font-weight:700">Notat og sjekkliste</span>
+              <span style="font-size:13px; font-weight:700">Sjekkliste</span>
               <div style="flex:1"></div>
               <sc-if value="{{d.hasProg}}" hint-placeholder-val="{{ true }}"><span style="font-size:12px; font-weight:600; color:#52525B">{{d.prog}} ferdig</span></sc-if>
             </div>
@@ -973,7 +979,7 @@ class Component extends DCLogic {
         { id: 't4', name: 'Før fakturering', items: [P('Timer ført', 'janei'), P('Materiell ført', 'janei'), P('Bilder lastet opp', 'janei'), P('Dokumentasjon sendt kunde', 'janei')] }
       ],
       tasks: [
-        { id: 'k1', title: 'Måle isolasjon kurs 4–7', customer: 'Hansen Bygg AS, Industriveien 3', list: 'hemsedal', due: 'igar', who: '', done: false,
+        { id: 'k1', title: 'Måle isolasjon kurs 4–7', customer: 'Hansen Bygg AS, Industriveien 3', list: 'hemsedal', due: 'igar', who: '', done: false, note: 'Kurs 4 og 5 er målt. Kurs 6 sto på en varmekabel som ikke kunne kobles fra – må tilbake når elektrikeren på bygget har koblet om.',
           blocks: [b('todo', 'Kurs 4', true), b('todo', 'Kurs 5', true), b('todo', 'Kurs 6'), b('todo', 'Kurs 7')] },
         { id: 'k2', title: 'Montere elbillader', customer: 'Nilsen, Solbakken 14', list: 'hemsedal', due: 'idag', who: 'Kari', done: false,
           blocks: [b('p', 'Kunden vil ha laderen på veggen ved carporten. Nøkkel i postkassa.'), b('h', 'Elbillader'), b('todo', 'Lastberegning', true), b('todo', 'Vern sjekket', true), b('todo', 'Lader konfigurert i app'), b('todo', 'Kunde vist bruk')] },
@@ -1137,6 +1143,7 @@ class Component extends DCLogic {
         dueLabel: d[0], hasDue: !!t.due, dueColor: t.due === 'igar' ? '#B91C1C' : (t.due === 'idag' ? '#15803D' : '#52525B'),
         listName: l.name, listColor: l.color, listVal: t.list,
         hasWho: !!t.who, noWho: !t.who && !t.done, who: t.who, whoI: (t.who || '?')[0], whoBg: this.whoColor(t.who),
+        hasNote: !!(t.note && t.note.trim()), noteSnip: (t.note || '').trim().split('\n')[0].slice(0, 70) + ((t.note || '').trim().length > 70 ? ' …' : ''),
         hasProg: todos.length > 0, prog: dn + '/' + todos.length, progColor: (todos.length && dn === todos.length) ? '#15803D' : '#52525B',
         done: t.done, cb: t.done ? '#16A34A' : '#A1A1AA', cf: t.done ? '#16A34A' : '#fff',
         td: t.done ? 'line-through' : 'none', tc: t.done ? '#71717A' : '#18181B',
@@ -1283,6 +1290,7 @@ class Component extends DCLogic {
       const l = L[st.list] || L.inbox, tid = st.id;
       d = {
         title: st.title, customer: st.customer, list: st.list, due: st.due, who: st.who, done: st.done,
+        note: st.note || '', onNote: (e) => this.upd(tid, (x) => ({ ...x, note: e.target.value })),
         listName: l.name, listColor: l.color, cb: st.done ? '#16A34A' : '#A1A1AA', cf: st.done ? '#16A34A' : '#fff',
         hasProg: todos.length > 0, prog: dn + '/' + todos.length, pct: todos.length ? Math.round(dn / todos.length * 100) : 0,
         notFaktura: st.list !== 'faktura' && !!L.faktura, doneLabel: st.done ? 'Gjenåpne' : 'Marker ferdig',
