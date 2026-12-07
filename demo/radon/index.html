@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Radoninspektøren – Demo (Ihler Digital)</title>
+<style>
+:root{
+  --gul:#FEDD10; --gul-lys:#fffbe1; --sort:#111; --beige:#ECDDB1; --gronn:#48a10f; --rod:#E35B5B;
+  --gra:#676767; --gra-lys:#aeaeae; --linje:#e6e2d6; --flate:#faf8f2; --hvit:#fff;
+  --for:#B7791F; --etter:#3B5BA9;
+  --r:14px; --skygge:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.05);
+  font-family:"Open Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color:var(--sort); -webkit-text-size-adjust:100%;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--flate)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{margin:0;line-height:1.2}
+h2{font-size:1.05rem}
+.muted{color:var(--gra)}
+.liten{font-size:.82rem}
+
+/* Topp */
+.topp{position:sticky;top:0;z-index:30;background:var(--sort);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 18px;padding-top:max(10px,env(safe-area-inset-top))}
+.merke{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
+.merke .prikk{width:30px;height:30px;border-radius:8px;background:var(--gul);color:var(--sort);display:grid;place-items:center;font-weight:900}
+.merke small{font-weight:600;color:var(--gul);font-size:.75rem;display:block;letter-spacing:.4px}
+.demo-merke{margin-left:auto;background:var(--gul);color:var(--sort);font-weight:800;font-size:.78rem;padding:6px 10px;border-radius:999px;white-space:nowrap}
+.faner{display:flex;gap:4px;margin-left:18px}
+.faner button{background:none;border:0;color:#ddd;padding:8px 12px;border-radius:10px;font-weight:600;font-size:.92rem}
+.faner button.aktiv{background:#2a2a2a;color:var(--gul)}
+.faner button:hover{color:#fff}
+
+main{max-width:1280px;margin:0 auto;padding:18px 18px 110px}
+.visning{display:none}
+.visning.aktiv{display:block;animation:inn .25s ease}
+@keyframes inn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+.kort{background:var(--hvit);border:1px solid var(--linje);border-radius:var(--r);box-shadow:var(--skygge);padding:16px}
+.kort h2{margin-bottom:10px}
+.rad{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.knapp{border:1px solid var(--sort);background:var(--sort);color:#fff;border-radius:10px;padding:9px 14px;font-weight:700;font-size:.9rem;min-height:40px}
+.knapp.gul{background:var(--gul);border-color:var(--gul);color:var(--sort)}
+.knapp.lys{background:#fff;color:var(--sort);border-color:var(--linje)}
+.knapp:disabled{opacity:.45;cursor:not-allowed}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:700;background:#f1eee4;white-space:nowrap}
+.chip .d{width:8px;height:8px;border-radius:50%}
+
+/* Oversikt */
+.toppgrid{display:grid;grid-template-columns:1.3fr repeat(4,1fr);gap:12px;margin-bottom:14px}
+.sesong{background:var(--sort);color:#fff;border-radius:var(--r);padding:16px;position:relative;overflow:hidden}
+.sesong .stor{font-size:2.1rem;font-weight:800;color:var(--gul);line-height:1}
+.sesong .bar{height:8px;background:#333;border-radius:99px;margin:12px 0 8px;overflow:hidden}
+.sesong .bar i{display:block;height:100%;background:var(--gul);border-radius:99px}
+.tall{font-size:1.7rem;font-weight:800;line-height:1.1}
+.nokkel .kort{padding:14px}
+.verktoy{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 12px}
+.bryter{display:inline-flex;background:#fff;border:1px solid var(--linje);border-radius:10px;padding:3px}
+.bryter button{border:0;background:none;padding:7px 14px;border-radius:8px;font-weight:700;font-size:.88rem}
+.bryter button.aktiv{background:var(--gul)}
+.sok{flex:1;min-width:180px;max-width:340px;border:1px solid var(--linje);border-radius:10px;padding:9px 12px;background:#fff}
+.hovedgrid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start}
+.tavle{display:grid;grid-template-columns:repeat(6,minmax(148px,1fr));gap:10px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.kol{background:#f3f0e6;border-radius:12px;padding:8px;min-height:200px;scroll-snap-align:start}
+.kol h3{font-size:.82rem;display:flex;justify-content:space-between;align-items:center;padding:4px 4px 8px}
+.kol h3 b{background:#fff;border-radius:99px;padding:1px 8px;font-size:.78rem}
+.okort{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--linje);border-left:4px solid var(--c,#999);border-radius:10px;padding:9px 10px;margin-bottom:7px;font-size:.84rem}
+.okort:hover{border-color:#cfc8b0;border-left-color:var(--c)}
+.okort b{display:block;font-size:.88rem}
+.okort.ny{animation:blink 1.6s ease 2}
+@keyframes blink{50%{background:var(--gul-lys);box-shadow:0 0 0 3px var(--gul)}}
+.liste{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:.88rem}
+.liste th,.liste td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--linje)}
+.liste th{background:#f3f0e6;font-size:.78rem;text-transform:uppercase;letter-spacing:.4px}
+.liste tr.klikk{cursor:pointer}
+.liste tr.klikk:hover td{background:var(--gul-lys)}
+.kartboks{background:#fff;border:1px solid var(--linje);border-radius:12px;padding:10px;display:grid;grid-template-columns:1fr 220px;gap:10px}
+.kartboks svg{width:100%;height:min(62vh,560px)}
+.sveip{display:none;font-size:.8rem;color:var(--gra);margin:0 0 6px}
+.pin{cursor:pointer}
+.pin:hover circle{stroke-width:3}
+.sidekort{display:grid;gap:12px}
+.sidekort li{margin-bottom:8px}
+.sidekort ul{list-style:none;padding:0;margin:0}
+.sl{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:.86rem;padding:7px 0;border-bottom:1px dashed var(--linje)}
+.sl:last-child{border-bottom:0}
+.liten-knapp{border:1px solid var(--linje);background:#fff;border-radius:8px;padding:4px 8px;font-size:.78rem;font-weight:700}
+
+/* Kunde */
+.tilbake{background:none;border:0;font-weight:700;padding:6px 0;margin-bottom:6px;color:var(--gra)}
+.kundehode{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start;margin-bottom:14px}
+.kundehode h1{font-size:1.6rem}
+.kundegrid{display:grid;grid-template-columns:340px 1fr;gap:14px;align-items:start}
+.kundegrid>div{display:grid;gap:14px}
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl li{position:relative;padding:0 0 14px 26px;font-size:.87rem}
+.tl li:before{content:"";position:absolute;left:7px;top:6px;bottom:-6px;width:2px;background:var(--linje)}
+.tl li:last-child:before{display:none}
+.tl li i{position:absolute;left:0;top:3px;width:16px;height:16px;border-radius:50%;background:var(--gronn);border:3px solid #fff;box-shadow:0 0 0 1px var(--gronn)}
+.tl li.neste i{background:#fff;box-shadow:0 0 0 1px var(--gra-lys)}
+.tl li.na i{background:var(--gul);box-shadow:0 0 0 1px #c9ad00}
+.tl b{display:block}
+.tl .dato{font-size:.75rem;color:var(--gra);font-weight:700}
+.graf svg{width:100%;height:auto;display:block}
+.forklaring{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;margin-bottom:6px}
+.forklaring span{display:inline-flex;align-items:center;gap:6px}
+.forklaring i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.mtab{width:100%;border-collapse:collapse;font-size:.86rem;margin-top:8px}
+.mtab td,.mtab th{padding:7px 6px;border-bottom:1px solid var(--linje);text-align:left}
+.mtab td.n,.mtab th.n{text-align:right;font-variant-numeric:tabular-nums}
+.vurd{font-size:.72rem;font-weight:800;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.vurd.ok{background:#e7f4dd;color:#2c6a05}
+.vurd.tiltak{background:#fff3c4;color:#6b5500}
+.vurd.grense{background:#fde2e2;color:#9b1c1c}
+.plan{display:grid;grid-template-columns:1fr 210px;gap:12px}
+.plan svg{width:100%;height:auto;background:#fcfbf7;border:1px solid var(--linje);border-radius:10px}
+.punkt{cursor:pointer}
+.punkt:hover circle,.punkt.valgt circle{stroke:#000;stroke-width:3}
+.punktinfo{background:var(--gul-lys);border:1px solid #efe3a0;border-radius:10px;padding:10px;font-size:.85rem;min-height:90px}
+.bilder{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.bilde{border:0;padding:0;border-radius:10px;overflow:hidden;position:relative;aspect-ratio:4/3;background:#333}
+.bilde svg{width:100%;height:100%;display:block}
+.bilde span{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font-size:.72rem;padding:14px 6px 5px;text-align:left;font-weight:600}
+.sjekk{list-style:none;margin:0;padding:0}
+.sjekk li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--linje);font-size:.87rem}
+.sjekk li:last-child{border-bottom:0}
+.hake{flex:0 0 22px;height:22px;border-radius:6px;border:2px solid var(--gra-lys);display:grid;place-items:center;font-size:.8rem;font-weight:900;color:#fff}
+.hake.ja{background:var(--gronn);border-color:var(--gronn)}
+.km td{padding:6px 0;font-size:.86rem;border-bottom:1px dashed var(--linje)}
+.km{width:100%;border-collapse:collapse}
+.km td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+
+/* Rapport */
+.rapportverktoy{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:12px;max-width:820px;margin-inline:auto}
+.ark{position:relative;background:#fff;max-width:820px;margin:0 auto;padding:46px 54px;box-shadow:0 10px 40px rgba(0,0,0,.12);border-radius:4px;font-size:.92rem;line-height:1.5;aspect-ratio:auto}
+.ark .hode{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:4px solid var(--gul);padding-bottom:14px;margin-bottom:18px;gap:12px}
+.ark h1{font-size:1.7rem}
+.ark h3{font-size:1rem;margin:20px 0 8px}
+.ark .fakta{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 24px;font-size:.88rem}
+.ark .fakta div{display:flex;justify-content:space-between;border-bottom:1px dotted #ddd;padding:3px 0;gap:10px}
+.ark table{width:100%;border-collapse:collapse;font-size:.88rem}
+.ark th,.ark td{border-bottom:1px solid #e5e5e5;padding:7px 6px;text-align:left}
+.ark th{background:#f6f4ec}
+.ark .konklusjon{background:#eef7e6;border-left:5px solid var(--gronn);padding:12px 14px;border-radius:6px;margin-top:16px}
+.ark .fot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:26px;gap:16px;border-top:1px solid #e5e5e5;padding-top:14px;font-size:.8rem;color:var(--gra)}
+.stempel{position:absolute;right:40px;top:120px;transform:rotate(-12deg);border:3px solid rgba(227,91,91,.55);color:rgba(227,91,91,.7);font-weight:900;padding:6px 14px;border-radius:8px;font-size:1.05rem;letter-spacing:1px;pointer-events:none}
+
+/* Sentralbord */
+.sbhode{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.sbstat{display:flex;gap:10px;flex-wrap:wrap}
+.sbstat .kort{padding:10px 14px;font-size:.82rem}
+.sbstat b{font-size:1.25rem;display:block}
+.filter{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.filter button{border:1px solid var(--linje);background:#fff;border-radius:99px;padding:6px 12px;font-weight:700;font-size:.82rem}
+.filter button.aktiv{background:var(--sort);color:#fff;border-color:var(--sort)}
+.sbgrid{display:grid;grid-template-columns:360px 1fr;gap:14px;align-items:start}
+.epliste{display:grid;gap:8px}
+.ep{text-align:left;background:#fff;border:1px solid var(--linje);border-radius:12px;padding:11px 12px;display:grid;gap:4px}
+.ep.valgt{border-color:var(--sort);box-shadow:0 0 0 2px var(--gul)}
+.ep .fra{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:.9rem}
+.ep .emne{font-size:.86rem}
+.ep .utdrag{font-size:.8rem;color:var(--gra);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ep.besvart{opacity:.65}
+.epvis .meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.84rem;color:var(--gra);margin-bottom:10px}
+.epvis .tekst{white-space:pre-wrap;font-size:.92rem;line-height:1.5;background:#fbfaf6;border:1px solid var(--linje);border-radius:10px;padding:12px}
+.ki{border:2px solid var(--gul);background:var(--gul-lys);border-radius:12px;padding:12px;margin-top:12px}
+.ki h3{font-size:.92rem;display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.ki ul{margin:6px 0 0;padding-left:18px;font-size:.86rem}
+.utkast{width:100%;min-height:200px;border:1px solid #d9cf9a;border-radius:10px;padding:12px;background:#fff;line-height:1.5;font-size:.9rem;resize:vertical}
+.kat-ny{--c:#3B5BA9}.kat-garanti{--c:#B7791F}.kat-lev{--c:#6b7280}.kat-okonomi{--c:#7c3a8f}
+.katchip{background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 35%,#fff)}
+
+/* Montør */
+.montorramme{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:start;justify-content:center}
+.telefon{width:390px;max-width:100%;border:12px solid #1b1b1b;border-radius:44px;background:#f5f3ec;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.25);position:relative}
+.telefon .skjerm{height:760px;overflow-y:auto;position:relative}
+.telefon .statuslinje{height:34px;background:var(--sort);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:.78rem;font-weight:700}
+.mhode{background:var(--sort);color:#fff;padding:6px 16px 16px}
+.mhode h2{font-size:1.25rem}
+.mhode .muted{color:#bbb}
+.mjobb{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--linje);border-radius:14px;padding:12px;margin-bottom:10px}
+.mjobb .tid{font-weight:800;font-size:1.05rem}
+.mjobb.ferdig{opacity:.6}
+.minn{padding:14px}
+.storknapp{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;border-radius:14px;border:0;font-weight:800;font-size:1rem;margin-bottom:10px}
+.storknapp.gul{background:var(--gul)}
+.storknapp.sort{background:var(--sort);color:#fff}
+.storknapp.hvit{background:#fff;border:1px solid var(--linje)}
+.storknapp.rod{background:#fff;color:#b42323;border:2px solid var(--rod)}
+.to{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mchk{list-style:none;padding:0;margin:0;background:#fff;border-radius:14px;border:1px solid var(--linje)}
+.mchk li{border-bottom:1px solid var(--linje)}
+.mchk li:last-child{border-bottom:0}
+.mchk label{display:flex;gap:12px;align-items:center;padding:13px 14px;font-size:.92rem;min-height:52px}
+.mchk input{width:26px;height:26px;accent-color:var(--gronn);flex:0 0 26px}
+.fremdrift{height:8px;background:#e6e2d6;border-radius:99px;overflow:hidden;margin:6px 0 12px}
+.fremdrift i{display:block;height:100%;background:var(--gronn);transition:width .3s}
+.miniatyrer{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.miniatyrer img,.miniatyrer .ph{width:72px;height:72px;object-fit:cover;border-radius:10px;background:#555}
+.avvik{background:#fff;border-left:4px solid var(--rod);border-radius:10px;padding:10px;margin-bottom:8px;font-size:.88rem}
+.forklarmontor{max-width:420px}
+.forklarmontor li{margin-bottom:8px}
+
+/* Modal + toast */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+.modal.vis{display:flex}
+.modal .boks{background:#fff;border-radius:16px;max-width:520px;width:100%;padding:18px;max-height:90vh;overflow:auto}
+.modal .boks.bildeboks{max-width:760px;padding:8px}
+.modal label{display:block;font-weight:700;font-size:.86rem;margin:10px 0 4px}
+.modal select,.modal textarea{width:100%;border:1px solid var(--linje);border-radius:10px;padding:10px;background:#fff}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:var(--sort);color:#fff;padding:12px 16px;border-radius:12px;font-size:.9rem;max-width:min(92vw,520px);opacity:0;transition:.25s;z-index:80;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#toast.vis{opacity:1;transform:translateX(-50%)}
+#toast b{color:var(--gul)}
+.bunntekst{text-align:center;font-size:.78rem;color:var(--gra);padding:22px 10px 10px}
+.bunnmeny{display:none}
+
+/* Innlogging */
+#logginn{position:fixed;inset:0;z-index:90;background:var(--sort);display:none;place-items:center;padding:20px;overflow:auto}
+#logginn.vis{display:grid}
+.loggboks{background:#fff;border-radius:20px;padding:26px;max-width:430px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.loggboks h1{font-size:1.45rem;margin:16px 0 4px}
+.rolle{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:var(--flate);border:1px solid var(--linje);border-radius:14px;padding:14px;margin-top:10px;min-height:68px}
+.rolle:hover,.rolle:focus-visible{border-color:var(--sort);box-shadow:0 0 0 2px var(--gul)}
+.rolle .ik{flex:0 0 44px;height:44px;border-radius:12px;background:var(--gul);display:grid;place-items:center;font-size:1.35rem}
+.rolle b{display:block}
+
+/* Felles for kalender og tilbud */
+.sidehode{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.sidehode h1{font-size:1.5rem}
+.demo-sendes{display:inline-block;background:#fde2e2;color:#9b1c1c;font-weight:800;font-size:.72rem;border-radius:6px;padding:2px 7px}
+.eksempel{display:inline-block;font-size:.64rem;font-weight:800;color:#6b5500;background:#fff8d6;border:1px dashed #c9ad00;border-radius:6px;padding:0 5px;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap;vertical-align:1px}
+.kibadge{display:inline-block;font-size:.64rem;font-weight:800;background:var(--sort);color:var(--gul);border-radius:5px;padding:1px 5px;vertical-align:1px;white-space:nowrap}
+.sms{background:#e9e9eb;border-radius:18px 18px 18px 4px;padding:10px 13px;font-size:.88rem;line-height:1.4;max-width:92%;white-space:pre-wrap}
+.epostvis{border:1px solid var(--linje);border-radius:10px;padding:10px 12px;font-size:.86rem;white-space:pre-wrap;line-height:1.45;background:#fbfaf6}
+.oppsum{background:var(--flate);border:1px solid var(--linje);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:.9rem}
+.oppsum .sl{padding:5px 0}
+.modal .boks.bred{max-width:880px}
+.modal input[type=text],.modal input[type=email]{width:100%;border:1px solid var(--linje);border-radius:10px;padding:10px;background:#fff}
+.to-felt{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+
+/* Kalender */
+.kalverktoy{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.datonav{display:flex;gap:4px;align-items:center}
+.datonav button{border:1px solid var(--linje);background:#fff;border-radius:10px;min-width:40px;min-height:40px;font-weight:800}
+.datonav .tittel{font-weight:800;padding:0 6px;min-width:190px;text-align:center}
+.typer{display:flex;gap:6px;flex-wrap:wrap;font-size:.78rem;align-items:center}
+.typer .chip i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.mfilter{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:thin}
+.mfilter button{border:1px solid var(--linje);background:#fff;border-radius:99px;padding:6px 12px;font-weight:700;font-size:.8rem;white-space:nowrap}
+.mfilter button.aktiv{background:var(--sort);color:#fff;border-color:var(--sort)}
+.kalgrid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start}
+.kalboks{background:#fff;border:1px solid var(--linje);border-radius:var(--r);box-shadow:var(--skygge);overflow:auto;max-height:calc(100vh - 210px);min-height:380px;position:relative}
+.dag{display:grid;grid-template-columns:46px repeat(var(--n),minmax(118px,1fr))}
+.dag .hj,.dkh{position:sticky;top:0;z-index:4;background:#fff;border-bottom:1px solid var(--linje)}
+.dkh{padding:7px 8px;font-size:.8rem;border-left:1px solid var(--linje);line-height:1.25}
+.dkh b{display:block;font-size:.84rem}
+.dkh span{color:var(--gra);font-size:.72rem}
+.dag .hj{left:0;z-index:5}
+.tidkol{position:sticky;left:0;z-index:3;background:#fff}
+.tidkol div{height:54px;font-size:.7rem;color:var(--gra);text-align:right;padding-right:6px;transform:translateY(-7px)}
+.dkol{position:relative;border-left:1px solid var(--linje);background:repeating-linear-gradient(to bottom,transparent 0 26px,#f6f4ee 26px 27px,transparent 27px 53px,#ebe7dc 53px 54px)}
+.avt{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;text-align:left;border:0;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 15%,#fff);color:#111;border-radius:8px;padding:4px 7px;font-size:.74rem;line-height:1.25;overflow:hidden;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.avt b{display:block;font-size:.78rem}
+.avt.kort1{flex-direction:row;gap:5px;align-items:center;white-space:nowrap;padding-top:2px;padding-bottom:2px}
+.avt.kort1 b{overflow:hidden;text-overflow:ellipsis}
+.modal .modalknapper{position:sticky;bottom:-18px;background:#fff;padding:10px 0 6px;border-top:1px solid var(--linje);z-index:2;margin-bottom:-6px}
+.avt .t{font-weight:800;color:color-mix(in srgb,var(--c) 75%,#000)}
+.avt:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 45%,#fff)}
+.dkol .avt{position:absolute;left:3px;width:calc(100% - 6px)}
+.avt.ny{animation:blink 1.6s ease 2}
+.avt.drar{opacity:.3}
+.spokelse{position:fixed!important;pointer-events:none;z-index:95;box-shadow:0 12px 30px rgba(0,0,0,.28);transform:rotate(-1.5deg);opacity:.95}
+body.drar-pagar,body.drar-pagar *{cursor:grabbing!important}
+.malplass{position:absolute;left:3px;right:3px;border:2px dashed #111;border-radius:8px;background:rgba(254,221,16,.3);pointer-events:none;z-index:2;font-size:.72rem;font-weight:800;padding:3px 6px}
+.naa{position:absolute;left:0;right:0;height:2px;background:var(--rod);z-index:2;pointer-events:none}
+.naa:before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--rod)}
+.uke{border-collapse:separate;border-spacing:0;width:100%;min-width:820px;font-size:.8rem}
+.uke th,.uke td{border-bottom:1px solid var(--linje);border-left:1px solid var(--linje);vertical-align:top;padding:5px}
+.uke thead th{position:sticky;top:0;background:#fff;z-index:3;text-align:left;font-size:.8rem;padding:8px 6px;cursor:pointer}
+.uke thead th.idag{background:var(--gul-lys);box-shadow:inset 0 -3px 0 var(--gul)}
+.uke thead th:first-child{cursor:default}
+.uke .mnavn{position:sticky;left:0;background:#fff;z-index:2;width:118px;min-width:118px;font-weight:400;text-align:left}
+.uke .mnavn b{display:block;font-size:.82rem}
+.uke .mnavn span{color:var(--gra);font-size:.7rem}
+.uke td{min-width:130px;height:74px}
+.uke td.idag{background:#fffdf0}
+.uke td.over,.dkol.over{background:var(--gul-lys)}
+.uke .avt{margin-bottom:4px}
+.vl{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--linje);font-size:.86rem}
+.vl:last-child{border-bottom:0}
+.vl .knapp{min-height:38px;padding:7px 12px;white-space:nowrap}
+.hint{font-size:.78rem;color:var(--gra)}
+.mobilvarsel{display:none;justify-content:space-between;align-items:center;gap:10px;background:var(--gul-lys);border:1px solid #efe3a0;border-radius:12px;padding:8px 12px;margin-bottom:8px;font-size:.88rem;width:100%;text-align:left}
+
+/* Tilbud */
+.tbstat{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.tbstat button{text-align:left;background:#fff;border:1px solid var(--linje);border-radius:var(--r);padding:12px 14px;box-shadow:var(--skygge)}
+.tbstat button b{display:block;font-size:1.6rem;line-height:1.1}
+.tbstat button.aktiv{border-color:var(--sort);box-shadow:0 0 0 2px var(--gul)}
+.tbstat button span{font-size:.8rem;color:var(--gra)}
+.st{font-size:.74rem;font-weight:800;border-radius:6px;padding:2px 7px;white-space:nowrap;display:inline-block}
+.st.sendt{background:#eef1f8;color:#3B5BA9}.st.apnet{background:#f3e8f7;color:#7c3a8f}.st.akseptert{background:#e7f4dd;color:#2c6a05}.st.utloper{background:#fff3c4;color:#6b5500}.st.utlopt{background:#eee;color:#555}
+.tbgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.tbrad.ny td{animation:blink 1.6s ease 2}
+.tbny{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}
+.tbny .steg{margin-bottom:12px}
+.tbny .steg h2{display:flex;gap:8px;align-items:center}
+.tbny .steg h2 .nr{width:24px;height:24px;border-radius:50%;background:var(--sort);color:var(--gul);display:grid;place-items:center;font-size:.8rem;flex:0 0 24px}
+.steg.av{opacity:.45;pointer-events:none}
+.kilder{display:grid;gap:8px}
+.kilde{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;background:#fff;border:1px solid var(--linje);border-radius:12px;padding:10px 12px;font-size:.86rem}
+.kilde .ik{flex:0 0 32px;height:32px;border-radius:9px;background:var(--gul-lys);display:grid;place-items:center}
+.kilde.valgt{border-color:var(--sort);box-shadow:0 0 0 2px var(--gul)}
+.kilde b{display:block}
+.pakker{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pakke{text-align:left;background:#fff;border:1px solid var(--linje);border-radius:12px;padding:10px 12px;font-size:.8rem;display:grid;gap:3px;align-content:start}
+.pakke b{font-size:.9rem}
+.pakke .pris{font-weight:800;font-size:.95rem}
+.pakke.valgt{border-color:var(--sort);box-shadow:0 0 0 2px var(--gul);background:var(--gul-lys)}
+.tillegg{list-style:none;margin:0;padding:0}
+.tillegg li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--linje);font-size:.86rem}
+.tillegg li:last-child{border-bottom:0}
+.teller{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--linje);border-radius:10px;background:#fff}
+.teller button{border:0;background:none;width:38px;height:38px;font-weight:900;font-size:1.05rem}
+.teller span{min-width:22px;text-align:center;font-weight:800}
+.felt label{display:block;font-weight:700;font-size:.8rem;margin:8px 0 3px}
+.felt input,.felt textarea{width:100%;border:1px solid var(--linje);border-radius:10px;padding:9px 10px;background:#fff}
+.felt textarea{min-height:150px;line-height:1.45;resize:vertical}
+.kifyll{animation:kifyll 1.2s ease}
+@keyframes kifyll{0%{background:var(--gul-lys);box-shadow:0 0 0 3px var(--gul)}100%{background:#fff}}
+.tbtid{background:var(--sort);color:#fff;border-radius:99px;padding:6px 12px;font-weight:800;font-size:.85rem;white-space:nowrap}
+.tbtid b{color:var(--gul)}
+.tbsum{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--sort);color:#fff;border-radius:var(--r);padding:12px 14px;position:sticky;bottom:10px;z-index:5}
+.tbsum .belop{font-size:1.35rem;font-weight:800;color:var(--gul)}
+.forhand{position:sticky;top:76px}
+.forhand .ramme{max-height:calc(100vh - 150px);overflow:auto;border-radius:6px;background:#e8e5dc;padding:12px}
+.forhand .ark{zoom:.7}
+.tilbudark .linjer td:nth-child(n+2),.tilbudark .linjer th:nth-child(n+2){text-align:right;white-space:nowrap}
+.tilbudark .linjer .besk{font-size:.8rem;color:var(--gra)}
+.tilbudark .totalt td{border-bottom:0;font-weight:800;font-size:1rem}
+.tilbudark .godta{display:flex;gap:16px;align-items:center;background:var(--gul-lys);border:1px solid #efe3a0;border-radius:8px;padding:12px 14px;margin-top:16px}
+.tilbudark .stempel{font-size:.9rem}
+
+/* Kundens side (tilbud) */
+.kside .khode{background:var(--sort);color:#fff;padding:12px 16px 18px}
+.kside .khode .merke{color:#fff}
+.kside .linje{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--linje);font-size:.9rem}
+.kside .total{display:flex;justify-content:space-between;font-weight:800;font-size:1.15rem;padding:10px 0}
+.takk{text-align:center;padding:26px 10px}
+.takk .hake2{width:72px;height:72px;border-radius:50%;background:var(--gronn);color:#fff;font-size:2.4rem;display:grid;place-items:center;margin:0 auto 12px}
+
+/* Utskrift: bare rapporten / tilbudet */
+@media print{
+  .topp,.bunnmeny,.bunntekst,.rapportverktoy,#toast,#logginn,.forhand,.tilbake,.modalknapper{display:none!important}
+  main{padding:0;max-width:none}
+  body.skriv-modal main{display:none!important}
+  body:not(.skriv-modal) .modal{display:none!important}
+  body.skriv-modal .modal{position:static;display:block;padding:0;background:none}
+  body.skriv-modal .modal .boks{max-width:none;max-height:none;overflow:visible;padding:0}
+  .pdframme{background:none!important;padding:0!important}
+  .ark{box-shadow:none;max-width:none;width:100%;padding:0;zoom:1;font-size:.86rem}
+  @page{size:A4;margin:14mm}
+}
+
+/* Mobil */
+@media (max-width:1240px){
+  .faner{margin-left:6px;gap:0}
+  .faner button{padding:8px 8px;font-size:.86rem}
+  .merke small{display:none}
+}
+@media (max-width:1100px){
+  .kalgrid,.tbgrid{grid-template-columns:minmax(0,1fr)}
+  .tbny{grid-template-columns:minmax(0,1fr)}
+  .forhand{display:none}
+  .demo-merke{display:none}
+  .toppgrid{grid-template-columns:1fr 1fr}
+  .sesong{grid-column:1/-1}
+  .hovedgrid{grid-template-columns:minmax(0,1fr)}
+  .kundegrid{grid-template-columns:minmax(0,1fr)}
+  .montorramme{grid-template-columns:1fr;justify-items:center}
+}
+@media (max-width:760px){
+  .faner{display:none}
+  .topp{padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}
+  .merke small{display:none}
+  .demo-merke{font-size:.68rem;padding:5px 8px}
+  main{padding:12px 12px 100px}
+  .tavle{grid-template-columns:repeat(6,78%)}
+  .sveip{display:block!important}
+  .sbstat{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+  .sbstat .kort{padding:8px 10px;font-size:.74rem}
+  .kartboks{grid-template-columns:1fr}
+  .sbgrid{grid-template-columns:1fr}
+  .sbgrid.detalj .epliste{display:none}
+  .sbgrid:not(.detalj) .epvis{display:none}
+  .plan{grid-template-columns:1fr}
+  .ark{padding:22px 18px}
+  .ark .fakta{grid-template-columns:1fr}
+  .ark .hode{flex-direction:column}
+  .stempel{right:14px;top:96px;font-size:.8rem}
+  .liste .skjul{display:none}
+  .etg{display:none}
+  .vurd{white-space:normal;display:inline-block}
+  .graf{overflow-x:auto}
+  .telefon{border:0;border-radius:0;width:100%;box-shadow:none;background:transparent}
+  .telefon .skjerm{height:auto;overflow:visible}
+  .telefon .statuslinje{display:none}
+  .mhode{border-radius:14px}
+  .forklarmontor{display:none}
+  .bunnmeny{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid var(--linje);padding:6px 4px max(6px,env(safe-area-inset-bottom))}
+  .bunnmeny button{flex:1;background:none;border:0;display:grid;justify-items:center;gap:2px;font-size:.66rem;font-weight:700;color:var(--gra);padding:4px 0}
+  .bunnmeny button svg{width:24px;height:24px}
+  .bunnmeny button.aktiv{color:var(--sort)}
+  .bunnmeny button.aktiv svg{background:var(--gul);border-radius:8px}
+  #toast{bottom:84px}
+  .demo-merke{display:block}
+  .sidehode h1{font-size:1.3rem}
+  .kalboks{max-height:none;min-height:0}
+  .datonav .tittel{min-width:0;flex:1;font-size:.9rem}
+  .datonav{flex:1 1 100%}
+  .kalverktoy .bryter{flex:1}
+  .kalverktoy .bryter button{flex:1}
+  .kalverktoy .knapp.gul{flex:1}
+  .dag{grid-template-columns:40px repeat(var(--n),minmax(150px,1fr))}
+  .tbstat{grid-template-columns:1fr 1fr}
+  .pakker{grid-template-columns:1fr}
+  .to-felt{grid-template-columns:1fr}
+  .tbtab .skjul{display:none}
+  .tbsum{position:static}
+  .tbtab thead{display:none}
+  .tbtab,.tbtab tbody{display:block}
+  .tbtab tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 12px;border-bottom:1px solid var(--linje)}
+  .tbtab td{border:0;padding:0}
+  .tbtab td:nth-child(4){grid-column:1}
+  .tbtab td:last-child{grid-column:1/-1;display:flex;gap:6px;margin-top:6px}
+  .tbtab td:last-child .liten-knapp{flex:1;min-height:40px;font-size:.84rem}
+  .mobilvarsel{display:flex!important}
+  body.kundeside .bunnmeny{display:none}
+  .tilbudark .godta{flex-direction:column;align-items:flex-start}
+}
+</style>
+</head>
+<body>
+
+<header class="topp">
+  <button class="merke" data-loggut style="background:none;border:0;color:inherit;padding:0" title="Til innloggingen"><span class="prikk" aria-hidden="true">R</span><span>Radoninspektøren<small>OPPDRAGSSYSTEM</small></span></button>
+  <nav class="faner" aria-label="Hovedmeny">
+    <button data-v="kalender">Kalender</button>
+    <button data-v="tilbud">Tilbud</button>
+    <button data-v="oversikt">Oppdrag</button>
+    <button data-v="kunde">Kunde</button>
+    <button data-v="rapport">Radonrapport</button>
+    <button data-v="sentralbord">KI-sentralbord</button>
+    <button data-v="montor">Montør</button>
+  </nav>
+  <div class="demo-merke" title="Alle navn, adresser og tall er oppdiktet">Demo – laget av Ihler Digital</div>
+</header>
+
+<main>
+  <!-- A. KALENDER -->
+  <section class="visning" id="v-kalender"></section>
+
+  <!-- B. TILBUD -->
+  <section class="visning" id="v-tilbud"></section>
+
+  <!-- C. KUNDENS SIDE FOR TILBUD -->
+  <section class="visning" id="v-kundeside"></section>
+
+  <!-- 1. OPPDRAG (OVERSIKT) -->
+  <section class="visning" id="v-oversikt">
+    <div class="toppgrid">
+      <div class="sesong" id="sesongkort"></div>
+      <div class="kort"><div class="muted liten">Aktive oppdrag</div><div class="tall" id="t-aktive">–</div><div class="liten muted">fra henvendelse til kontrollmåling</div></div>
+      <div class="kort"><div class="muted liten">Installert i år</div><div class="tall">812</div><div class="liten muted">mål for året: 850</div></div>
+      <div class="kort"><div class="muted liten">I garantiregisteret</div><div class="tall">3 418</div><div class="liten muted">anlegg med 100 Bq-garanti</div></div>
+      <div class="kort"><div class="muted liten">Vifteservice neste 30 d.</div><div class="tall">27</div><div class="liten muted">påminnelse sendes automatisk</div></div>
+    </div>
+
+    <div class="verktoy">
+      <div class="bryter" aria-label="Visning">
+        <button data-vis="tavle" class="aktiv">Tavle</button>
+        <button data-vis="liste">Liste</button>
+        <button data-vis="kart">Kart</button>
+      </div>
+      <input class="sok" id="sok" type="search" placeholder="Søk kunde, sted eller montør …" aria-label="Søk">
+    </div>
+
+    <div class="hovedgrid">
+      <div id="oppdrag"></div>
+      <aside class="sidekort">
+        <div class="kort">
+          <h2>Service-påminnelser vifter</h2>
+          <div id="service"></div>
+        </div>
+        <div class="kort">
+          <h2>HMS i dag</h2>
+          <div class="sl"><span>Åpne avvik</span><b id="hms-avvik">2</b></div>
+          <div class="sl"><span>SJA fylt ut før jobb</span><b>3 av 3</b></div>
+          <div class="sl"><span>Sjekklister fullført (uke 49)</span><b>96 %</b></div>
+          <div class="sl"><span>Kjørt i desember</span><b>1 284 km</b></div>
+        </div>
+        <div class="kort">
+          <h2>Garantiregister</h2>
+          <div class="liten muted" style="margin-bottom:8px">Hvert ferdig anlegg får garantinummer, målinger, bilder og viftetype samlet på ett sted.</div>
+          <div id="garanti"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 2. KUNDE -->
+  <section class="visning" id="v-kunde"></section>
+
+  <!-- 3. RAPPORT -->
+  <section class="visning" id="v-rapport"></section>
+
+  <!-- 4. KI-SENTRALBORD -->
+  <section class="visning" id="v-sentralbord">
+    <div class="sbhode">
+      <div>
+        <h1 style="font-size:1.5rem">KI-sentralbord</h1>
+        <div class="muted liten">Leser post@ og sorterer. Skriver svarutkast. <b>Et menneske leser og trykker Send.</b></div>
+      </div>
+      <div class="sbstat">
+        <div class="kort"><b>24</b>sortert i dag</div>
+        <div class="kort"><b id="sb-venter">6</b>venter på deg</div>
+        <div class="kort"><b>0</b>sendt uten menneske</div>
+      </div>
+    </div>
+    <div class="filter" id="sbfilter"></div>
+    <div class="sbgrid" id="sbgrid">
+      <div class="epliste" id="epliste"></div>
+      <div class="epvis kort" id="epvis"></div>
+    </div>
+  </section>
+
+  <!-- 5. MONTØR -->
+  <section class="visning" id="v-montor">
+    <div class="montorramme">
+      <div class="telefon">
+        <div class="statuslinje"><span id="klokke">07:42</span><span>●●● 5G ▮▮▮</span></div>
+        <div class="skjerm" id="mskjerm"></div>
+      </div>
+      <div class="forklarmontor">
+        <div class="chip" style="background:var(--gul);font-size:.9rem;padding:8px 14px;margin-bottom:12px">← Trykk på en jobb i telefonen</div>
+        <h2 style="font-size:1.3rem;margin-bottom:8px">Montørvisning på mobil</h2>
+        <p class="muted">Slik ser det ut for montøren i bilen og på jobb. Store knapper som kan trykkes med hansker.</p>
+        <label for="mvelg" style="font-weight:700;font-size:.86rem">Vis dagen til</label>
+        <select id="mvelg" style="display:block;margin:4px 0 12px;border:1px solid var(--linje);border-radius:10px;padding:9px;background:#fff;min-width:220px"></select>
+        <ul>
+          <li><b>Dagens jobber hentes fra kalenderen</b> – flytter kontoret en avtale, ser montøren det med en gang.</li>
+          <li><b>Naviger</b> åpner kartet med adressen til kunden.</li>
+          <li><b>SJA og sjekkliste</b> før og under montering – fremdriften vises på kontoret med en gang.</li>
+          <li><b>Ta bilde</b> rett inn i kundemappa (på mobil åpnes kameraet).</li>
+          <li><b>Meld avvik</b> (HMS, kvalitet, kunde) med bilde.</li>
+          <li><b>Km</b> føres per oppdrag når du trykker «Start kjøring».</li>
+        </ul>
+        <p class="liten muted">Tips: Fullfør monteringen hos Haugen, så flyttes oppdraget til «Kontrollmåling» på kontoroversikten.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="bunntekst">Demo – laget av Ihler Digital. Alle kunder, adresser, bilder, priser og tall er oppdiktet. Prisene er eksempelpriser. Ingenting lagres eller sendes.</div>
+</main>
+
+<nav class="bunnmeny" aria-label="Meny">
+  <button data-v="kalender"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Kalender</button>
+  <button data-v="tilbud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 13l2 2 4-4"/></svg>Tilbud</button>
+  <button data-v="oversikt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Oppdrag</button>
+  <button data-v="rapport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h4"/></svg>Rapport</button>
+  <button data-v="sentralbord"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>E-post</button>
+  <button data-v="montor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>Montør</button>
+</nav>
+
+<div id="logginn" role="dialog" aria-modal="true" aria-label="Logg inn">
+  <div class="loggboks">
+    <div class="merke" style="color:#111"><div class="prikk">R</div><div>Radoninspektøren</div></div>
+    <h1>Logg inn</h1>
+    <div class="muted liten">Demo: velg hvem du er. Ingen passord, ingenting lagres.</div>
+    <button class="rolle" data-logginn="kontor"><span class="ik">📅</span><span><b>Hilde Sand – kontoret</b><span class="muted liten">Kalender, tilbud, oppdrag, rapporter og e-post</span></span></button>
+    <button class="rolle" data-logginn="montor"><span class="ik">🧰</span><span><b>Jonas Rud – montør</b><span class="muted liten">Min dag på mobilen: adresse, Naviger, sjekkliste</span></span></button>
+    <div class="liten muted" style="margin-top:14px">Demo – laget av Ihler Digital. Alle navn, adresser og priser er oppdiktet.</div>
+  </div>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Dialog"><div class="boks" id="modalboks"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* ===== Oppdiktede data (ingen ekte kunder) ===== */
+const STATUS = ['Henvendelse','Måling pågår','Befaring','Montering','Kontrollmåling','Ferdig/garanti'];
+const SFARGE = ['#6b7280','#B7791F','#7c3a8f','#3B5BA9','#0e7490','#48a10f'];
+const MONTORER = ['Jonas Rud','Emilie Krogh','Sander Tveit','Mari Lunde','Henrik Bø','Ida Fossum','Martin Hagen'];
+const OMRADE = ['Oslo og Follo','Vestland','Innlandet','Oslo vest og Buskerud','Agder','Trøndelag og Nord','Vestfold og Østfold'];
+const fornavn = m=>MONTORER[m].split(' ')[0];
+const TILTAKSGRENSE = 100, GRENSEVERDI = 200; // Bq/m³
+const IDAG = new Date(2026,11,7,7,42); // demoen er låst til mandag 7. desember 2026, så alle datoer henger sammen
+
+const kunder = [
+ {id:'k1',navn:'Familien Bergvik',adr:'Lyngveien 14',post:'1410 Kolbotn',lon:10.80,lat:59.81,s:5,m:0,utleie:true,type:'Enebolig med utleiedel i kjeller',tlf:'900 00 101',epost:'bergvik@eksempel.no',
+  neste:'Service-påminnelse vifte 03.02.2027',ref:'RI-2026-0412',garanti:'G-2026-0412'},
+ {id:'k2',navn:'Hanne Lie',adr:'Bjørkeskogen 3',post:'1400 Ski',lon:10.84,lat:59.72,s:0,m:1,d:['2026-12-04'],neste:'Ringe tilbake og sende målepakke'},
+ {id:'k3',navn:'Fjellheim Utleie AS',adr:'Sagbruksgata 8',post:'2317 Hamar',lon:11.07,lat:60.79,s:1,m:2,utleie:true,type:'Utleiegård, 6 hybler',d:['2026-10-09','2026-10-19'],neste:'Sporfilm tilbake tidligst 19.12.2026'},
+ {id:'k4',navn:'Ola og Kari Nyhus',adr:'Granåsen 22',post:'3034 Drammen',lon:10.20,lat:59.74,s:1,m:3,d:['2026-10-27','2026-11-02'],neste:'Sporfilm tilbake tidligst 02.01.2027'},
+ {id:'k5',navn:'Sameiet Kløverenga',adr:'Kløverenga 2',post:'7020 Trondheim',lon:10.40,lat:63.43,s:2,m:5,type:'Rekkehus, 8 enheter',d:['2025-11-20','2025-11-28'],neste:'Befaring 10.12.2026 kl. 09:00'},
+ {id:'k6',navn:'Thomas Aune',adr:'Måkeveien 9',post:'4635 Kristiansand',lon:8.00,lat:58.15,s:2,m:4,d:['2026-02-02','2026-02-06'],neste:'Befaring 08.12.2026 kl. 13:00'},
+ {id:'k7',navn:'Lise Strand',adr:'Ospeveien 17',post:'5145 Fyllingsdalen',lon:5.32,lat:60.36,s:3,m:1,d:['2025-10-30','2025-11-05','2026-11-12'],neste:'Montering 11.12.2026'},
+ {id:'k8',navn:'Arne Dahl',adr:'Furulia 4',post:'2827 Hunndalen',lon:10.62,lat:60.79,s:3,m:2,d:['2025-12-01','2025-12-03','2026-11-19'],neste:'Montering 09.12.2026'},
+ {id:'k16',navn:'Bjørn Haugen',adr:'Steinrøysa 7',post:'1400 Ski',lon:10.86,lat:59.70,s:3,m:0,d:['2025-11-10','2025-11-14','2026-11-26'],neste:'Montering i dag kl. 08:00 (Jonas)'},
+ {id:'k9',navn:'Marte Holm',adr:'Elvebakken 11',post:'1605 Fredrikstad',lon:10.93,lat:59.21,s:4,m:6,d:['2025-10-21','2025-10-26','2026-08-20','2026-09-15','2026-10-16'],neste:'Kontrollmåling tilbake tidligst 16.12.2026'},
+ {id:'k10',navn:'Kjell Eide',adr:'Solsiden 6',post:'4021 Stavanger',lon:5.73,lat:58.97,s:4,m:1,d:['2025-11-02','2025-11-08','2026-09-01','2026-09-22','2026-10-20'],neste:'Kontrollmåling tilbake tidligst 20.12.2026'},
+ {id:'k18',navn:'Gard Solberg',adr:'Tårnveien 15',post:'1362 Hosle',lon:10.52,lat:59.94,s:4,m:3,d:['2025-11-11','2025-11-17','2026-09-08','2026-10-01','2026-10-22'],neste:'Kontrollmåling tilbake tidligst 22.12.2026'},
+ {id:'k11',navn:'Ingeborg Moe',adr:'Tunveien 1',post:'3115 Tønsberg',lon:10.40,lat:59.27,s:5,m:6,utleie:true,type:'Tomannsbolig, utleid',d:['2025-10-16','2025-10-21','2026-01-12','2026-02-02','2026-02-09','2026-04-28'],neste:'Service-påminnelse vifte 02.02.2027',ref:'RI-2026-0431',garanti:'G-2026-0431'},
+ {id:'k15',navn:'Nina Sæther',adr:'Kystveien 41',post:'6006 Ålesund',lon:6.15,lat:62.47,s:5,m:1,d:['2025-10-25','2025-10-30','2026-01-20','2026-02-06','2026-02-13','2026-05-04'],neste:'Service-påminnelse vifte 06.02.2027',ref:'RI-2026-0447',garanti:'G-2026-0447'},
+ {id:'k12',navn:'Petter Lund',adr:'Nordlysvegen 5',post:'9012 Tromsø',lon:18.96,lat:69.65,s:0,m:5,d:['2026-12-05'],neste:'Sende målepakke (sporfilm)'},
+ {id:'k13',navn:'Sofie Vik',adr:'Hasselveien 30',post:'2609 Lillehammer',lon:10.47,lat:61.11,s:1,m:2,d:['2026-10-14','2026-10-22'],neste:'Sporfilm tilbake tidligst 22.12.2026'},
+ {id:'k14',navn:'Rune Myhre',adr:'Lerkeveien 12',post:'8008 Bodø',lon:14.40,lat:67.28,s:2,m:5,d:['2026-01-10','2026-01-14'],neste:'Ønsker befaring – avtal tid'},
+ {id:'k17',navn:'Eva Johansen',adr:'Kirkebakken 2',post:'0670 Oslo',lon:10.86,lat:59.90,s:0,m:3,d:['2026-12-06'],neste:'Sende målepakke (sporfilm)',skjult:true},
+ {id:'k20',navn:'Kari Solheim',adr:'Furuvegen 12',post:'2312 Ottestad',lon:11.13,lat:60.74,s:2,m:2,type:'Enebolig fra 1978 med kjeller',tlf:'900 00 145',epost:'kari.solheim@eksempel.no',d:['2026-10-01','2026-10-12','2026-12-03'],neste:'Lag tilbud – befaring gjort 03.12 (Sander)',
+  rom:[{rom:'Kjellerstue',etg:'Kjeller',for:480,etter:null},{rom:'Stue',etg:'1. etasje',for:170,etter:null},{rom:'Soverom',etg:'1. etasje',for:120,etter:null}]},
+];
+
+// Utførlige data for Bergvik (vises i kundevisning og rapport)
+const BERGVIK = {
+  rom:[
+    {rom:'Kjellerstue',etg:'Kjeller',for:640,etter:70},
+    {rom:'Soverom (utleiedel)',etg:'Kjeller',for:480,etter:60},
+    {rom:'Stue',etg:'1. etasje',for:210,etter:40},
+    {rom:'Soverom',etg:'1. etasje',for:150,etter:35},
+  ],
+  tidslinje:[
+    ['2025-10-03','Henvendelse via nettskjema','Utleiedel i kjeller. Ønsker måling før ny leietaker.'],
+    ['2025-10-20','Sporfilm lagt ut','4 sporfilmer sendt i posten. Kunden plasserte dem etter veiledning.'],
+    ['2026-01-08','Måleresultat klart','Høyeste måling 640 Bq/m³ – over grenseverdien. Kunden varslet samme dag.'],
+    ['2026-01-14','Gratis befaring','Jonas Rud. Bilder og punkter på plantegningen.'],
+    ['2026-02-03','Montering','Radonbrønn under kjellergulv, vifte og tetting av sluk og gjennomføringer.'],
+    ['2026-02-10','Kontrollmåling lagt ut','4 nye sporfilmer i samme rom som før.'],
+    ['2026-04-24','Rapport sendt – garanti registrert','Alle rom under tiltaksgrensen. Garanti G-2026-0412.'],
+  ],
+  km:[['Befaring 14.01 (Jonas)',38],['Montering 03.02 (Jonas + Emilie)',76],['Ettersyn 10.02 (Jonas)',38]],
+  sjekk:[
+    ['SJA gjennomgått og signert','Jonas Rud','03.02 07:58'],
+    ['Søkt etter rør og kabler før boring','Jonas Rud','03.02 08:20'],
+    ['Brønn plassert som avtalt på befaring','Jonas Rud','03.02 09:45'],
+    ['Rørføring tett og merket «Radon»','Emilie Krogh','03.02 11:10'],
+    ['Vifte montert, startet og kontrollert','Emilie Krogh','03.02 12:05'],
+    ['Sluk og gjennomføringer tettet','Jonas Rud','03.02 12:40'],
+    ['Bilder tatt av alle punkter','Jonas Rud','03.02 13:00'],
+    ['Kunden vist bryter og informert om drift','Jonas Rud','03.02 13:15'],
+    ['Ryddet og støvsugd','Emilie Krogh','03.02 13:30'],
+  ],
+};
+
+const SERVICE = [
+  ['Rolf Aas','2045 Jessheim','11.12'],['Familien Brekke','3410 Sylling','15.12'],['Solgløtt Utleie AS','7600 Levanger','18.12'],['Hilde Tangen','4370 Egersund','02.01'],
+];
+const GARANTI = [['G-2026-0447','Nina Sæther, Ålesund','k15'],['G-2026-0431','Ingeborg Moe, Tønsberg','k11'],['G-2026-0412','Familien Bergvik, Kolbotn','k1']];
+
+/* ===== Hjelpere ===== */
+const $ = (s,el=document)=>el.querySelector(s);
+const $$ = (s,el=document)=>[...el.querySelectorAll(s)];
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dato = iso=>{const [y,m,d]=iso.split('-');return `${d}.${m}.${y}`};
+const kundeAv = id=>kunder.find(k=>k.id===id);
+function toastTekst(t,ms){toast(esc(t),ms)}
+function toast(html,ms=3000){const t=$('#toast');t.innerHTML=html;t.classList.add('vis');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('vis'),ms)}
+function modal(html,klasse=''){$('#toast').classList.remove('vis');$('#modalboks').className='boks '+klasse;$('#modalboks').innerHTML=html;$('#modal').classList.add('vis')}
+function lukkModal(){$('#modal').classList.remove('vis')}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.closest('[data-lukk]'))lukkModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')lukkModal();if((e.key==='Enter'||e.key===' ')&&e.target.matches('g[tabindex],tr[tabindex],th[tabindex]')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+function seed(str){let h=2166136261;for(const c of str)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+function vurdering(v){
+  if(v>GRENSEVERDI) return '<span class="vurd grense">Over grenseverdi</span>';
+  if(v>TILTAKSGRENSE) return '<span class="vurd tiltak">Over tiltaksgrense</span>';
+  return '<span class="vurd ok">Under tiltaksgrense</span>';
+}
+// Målinger for alle kunder: Bergvik har utfylte tall, andre får oppdiktede tall fra et frø
+function maalinger(k){
+  if(k.id==='k1') return BERGVIK.rom;
+  if(k.rom) return k.rom;
+  const r=seed(k.id), rom=['Stue','Soverom','Kjeller / underetasje'];
+  return rom.map((navn,i)=>({rom:navn,etg:i===2?'Kjeller':'1. etasje',
+    for:k.s>=2?Math.round((i===2?260:110)+r()*(i===2?320:160)):null,
+    etter:k.s>=5?Math.round(25+r()*55):null}));
+}
+
+/* ===== Målesesong ===== */
+function sesong(nå=IDAG){
+  const y=nå.getFullYear(), d0=new Date(nå.getFullYear(),nå.getMonth(),nå.getDate());
+  let start,slutt;
+  if(d0>=new Date(y,9,15)){start=new Date(y,9,15);slutt=new Date(y+1,3,15)}
+  else if(d0<=new Date(y,3,15)){start=new Date(y-1,9,15);slutt=new Date(y,3,15)}
+  else return {aktiv:false,start:new Date(y,9,15),dagerTil:Math.round((new Date(y,9,15)-d0)/864e5)};
+  const siste=new Date(slutt.getFullYear(),1,15); // 2 måneder før slutt
+  return {aktiv:true,start,slutt,dager:Math.round((slutt-d0)/864e5),
+    sisteUt:Math.round((siste-d0)/864e5),siste,
+    andel:(d0-start)/(slutt-start)};
+}
+function visSesong(){
+  const s=sesong(), el=$('#sesongkort');
+  const f=d=>d.toLocaleDateString('nb-NO',{day:'numeric',month:'long'});
+  if(!s.aktiv){el.innerHTML=`<div class="liten" style="color:#ccc">Målesesong for sporfilm</div><div class="stor">${s.dagerTil} dager</div><div>til målesesongen starter ${f(s.start)}</div>`;return}
+  el.innerHTML=`<div class="liten" style="color:#ccc">Målesesong for sporfilm (midt okt – midt apr)</div>
+   <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:4px"><div class="stor">${s.dager} dager</div><div>til målesesongen slutter ${f(s.slutt)}</div></div>
+   <div class="bar"><i style="width:${Math.round(s.andel*100)}%"></i></div>
+   <div class="liten" style="color:#ddd">${s.sisteUt>=0?`Siste dag å legge ut ny måling (min. 2 mnd): <b style="color:var(--gul)">${f(s.siste)}</b> – ${s.sisteUt?`om ${s.sisteUt} dager`:'i dag'}`:'For sent å starte ny 2-måneders måling denne sesongen'}</div>`;
+}
+
+/* ===== Oversikt ===== */
+let ovVis='tavle', sokTekst='';
+function filtrert(){const q=sokTekst.trim().toLowerCase();return kunder.filter(k=>!k.skjult).filter(k=>!q||[k.navn,k.adr,k.post,MONTORER[k.m],STATUS[k.s]].join(' ').toLowerCase().includes(q))}
+function tegnOversikt(nyId){
+  $('#t-aktive').textContent=kunder.filter(k=>!k.skjult&&k.s<5).length;
+  const liste=filtrert(), el=$('#oppdrag');
+  if(ovVis==='tavle'){
+    el.innerHTML=`<div class="sveip">Sveip sidelengs for alle 6 statusene → (${STATUS.map((st,i)=>liste.filter(k=>k.s===i).length).join(' · ')})</div><div class="tavle">${STATUS.map((st,i)=>{
+      const ks=liste.filter(k=>k.s===i);
+      return `<div class="kol"><h3><span><span class="chip" style="background:none;padding:0"><span class="d" style="background:${SFARGE[i]}"></span></span> ${st}</span><b>${ks.length}</b></h3>
+      ${ks.map(k=>`<button class="okort${k.id===nyId?' ny':''}" style="--c:${SFARGE[i]}" data-kunde="${k.id}"><b>${esc(k.navn)}</b><span class="muted">${esc(k.post)}</span><br><span class="liten">${esc(k.neste)}</span>${tbChip(k)?`<div style="margin-top:4px">${tbChip(k)}</div>`:''}</button>`).join('')||'<div class="liten muted" style="padding:6px">Ingen</div>'}</div>`}).join('')}</div>`;
+  } else if(ovVis==='liste'){
+    el.innerHTML=`<div style="overflow-x:auto"><table class="liste"><thead><tr><th>Kunde</th><th>Sted</th><th>Status</th><th class="skjul">Montør</th><th class="skjul">Neste</th></tr></thead><tbody>
+    ${liste.map(k=>`<tr class="klikk" tabindex="0" data-kunde="${k.id}"><td><b>${esc(k.navn)}</b>${k.utleie?' <span class="chip">Utleie</span>':''}</td><td>${esc(k.post)}</td><td><span class="chip"><span class="d" style="background:${SFARGE[k.s]}"></span>${STATUS[k.s]}</span></td><td class="skjul">${MONTORER[k.m]}</td><td class="skjul liten">${esc(k.neste)}</td></tr>`).join('')}</tbody></table></div>`;
+  } else {
+    el.innerHTML=`<div class="kartboks">${kartSvg(liste)}<div><h2 style="margin-bottom:8px">Forklaring</h2>${STATUS.map((st,i)=>`<div class="sl"><span class="chip" style="background:none"><span class="d" style="background:${SFARGE[i]};width:12px;height:12px"></span>${st}</span><b>${liste.filter(k=>k.s===i).length}</b></div>`).join('')}<p class="liten muted">Forenklet kart. Trykk på en nål for å åpne kunden.</p></div></div>`;
+  }
+}
+const NORGE=[[7.05,57.98],[8,58.15],[8.77,58.46],[9.6,58.95],[10.3,59.05],[10.6,59.4],[10.5,59.75],[10.75,59.9],[10.95,59.55],[11.1,59.1],[11.45,58.95],[11.8,59.4],[11.7,59.85],[12.5,60.15],[12.6,60.9],[12.2,61.4],[12.3,62.2],[12.05,62.6],[12.2,63.0],[12.0,63.5],[13.9,64.0],[14.15,64.5],[13.65,64.9],[14.5,65.7],[14.6,66.1],[15.4,66.3],[16.4,67.5],[16.1,67.9],[17.9,68.4],[18.1,68.55],[19.0,68.5],[20.2,69.0],[21.0,69.05],[22.4,68.7],[23.6,68.7],[24.9,68.6],[25.7,69.2],[26.5,69.9],[27.9,70.05],[28.4,69.8],[29.2,69.6],[30.9,69.6],[31.1,70.3],[29.5,70.7],[28.5,71.0],[25.8,71.15],[23.5,70.8],[21.0,70.25],[18.9,70.05],[17.0,69.1],[15.0,68.4],[14.0,67.6],[13.0,66.8],[12.5,66.0],[12.0,65.0],[10.5,64.4],[9.8,63.8],[8.3,63.5],[7.0,62.9],[5.5,62.3],[5.0,61.5],[4.9,60.8],[5.0,60.0],[5.4,59.3],[5.6,58.8],[6.0,58.3]];
+function proj([lon,lat]){return[(lon-4.3)*0.46*38+8,(71.5-lat)*38+8]}
+function kartSvg(liste){
+  const sti='M'+NORGE.map(p=>proj(p).map(v=>v.toFixed(1)).join(',')).join('L')+'Z';
+  const [w,h]=[(31.5-4.3)*0.46*38+16,(71.5-57.8)*38+16];
+  return `<svg viewBox="0 0 ${w.toFixed(0)} ${h.toFixed(0)}" role="img" aria-label="Forenklet kart over Norge med oppdrag">
+   <path d="${sti}" fill="#f3efe0" stroke="#cbbf91" stroke-width="2" stroke-linejoin="round"/>
+   ${liste.map(k=>{const[x,y]=proj([k.lon,k.lat]);return `<g class="pin" tabindex="0" role="button" aria-label="${esc(k.navn)}, ${STATUS[k.s]}" data-kunde="${k.id}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><title>${esc(k.navn)} – ${esc(k.post)} – ${STATUS[k.s]}</title><circle r="14" fill="transparent"/><circle r="8" fill="${SFARGE[k.s]}" stroke="#fff" stroke-width="2"/></g>`}).join('')}
+  </svg>`;
+}
+function tegnSide(){
+  $('#service').innerHTML=SERVICE.map(([n,p,d],i)=>`<div class="sl"><span><b>${n}</b><br><span class="muted liten">${p} · forfaller ${d}</span></span><button class="liten-knapp" data-paminn="${i}">Påminn</button></div>`).join('');
+  $('#garanti').innerHTML=GARANTI.map(([nr,n,id])=>`<div class="sl"><span><b>${nr}</b><br><span class="muted liten">${n}</span></span><button class="liten-knapp" data-kunde="${id}">Åpne</button></div>`).join('');
+}
+
+/* ===== Kunde ===== */
+let valgtKunde='k1';
+function tidslinje(k){
+  if(k.id==='k1') return BERGVIK.tidslinje.map(([d,t,x])=>({d,t,x,ferdig:true})).concat([{d:'2027-02-03',t:'Neste: service-påminnelse vifte',x:'Sendes automatisk på SMS og e-post.',neste:true}]);
+  const steg=['Henvendelse mottatt','Sporfilm lagt ut','Befaring','Montering','Kontrollmåling lagt ut','Rapport sendt – garanti registrert'];
+  // d[0]=henv, d[1]=sporfilm, d[2]=befaring, d[3]=montering, d[4]=kontroll, d[5]=rapport
+  const ut=[];
+  for(let i=0;i<=Math.min(k.s,5);i++){ if(k.d&&k.d[i]) ut.push({d:k.d[i],t:steg[i],x:'',ferdig:i<k.s||k.s===5,na:i===k.s&&k.s<5}); }
+  if(k.s<5) ut.push({d:null,t:'Neste: '+k.neste,x:'',neste:true});
+  else ut.push({d:null,t:k.neste,x:'',neste:true});
+  return ut;
+}
+function grafSvg(rom){
+  const W=560,radH=46,top=28,venstre=150,hoyre=30,maks=Math.max(700,...rom.map(r=>Math.max(r.for||0,r.etter||0)));
+  const x=v=>venstre+(W-venstre-hoyre)*v/maks, H=top+rom.length*radH+26;
+  const linje=(v,tekst,venstreSide)=>`<line x1="${x(v)}" x2="${x(v)}" y1="${top-8}" y2="${H-22}" stroke="#111" stroke-dasharray="4 4" stroke-width="1.2"/><text x="${x(v)+(venstreSide?-4:4)}" y="${top-12}" font-size="11" fill="#444" text-anchor="${venstreSide?'end':'start'}">${tekst}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Radonmålinger før og etter tiltak per rom">
+   ${[0,200,400,600].filter(v=>v<=maks).map(v=>`<line x1="${x(v)}" x2="${x(v)}" y1="${top}" y2="${H-22}" stroke="#eee"/><text x="${x(v)}" y="${H-6}" font-size="10" fill="#777" text-anchor="middle">${v}</text>`).join('')}
+   ${rom.map((r,i)=>{const y=top+i*radH;return `<text x="${venstre-10}" y="${y+18}" font-size="12" text-anchor="end" fill="#222">${esc(r.rom)}</text>
+     ${r.for!=null?`<g><title>${esc(r.rom)} før tiltak: ${r.for} Bq/m³</title><rect x="${venstre}" y="${y+2}" width="${Math.max(2,x(r.for)-venstre)}" height="15" rx="4" fill="var(--for)"/><text x="${x(r.for)+5}" y="${y+14}" font-size="11" fill="#222">${r.for}</text></g>`:''}
+     ${r.etter!=null?`<g><title>${esc(r.rom)} etter tiltak: ${r.etter} Bq/m³</title><rect x="${venstre}" y="${y+21}" width="${Math.max(2,x(r.etter)-venstre)}" height="15" rx="4" fill="var(--etter)"/><text x="${x(r.etter)+5}" y="${y+33}" font-size="11" fill="#222">${r.etter}</text></g>`:''}`}).join('')}
+   ${linje(TILTAKSGRENSE,'Tiltaksgrense 100',true)}${linje(GRENSEVERDI,'Grenseverdi 200')}
+   <text x="${W-hoyre}" y="${H-6}" font-size="10" fill="#777" text-anchor="end">Bq/m³</text>
+  </svg>`;
+}
+const PUNKTER={
+  kjeller:[
+    {id:'M1',x:150,y:120,type:'maling',t:'Sporfilm M1 – Kjellerstue',x2:'Før: 640 Bq/m³ · Etter: 70 Bq/m³'},
+    {id:'M2',x:440,y:110,type:'maling',t:'Sporfilm M2 – Soverom (utleiedel)',x2:'Før: 480 Bq/m³ · Etter: 60 Bq/m³'},
+    {id:'B1',x:230,y:170,type:'bronn',t:'Radonbrønn B1',x2:'Under gulv i kjellerstue. Rør ført i bod og ut gjennom vegg.'},
+    {id:'V1',x:580,y:290,type:'vifte',t:'Vifte V1',x2:'Utvendig på yttervegg. Bryter merket i boden. Får service-påminnelse (demo).'},
+    {id:'T1',x:420,y:300,type:'tetting',t:'Tetting T1 – sluk på vaskerom',x2:'Sluk byttet til tett type. Bilde 4.'},
+    {id:'A1',x:270,y:80,type:'avvik',t:'Avvik A1 (lukket)',x2:'Kabel i gulvet funnet ved søk – boringen flyttet. Lukket 03.02.'},
+  ],
+  etg1:[
+    {id:'M3',x:180,y:150,type:'maling',t:'Sporfilm M3 – Stue',x2:'Før: 210 Bq/m³ · Etter: 40 Bq/m³'},
+    {id:'M4',x:470,y:120,type:'maling',t:'Sporfilm M4 – Soverom',x2:'Før: 150 Bq/m³ · Etter: 35 Bq/m³'},
+  ]};
+const PFARGE={maling:['#FEDD10','#111'],bronn:['#48a10f','#fff'],vifte:['#3B5BA9','#fff'],tetting:['#7c3a8f','#fff'],avvik:['#E35B5B','#fff']};
+let etasje='kjeller';
+function planSvg(){
+  const rom = etasje==='kjeller'
+   ? [[20,20,300,200,'Kjellerstue'],[320,20,260,170,'Soverom (utleiedel)'],[20,220,160,140,'Trapp / gang'],[180,220,160,140,'Bod'],[340,190,160,170,'Vaskerom'],[500,190,80,170,'Bad']]
+   : [[20,20,330,240,'Stue / kjøkken'],[350,20,230,180,'Soverom'],[20,260,200,100,'Gang'],[220,260,130,100,'Bad'],[350,200,230,160,'Soverom 2']];
+  return `<svg viewBox="0 0 600 380" role="img" aria-label="Plantegning ${etasje==='kjeller'?'kjeller':'1. etasje'} med punkter">
+   ${rom.map(([x,y,w,h,n])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#333" stroke-width="3"/><text x="${x+10}" y="${y+22}" font-size="13" fill="#555">${n}</text>`).join('')}
+   ${PUNKTER[etasje].map(p=>{const [f,t]=PFARGE[p.type];return `<g class="punkt" tabindex="0" role="button" aria-label="${esc(p.t)}" data-punkt="${p.id}" transform="translate(${p.x},${p.y})"><circle r="34" fill="transparent"/><circle r="21" fill="${f}" stroke="#fff" stroke-width="3"/><text y="6" text-anchor="middle" font-size="16" font-weight="800" fill="${t}">${p.id}</text></g>`}).join('')}
+  </svg>`;
+}
+// Illustrasjoner i stedet for ekte bilder
+const BILDER=[
+  ['Befaring – kjellerstue','#3a3226',`<rect x="20" y="70" width="160" height="60" fill="#6b5a40"/><rect x="40" y="30" width="40" height="40" fill="#8a7a5a"/><circle cx="140" cy="100" r="10" fill="#FEDD10"/>`],
+  ['Boring for radonbrønn','#2f3a3e',`<rect x="0" y="100" width="200" height="50" fill="#777"/><circle cx="100" cy="110" r="22" fill="#222"/><rect x="92" y="20" width="16" height="70" fill="#d1d5db"/>`],
+  ['Radonbrønn under gulv','#353b2f',`<rect x="0" y="95" width="200" height="55" fill="#8b8b83"/><circle cx="100" cy="105" r="26" fill="#48a10f"/><circle cx="100" cy="105" r="14" fill="#1d3b06"/>`],
+  ['Tett sluk på vaskerom','#2d3340',`<rect x="0" y="0" width="200" height="150" fill="#cfd6df"/><circle cx="100" cy="80" r="30" fill="#9aa3ae"/><path d="M80 80h40M100 60v40" stroke="#555" stroke-width="5"/>`],
+  ['Vifte montert utvendig','#3b3324',`<rect x="0" y="0" width="200" height="150" fill="#c9b48a"/><rect x="70" y="40" width="60" height="60" rx="8" fill="#eee"/><circle cx="100" cy="70" r="20" fill="#3B5BA9"/><rect x="95" y="100" width="10" height="50" fill="#ddd"/>`],
+  ['Rør merket «Radon»','#282828',`<rect x="0" y="0" width="200" height="150" fill="#bdb6a8"/><rect x="85" y="0" width="30" height="150" fill="#f2f2f2"/><rect x="80" y="60" width="40" height="18" fill="#FEDD10"/>`],
+];
+function bildeSvg(i){const[,bg,inn]=BILDER[i];return `<svg viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice"><rect width="200" height="150" fill="${bg}"/>${inn}</svg>`}
+function tegnKunde(){
+  const k=kundeAv(valgtKunde), rom=maalinger(k), full=k.id==='k1';
+  const tl=tidslinje(k);
+  const kmListe=full?BERGVIK.km:(k.s>=2?[[`Befaring (${MONTORER[k.m].split(' ')[0]})`,Math.round(20+seed(k.id)()*70)]].concat(k.s>=3?[['Montering',Math.round(20+seed(k.id+'m')()*70)]]:[]):[]);
+  const kmSum=kmListe.reduce((a,[,v])=>a+v,0);
+  const harFor=rom.some(r=>r.for!=null), harEtter=rom.some(r=>r.etter!=null);
+  $('#v-kunde').innerHTML=`
+  <button class="tilbake" data-v="oversikt">← Til oversikten</button>
+  <div class="kundehode">
+    <div>
+      <div class="rad" style="gap:8px;margin-bottom:6px"><span class="chip"><span class="d" style="background:${SFARGE[k.s]}"></span>${STATUS[k.s]}</span>${k.utleie?'<span class="chip">Utleiebolig</span>':''}${k.garanti?`<span class="chip" style="background:#e7f4dd">Garanti ${k.garanti}</span>`:''}${tbChip(k)}</div>
+      <h1>${esc(k.navn)}</h1>
+      <div class="muted">${esc(k.adr)}, ${esc(k.post)} · ${esc(k.type||'Enebolig')} · Montør: ${MONTORER[k.m]}</div>
+    </div>
+    <div class="rad">
+      <button class="knapp lys" data-toast="Demo: ringer ikke. I ekte løsning åpnes telefonen med ${esc(k.tlf||'kundens nummer')}.">Ring kunden</button>
+      <button class="knapp lys" data-nyavtale="${k.id}">📅 Ny avtale</button>
+      ${k.s===2&&!kundeTilbud(k.id)?`<button class="knapp gul" data-lagtilbud="${k.id}">📝 Lag tilbud</button>`:''}
+      <button class="knapp ${k.s===2&&!kundeTilbud(k.id)?'lys':'gul'}" data-rapport="${k.id}" ${k.s===5?'':'disabled title="Rapport lages når kontrollmålingen er ferdig"'}>Åpne radonrapport</button>
+    </div>
+  </div>
+  <div class="kundegrid">
+    <div>
+      ${(()=>{const av=AVTALER.filter(a=>a.kunde===k.id).sort((a,b)=>(a.dag+a.fra).localeCompare(b.dag+b.fra));return av.length?`<div class="kort"><h2>Avtaler i kalenderen</h2>${av.map(a=>`<div class="sl"><span><span class="chip" style="background:color-mix(in srgb,${TYPER[a.type][1]} 15%,#fff);color:${TYPER[a.type][1]}">${TYPER[a.type][0]}</span> ${stor(dagNavn(a.dag))} ${tilTid(a.fra)}</span><button class="liten-knapp" data-endreavt="${a.id}">${fornavn(a.m)}</button></div>`).join('')}</div>`:''})()}
+      <div class="kort"><h2>Tidslinje</h2><ul class="tl">${tl.map(e=>`<li class="${e.neste?'neste':e.na?'na':''}"><i></i>${e.d?`<span class="dato">${dato(e.d)}</span>`:''}<b>${esc(e.t)}</b>${e.x?`<span class="muted">${esc(e.x)}</span>`:''}</li>`).join('')}</ul></div>
+      <div class="kort"><h2>Kjøring</h2>${kmListe.length?`<table class="km">${kmListe.map(([t,v])=>`<tr><td>${esc(t)}</td><td>${v} km</td></tr>`).join('')}<tr><td><b>Sum på oppdraget</b></td><td><b>${kmSum} km</b></td></tr></table><div class="liten muted" style="margin-top:6px">Føres fra montørappen når montøren trykker «Start kjøring». Sporfilm sendes i posten (0 km).</div>`:'<div class="muted liten">Ingen kjøring ennå – sporfilm sendes i posten.</div>'}</div>
+      <div class="kort"><h2>Sjekkliste montering</h2>${full?`<ul class="sjekk">${BERGVIK.sjekk.map(([t,h,d])=>`<li><span class="hake ja">✓</span><span><b>${t}</b><br><span class="muted liten">${h} · ${d}</span></span></li>`).join('')}</ul>`:`<div class="muted liten">${k.s>=3?'Fylles ut av montøren under montering.':'Kommer når oppdraget er klart for montering.'}</div>`}</div>
+    </div>
+    <div>
+      <div class="kort graf"><h2>Målinger før og etter tiltak (Bq/m³ per rom)</h2>
+        ${harFor?`<div class="forklaring"><span><i style="background:var(--for)"></i>Før tiltak</span>${harEtter?'<span><i style="background:var(--etter)"></i>Etter tiltak (kontrollmåling)</span>':''}</div>${grafSvg(rom)}
+        <table class="mtab"><thead><tr><th>Rom</th><th class="etg">Etasje</th><th class="n">Før</th><th class="n">Etter</th><th>Vurdering</th></tr></thead><tbody>
+        ${rom.map(r=>`<tr><td>${esc(r.rom)}</td><td class="etg">${r.etg}</td><td class="n">${r.for}</td><td class="n">${r.etter??'–'}</td><td>${vurdering(r.etter??r.for)}</td></tr>`).join('')}</tbody></table>`
+        :`<div class="muted">${k.s===1?'Sporfilm ligger ute nå. Resultat kommer etter minst 2 måneder.':'Ingen måling ennå.'}</div>`}
+      </div>
+      <div class="kort"><div class="rad" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Punkter på plantegning</h2>
+        ${full?`<div class="bryter"><button data-etg="kjeller" aria-pressed="${etasje==='kjeller'}" class="${etasje==='kjeller'?'aktiv':''}">Kjeller</button><button data-etg="etg1" aria-pressed="${etasje==='etg1'}" class="${etasje==='etg1'?'aktiv':''}">1. etasje</button></div>`:''}</div>
+        ${full?`<div class="plan"><div id="plansvg">${planSvg()}</div><div><div class="punktinfo" id="punktinfo"><b>Trykk på et punkt</b><br><span class="muted">M = måling · B = brønn · V = vifte · T = tetting · A = avvik</span></div></div></div>`
+        :'<div class="muted liten">Montøren tegner inn punkter på befaringen. Se Familien Bergvik for et utfylt eksempel.</div>'}
+      </div>
+      <div class="kort"><h2>Bilder</h2>${full?`<div class="bilder">${BILDER.map((b,i)=>`<button class="bilde" data-bilde="${i}">${bildeSvg(i)}<span>${b[0]}<br>${i<2?'14.01.2026':'03.02.2026'} · Jonas</span></button>`).join('')}</div><div class="liten muted" style="margin-top:6px">Illustrasjoner i demoen. I ekte løsning: bildene montøren tar på mobilen.</div>`:'<div class="muted liten">Ingen bilder ennå.</div>'}</div>
+    </div>
+  </div>`;
+}
+
+/* ===== Rapport ===== */
+let rapportKunde='k1';
+function qrSvg(tekst){const r=seed(tekst);let c='';const n=21;for(let y=0;y<n;y++)for(let x=0;x<n;x++){const hjorne=(x<7&&y<7)||(x>=n-7&&y<7)||(x<7&&y>=n-7);let p;if(hjorne){const lx=x<7?x:x-(n-7),ly=y<7?y:y-(n-7);p=lx===0||lx===6||ly===0||ly===6||(lx>=2&&lx<=4&&ly>=2&&ly<=4)}else p=r()>.5;if(p)c+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}return `<svg viewBox="-1 -1 23 23" width="84" height="84" style="background:#fff"><g fill="#111">${c}</g></svg>`}
+function tegnRapport(){
+  const k=kundeAv(rapportKunde), rom=maalinger(k), full=k.id==='k1';
+  const tl=tidslinje(k);
+  const d=full?{maalt1:'20.10.2025 – 22.12.2025',maalt2:'10.02.2026 – 13.04.2026',tiltak:'03.02.2026',dato:'24.04.2026',gnr:'Gnr. 41 / Bnr. 208 (oppdiktet)'}
+    :{maalt1:`${dato(k.d[1])} – (min. 2 mnd)`,maalt2:`${dato(k.d[4])} – (min. 2 mnd)`,tiltak:dato(k.d[3]),dato:dato(k.d[5]),gnr:'Gnr./Bnr. (oppdiktet)'};
+  const hoyFor=Math.max(...rom.map(r=>r.for)), hoyEtter=Math.max(...rom.map(r=>r.etter));
+  $('#v-rapport').innerHTML=`
+  <div class="rapportverktoy">
+    <button class="tilbake" data-kunde="${k.id}">← Til kunden</button>
+    <div class="rad"><button class="knapp lys" onclick="window.print()">Skriv ut / lagre PDF</button><button class="knapp gul" data-toast="Demo: ingenting sendes. I ekte løsning går rapporten til ${esc(k.epost||'kunden')} med lenke for utleier/tilsyn.">Send til kunde</button></div>
+  </div>
+  <article class="ark">
+    <div class="stempel">DEMO</div>
+    <div class="hode">
+      <div><div class="rad" style="gap:10px"><div class="merke" style="color:#111"><div class="prikk">R</div><div>Radoninspektøren</div></div></div>
+        <h1 style="margin-top:14px">Radonrapport</h1><div class="muted">Måling før og etter tiltak · dokumentasjon for eier og utleier</div></div>
+      <div style="text-align:right;font-size:.85rem"><b>Rapportnr. ${k.ref}</b><br>Dato: ${d.dato}<br>Garanti: ${k.garanti}</div>
+    </div>
+    <div class="fakta">
+      <div><span class="muted">Oppdragsgiver</span><b>${esc(k.navn)}</b></div>
+      <div><span class="muted">Adresse</span><b>${esc(k.adr)}, ${esc(k.post)}</b></div>
+      <div><span class="muted">Eiendom</span><b>${d.gnr}</b></div>
+      <div><span class="muted">Boligtype</span><b>${esc(k.type||'Enebolig')}</b></div>
+      <div><span class="muted">Målemetode</span><b>Sporfilm (langtidsmåling)</b></div>
+      <div><span class="muted">Målesesong</span><b>Midt okt – midt apr</b></div>
+      <div><span class="muted">Måling før tiltak</span><b>${d.maalt1}</b></div>
+      <div><span class="muted">Kontrollmåling</span><b>${d.maalt2}</b></div>
+    </div>
+    <h3>Resultater per rom (Bq/m³)</h3>
+    <table><thead><tr><th>Rom</th><th class="etg">Etasje</th><th style="text-align:right">Før tiltak</th><th style="text-align:right">Etter tiltak</th><th>Vurdering</th></tr></thead>
+    <tbody>${rom.map(r=>`<tr><td>${esc(r.rom)}</td><td class="etg">${r.etg}</td><td style="text-align:right">${r.for}</td><td style="text-align:right"><b>${r.etter}</b></td><td>${vurdering(r.etter)}</td></tr>`).join('')}</tbody></table>
+    <p class="liten muted" style="margin-top:6px">Tiltaksgrense: 100 Bq/m³ – over dette bør det gjøres tiltak. Grenseverdi: 200 Bq/m³ – skal ikke overskrides.</p>
+    <h3>Utførte tiltak (${d.tiltak})</h3>
+    <ul style="margin:0;padding-left:20px">${full?'<li>Radonbrønn etablert under gulv i kjellerstue, med vifte montert utvendig.</li><li>Sluk på vaskerom byttet til tett type. Gjennomføringer i gulv tettet.</li><li>Rørføring merket. Kunden vist bryter og informert om drift.</li>':'<li>Radonsug/radonbrønn etablert og vifte montert.</li><li>Tetting av gjennomføringer.</li>'}</ul>
+    <div class="konklusjon"><b>Konklusjon:</b> Høyeste måling før tiltak var ${hoyFor} Bq/m³. Etter tiltak er høyeste måling ${hoyEtter} Bq/m³. ${hoyEtter<=TILTAKSGRENSE?'Alle målte rom er under tiltaksgrensen på 100 Bq/m³.':'Ett eller flere rom er over tiltaksgrensen – nye tiltak avtales.'}</div>
+    ${k.utleie?`<h3>For utleier</h3><p style="margin:0">Rapporten dokumenterer måling og tiltak i utleieboligen, og kan vises ved tilsyn. Anlegget er registrert i garantiregisteret (${k.garanti}) med påminnelse om service på viften.</p>`:''}
+    <div class="fot">
+      <div>Utført av: ${full?'Jonas Rud og Emilie Krogh':MONTORER[k.m]}<br>Kontrollert og signert digitalt av fagansvarlig (demo)<br><b style="color:#111">Demo – laget av Ihler Digital. Oppdiktede data, ikke en ekte rapport.</b></div>
+      <div style="text-align:center">${qrSvg(k.ref)}<div>Kontroller rapporten<br>(DEMO – virker ikke)</div></div>
+    </div>
+  </article>`;
+}
+
+/* ===== KI-sentralbord ===== */
+const KAT={ny:['Ny kunde','kat-ny'],garanti:['Garanti','kat-garanti'],lev:['Leverandør','kat-lev'],okonomi:['Faktura','kat-okonomi']};
+const EPOST=[
+ {id:'e1',kat:'ny',fra:'Eva Johansen',adr:'eva.j@eksempel.no',tid:'07:12',emne:'Radonmåling i nytt hus?',haster:'Normal',
+  tekst:'Hei!\n\nVi har nettopp kjøpt et hus på Kirkebakken 2 her i Oslo (0670). Det står i takstrapporten at det ikke er målt radon. Vi har to små barn og soverom i underetasjen.\n\nHva koster det å måle, og hvor lang tid tar det? Kan dere eventuelt komme på befaring?\n\nMvh Eva',
+  hvorfor:['Ny eiendom, ingen tidligere måling','Barn og soverom i underetasje → anbefal måling nå i sesongen','Adressen finnes ikke i kunderegisteret → foreslår nytt oppdrag'],
+  handling:['Opprett oppdrag','k17'],tilbud:'e1',
+  utkast:'Hei Eva,\n\nTakk for at du tok kontakt, og gratulerer med nytt hus!\n\nNå er det målesesong, så dette er et godt tidspunkt å måle. Vi sender deg sporfilmer i posten med en enkel veiledning. De skal ligge i minst to måneder, og vi anbefaler å måle i soverommet i underetasjen og i stua.\n\nViser målingen at det trengs tiltak, kommer vi på gratis befaring og gir deg et fast pristilbud.\n\nSkal jeg sende målepakken til Kirkebakken 2?\n\nVennlig hilsen\nHilde Sand\nRadoninspektøren'},
+ {id:'e2',kat:'ny',fra:'Fjord Hybelutleie AS',adr:'post@fjordhybel.eksempel.no',tid:'07:48',emne:'Tilsyn fra kommunen – 9 hybler',haster:'Høy',
+  tekst:'Hei,\n\nVi har fått varsel om tilsyn fra kommunen og må dokumentere radon i en utleiegård med 9 hybler i Moss. Vi har ikke målt før.\n\nKan dere hjelpe oss raskt? Vi trenger noe vi kan vise kommunen.\n\nHilsen Kjetil, daglig leder',
+  hvorfor:['Utleier med tilsyn → prioriter','9 enheter: måling i hver hybel','Kan nå starte måling før fristen for 2-måneders måling i sesongen'],
+  handling:['Opprett oppdrag (utleie)','ny'],tilbud:'e2',
+  utkast:'Hei Kjetil,\n\nTakk for henvendelsen. Dette hjelper vi gjerne med.\n\nForslag:\n1. Vi legger ut sporfilm i alle 9 hyblene denne eller neste uke. Det rekker vi godt innen målesesongen.\n2. Etter minst to måneder får dere en radonrapport per enhet, som kan vises ved tilsyn.\n3. Trengs det tiltak, tar vi gratis befaring og gir fast pris.\n\nKan vi ringe deg i dag for å avtale tidspunkt? Svar gjerne med et nummer og når det passer.\n\nVennlig hilsen\nHilde Sand\nRadoninspektøren'},
+ {id:'e3',kat:'garanti',fra:'Rolf Aas',adr:'rolf.aas@eksempel.no',tid:'08:05',emne:'Viften bråker',haster:'Normal',
+  tekst:'Hei.\n\nRadonviften dere monterte hos oss for to år siden har begynt å lage en surrende lyd, spesielt om natta. Den går fortsatt.\n\nEr dette dekket av garantien?\n\nRolf Aas, Jessheim',
+  hvorfor:['Funnet i garantiregisteret: G-2024-0188 (Jessheim)','Service på viften forfaller 11.12 – kan slås sammen','Ingen målinger over grensene registrert'],
+  handling:['Sett opp servicebesøk','service'],
+  utkast:'Hei Rolf,\n\nTakk for at du sier fra. Anlegget ditt står i garantiregisteret vårt, og viften skal uansett ha service fredag 11. desember.\n\nVi foreslår at montøren kommer innom da, sjekker viften og bytter den om det trengs. Passer det mellom kl. 08 og 12 den dagen?\n\nLa viften stå på til vi kommer, selv om den surrer.\n\nVennlig hilsen\nHilde Sand\nRadoninspektøren'},
+ {id:'e4',kat:'lev',fra:'Nordisk Ventilasjonslager AS',adr:'ordre@nvl.eksempel.no',tid:'08:31',emne:'Ordrebekreftelse 55120 – 24 radonvifter',haster:'Lav',
+  tekst:'Hei,\n\nVi bekrefter ordre 55120: 24 stk radonvifter og 40 m rør. Levering uke 51 til lageret deres på Lillestrøm.\n\nFaktura sendes ved levering.\n\nMed vennlig hilsen\nOrdrekontoret',
+  hvorfor:['Leverandør – ordrebekreftelse','Samsvarer med innkjøpsordre IO-2026-311','Ingen svar nødvendig: registrer forventet levering'],
+  handling:['Registrer på lager','lager'],
+  utkast:'Hei,\n\nTakk for bekreftelsen. Levering uke 51 på Lillestrøm passer fint.\n\nVennlig hilsen\nHilde Sand\nRadoninspektøren'},
+ {id:'e6',kat:'ny',fra:'Lars Grønli',adr:'lars.gronli@eksempel.no',tid:'06:58',emne:'Pris på radonsug?',haster:'Normal',
+  tekst:'Hei,\n\nVi har målt radon selv med to sporfilmer i vinter: 380 Bq/m³ i kjellerstua og 150 i stua. Huset er en enebolig fra 1985, Bakkeveien 9 i Asker.\n\nHva vil det koste med radonsug? Vi vil gjerne ha det gjort før jul om mulig.\n\nMvh Lars Grønli\n900 00 233',
+  hvorfor:['Har egne målinger: 380 Bq/m³ i kjeller → over grenseverdien','Ber om pris → lag tilbud med pakken «Radonsug enebolig»','Adressen finnes ikke i kunderegisteret → ny kunde når tilbudet sendes'],
+  handling:['Lag tilbud','tilbud'],tilbud:'e6',
+  utkast:'Hei Lars,\n\nTakk for e-posten og målingene. Du får et fast pristilbud fra oss i dag, med en lenke der du kan godta det.\n\nVennlig hilsen\nHilde Sand\nRadoninspektøren'},
+ {id:'e5',kat:'okonomi',fra:'Ingeborg Moe',adr:'ingeborg.moe@eksempel.no',tid:'09:14',emne:'Spørsmål om faktura',haster:'Normal',
+  tekst:'Hei,\n\nJeg har fått en faktura på kontrollmåling, men trodde det var med i prisen? Kan dere sjekke?\n\nIngeborg Moe, Tønsberg',
+  hvorfor:['Kunde finnes: Ingeborg Moe, Tønsberg (ferdig, garanti G-2026-0431)','Spørsmål om faktura → legges til Tor (faktura) for kontroll','Utkastet lover ingenting før Tor har sjekket'],
+  handling:['Send til Tor (faktura)','okonomi'],
+  utkast:'Hei Ingeborg,\n\nTakk for beskjed. Jeg har bedt Tor, som har ansvar for fakturaene hos oss, om å sjekke den mot avtalen din.\n\nDu hører fra oss innen to arbeidsdager.\n\nVennlig hilsen\nHilde Sand\nRadoninspektøren'},
+];
+let epFilter='alle', valgtEp='e1';
+const besvart=new Set();
+function tegnSentralbord(){
+  const tell=k=>EPOST.filter(e=>k==='alle'||e.kat===k).length;
+  $('#sb-venter').textContent=EPOST.filter(e=>!besvart.has(e.id)).length;
+  $('#sbfilter').innerHTML=[['alle','Alle']].concat(Object.entries(KAT).map(([k,[n]])=>[k,n])).map(([k,n])=>`<button data-epf="${k}" class="${epFilter===k?'aktiv':''}">${n} (${tell(k)})</button>`).join('');
+  const liste=EPOST.filter(e=>epFilter==='alle'||e.kat===epFilter);
+  $('#epliste').innerHTML=liste.map(e=>`<button class="ep ${e.id===valgtEp?'valgt':''} ${besvart.has(e.id)?'besvart':''}" data-ep="${e.id}">
+    <div class="fra"><span>${esc(e.fra)}</span><span class="muted liten">${e.tid}</span></div>
+    <div class="rad" style="gap:6px"><span class="chip katchip ${KAT[e.kat][1]}">${KAT[e.kat][0]}</span>${e.haster==='Høy'?'<span class="chip" style="background:#fde2e2;color:#9b1c1c">Haster</span>':''}${besvart.has(e.id)?'<span class="chip" style="background:#e7f4dd">Besvart</span>':'<span class="chip" style="background:var(--gul-lys)">Utkast klart</span>'}</div>
+    <div class="emne"><b>${esc(e.emne)}</b></div><div class="utdrag">${esc(e.tekst.split('\n').filter(Boolean)[1]||'')}</div></button>`).join('');
+  const e=EPOST.find(x=>x.id===valgtEp);
+  $('#epvis').innerHTML=!e?'':`
+    <button class="tilbake" data-eptilbake style="display:none">← Innboks</button>
+    <div class="meta"><span><b style="color:#111">${esc(e.fra)}</b> &lt;${esc(e.adr)}&gt;</span><span>I dag ${e.tid}</span></div>
+    <h2 style="font-size:1.2rem;margin-bottom:10px">${esc(e.emne)}</h2>
+    <div class="tekst">${esc(e.tekst)}</div>
+    <div class="ki">
+      <h3><span class="chip" style="background:var(--sort);color:var(--gul)">KI</span> Sortert som <span class="chip katchip ${KAT[e.kat][1]}">${KAT[e.kat][0]}</span> · Prioritet: ${e.haster}</h3>
+      <div class="liten"><b>Hvorfor:</b></div><ul>${e.hvorfor.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>
+      <div class="rad" style="margin-top:10px">${e.handling[1]==='tilbud'?'':`<button class="knapp lys" data-handling="${e.id}">${esc(e.handling[0])}</button>`}${e.tilbud&&!brukteKilder.has(e.tilbud)?`<button class="knapp gul" data-lagtilbud="${e.tilbud}">📝 Lag tilbud – under 1 min</button>`:''}</div>
+    </div>
+    <h3 style="font-size:.95rem;margin:14px 0 6px">Svarutkast <span class="muted liten" style="font-weight:400">– skrevet av KI. Les og rett før du sender.</span></h3>
+    <textarea class="utkast" id="utkast" aria-label="Svarutkast">${esc(e.utkast)}</textarea>
+    <div class="rad" style="margin-top:10px;justify-content:space-between">
+      <div class="rad"><button class="knapp lys" data-toast="Demo: her kan KI skrive utkastet kortere, mer formelt eller på engelsk.">Endre tone</button><button class="knapp lys" data-toast="Demo: utkastet forkastes, e-posten blir liggende til et menneske svarer.">Forkast</button></div>
+      <button class="knapp gul" data-send="${e.id}" style="min-width:140px">${besvart.has(e.id)?'Markert besvart (demo)':'Send'}</button>
+    </div>`;
+  const u=$('#utkast');if(u&&u.scrollHeight>u.clientHeight)u.style.height=(u.scrollHeight+2)+'px';
+  if(matchMedia('(max-width:760px)').matches){const t=$('[data-eptilbake]');if(t)t.style.display='block'}
+}
+
+/* ===== Dato-hjelpere ===== */
+const IDAG_ISO='2026-12-07';
+const pad=n=>String(n).padStart(2,'0');
+const isoAv=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fraIso=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const leggTil=(s,n)=>{const d=fraIso(s);d.setDate(d.getDate()+n);return isoAv(d)};
+const mandagAv=s=>{const d=fraIso(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return isoAv(d)};
+const erHelg=s=>{const w=fraIso(s).getDay();return w===0||w===6};
+const nesteHverdag=(s,n)=>{let d=s;do{d=leggTil(d,n)}while(erHelg(d));return d};
+const dagerMellom=(a,b)=>Math.round((fraIso(b)-fraIso(a))/864e5);
+const tilMin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+const tilTid=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`;
+const dagNavn=(s,lang)=>fraIso(s).toLocaleDateString('nb-NO',lang?{weekday:'long',day:'numeric',month:'long'}:{weekday:'short',day:'numeric',month:'short'});
+const stor=t=>t.charAt(0).toUpperCase()+t.slice(1);
+function ukenr(s){const d=fraIso(s);d.setDate(d.getDate()+3-((d.getDay()+6)%7));const j=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-j)/864e5-3+((j.getDay()+6)%7))/7)}
+const kr=n=>n.toLocaleString('nb-NO')+' kr';
+
+/* ===== Kalender: data ===== */
+const TYPER={befaring:['Befaring','#7c3a8f',60],montering:['Montering','#3B5BA9',360],kontroll:['Kontrollmåling','#0e7490',30],service:['Service','#B7791F',60]};
+const TK={b:'befaring',m:'montering',k:'kontroll',s:'service'};
+const RA=[ // [dag, montør, fra, til, type, kunde-id eller «navn|adresse», km, notat]
+ ['07',0,'08:00','12:00','m','k16',14,'Radonbrønn i kjeller + vifte. Se punkter fra befaring.'],
+ ['07',0,'12:30','13:30','b','k2',6,'Gratis befaring. Ta bilder og tegn inn punkter.'],
+ ['07',0,'14:45','15:45','s','Kari Wold|Skogveien 3, 1440 Drøbak',18,'Service på radonvifte (påminnelse sendt fra kontoret). Sjekk drift og lyd.'],
+ ['07',1,'08:30','14:30','m','Svein Rasmussen|Nesttunbrekka 12, 5221 Nesttun',11,'Radonsug under gulv, vifte på loft.'],
+ ['07',2,'08:00','14:00','m','Liv Haraldsen|Kirkevegen 5, 2380 Brumunddal',19,'Radonbrønn i bod, rør ut gjennom vegg.'],
+ ['07',3,'09:00','10:00','b','Eirik Tangen|Tvetenveien 40, 0671 Oslo',9,'Høyeste måling 260 Bq/m³ i kjeller.'],
+ ['07',3,'13:00','13:30','k','Randi Moen|Åsveien 7, 3440 Røyken',24,'Legge ut 2 sporfilmer for kontrollmåling.'],
+ ['07',4,'08:00','14:00','m','Hege Torvik|Lundsiden 20, 4630 Kristiansand',8,'Radonsug enebolig + tetting av 2 sluk.'],
+ ['07',5,'10:00','11:00','b','Bjarne Lien|Byåsveien 101, 7020 Trondheim',7,'Utleiedel i sokkel.'],
+ ['07',5,'13:00','14:00','s','Geir Nilsen|Rønningsbakken 4, 7045 Trondheim',5,'Vifta har stoppet – sjekk sikring og vifte.'],
+ ['07',6,'09:00','09:30','k','Leif Andersen|Storgata 30, 1607 Fredrikstad',6,'Legge ut kontrollmåling.'],
+ ['07',6,'11:00','12:00','b','Anita Berg|Kongeveien 8, 3110 Tønsberg',22,''],
+ ['08',0,'08:00','14:00','m','Ruth Engen|Bekkeveien 2, 1407 Vinterbro',12,'Radonsug, vifte på yttervegg.'],
+ ['08',1,'09:00','10:00','b','Kjetil Vold|Fjøsangerveien 50, 5054 Bergen',10,''],
+ ['08',1,'11:00','11:30','k','Åse Hovland|Nordåsveien 9, 5235 Rådal',9,'Legge ut kontrollmåling.'],
+ ['08',2,'10:00','11:00','s','Ole Haug|Jernbanegata 2, 2609 Lillehammer',58,'Årlig service på vifte.'],
+ ['08',3,'08:00','14:00','m','Trine Aas|Bærumsveien 200, 1357 Bekkestua',15,'Radonbrønn + tetting av sluk.'],
+ ['08',4,'09:00','10:00','s','Kristin Ødegård|Vågsbygdveien 3, 4621 Kristiansand',6,''],
+ ['08',4,'13:00','14:00','b','k6',9,'Gratis befaring.'],
+ ['08',5,'08:00','14:00','m','Morten Ås|Lade allé 9, 7041 Trondheim',6,'Radonsug enebolig.'],
+ ['08',5,'14:30','16:00','b','Sameiet Ranheim|Ranheimsvegen 20, 7053 Ranheim',8,'8 leiligheter i 1. etasje.'],
+ ['08',6,'08:00','14:00','m','Hanne Brun|Ryggeveien 15, 1580 Rygge',10,'Radonsug, vifte i bod.'],
+ ['09',0,'09:00','10:00','b','Nils Tørum|Sjøskogenveien 6, 1404 Siggerud',11,''],
+ ['09',0,'11:00','11:30','k','Grete Lie|Kolbotnveien 33, 1410 Kolbotn',7,'Legge ut kontrollmåling.'],
+ ['09',1,'08:00','14:00','m','Bente Rød|Hardangervegen 2, 5223 Nesttun',9,'Radonbrønn.'],
+ ['09',2,'08:00','14:00','m','k8',12,'Montering etter godtatt tilbud T-2026-121.'],
+ ['09',3,'09:00','10:00','s','Torill Bakke|Lierskogen 4, 3420 Lierskogen',20,''],
+ ['09',3,'11:00','12:00','b','Hans Dahl|Hamang terrasse 3, 1338 Sandvika',14,''],
+ ['09',4,'08:00','14:00','m','Sigurd Eik|Strømsvei 9, 4877 Grimstad',40,'Radonsug, vifte på loft.'],
+ ['09',5,'08:00','14:00','m','Line Røed|Persaunevegen 12, 7045 Trondheim',5,'Radonbrønn.'],
+ ['09',5,'14:30','15:30','s','Kåre Hoel|Tillerbakken 3, 7092 Tiller',10,''],
+ ['09',6,'10:00','11:00','b','Mona Kvamme|Peder Paars gate 4, 1608 Fredrikstad',6,''],
+ ['10',0,'08:00','14:00','m','Per Arne Skog|Nordbyveien 70, 1407 Vinterbro',13,'Radonsug + lyddemper.'],
+ ['10',1,'09:00','10:00','s','Arvid Sele|Fyllingsveien 22, 5145 Fyllingsdalen',8,''],
+ ['10',2,'08:00','14:00','m','Gunn Helle|Vangsvegen 40, 2317 Hamar',6,'Radonbrønn i kjeller.'],
+ ['10',3,'08:00','08:30','k','Bjørg Fosse|Drammensveien 120, 3050 Mjøndalen',25,'Legge ut kontrollmåling.'],
+ ['10',4,'10:00','11:00','b','Ronny Ask|Skippergata 5, 4611 Kristiansand',4,''],
+ ['10',5,'09:00','10:30','b','k5',8,'Befaring for 8 rekkehus – ta med plantegning.'],
+ ['10',6,'08:00','14:00','m','Ståle Iversen|Råde gate 3, 1640 Råde',12,'Radonsug enebolig.'],
+ ['11',0,'10:30','11:30','b','Elin Furu|Langhusveien 8, 1405 Langhus',8,''],
+ ['11',1,'08:00','14:00','m','k7',11,'Montering etter godtatt tilbud T-2026-118.'],
+ ['11',2,'09:00','10:00','b','Odd Bakken|Storgata 80, 2815 Gjøvik',35,''],
+ ['11',3,'08:00','14:00','m','Silje Holt|Leangbukta 2, 1392 Vettre',18,'Radonbrønn.'],
+ ['11',4,'09:00','09:30','k','Hege Torvik|Lundsiden 20, 4630 Kristiansand',8,'Legge ut kontrollmåling etter montering mandag.'],
+ ['11',5,'12:00','13:00','s','Rolv Hegg|Steinkjervegen 5, 7713 Steinkjer',30,''],
+ ['11',6,'09:00','10:00','s','Inger Bøe|Gamle Kongevei 2, 3117 Tønsberg',9,''],
+ ['14',0,'08:00','14:00','m','Helge Sveen|Kolbotnveien 50, 1410 Kolbotn',7,''],
+ ['14',1,'08:00','14:00','m','Kjetil Vold|Fjøsangerveien 50, 5054 Bergen',10,'Montering etter befaring 08.12.'],
+ ['14',3,'09:00','10:00','b','Vidar Sletten|Konnerudgata 9, 3045 Drammen',12,''],
+ ['15',5,'09:00','14:00','m','Morten Ås|Lade allé 9, 7041 Trondheim',6,'Dag 2: tetting og kontroll av vifte.'],
+];
+let avtNr=0;
+const AVTALER=RA.map(([d,m,fra,til,t,hvem,km,notat])=>{
+  const a={id:'a'+(++avtNr),dag:'2026-12-'+d,m,fra:tilMin(fra),til:tilMin(til),type:TK[t],km,notat};
+  if(hvem.includes('|')){const[n,adr]=hvem.split('|');a.navn=n;a.adr=adr}else a.kunde=hvem;
+  return a});
+const avtNavn=a=>{const k=a.kunde&&kundeAv(a.kunde);return k?{navn:k.navn,adr:`${k.adr}, ${k.post}`,post:k.post}:{navn:a.navn,adr:a.adr,post:a.adr.split(', ').pop()}};
+const VENTER=[
+ {id:'v1',kunde:'k14',type:'befaring',m:5,tekst:'Henvendelse: ønsker befaring'},
+ {id:'v2',navn:'Familien Brekke',adr:'Brekkeveien 4, 3410 Sylling',type:'service',m:3,tekst:'Service på vifte forfaller 15.12'},
+ {id:'v3',navn:'Solgløtt Utleie AS',adr:'Moafjæra 2, 7600 Levanger',type:'service',m:5,tekst:'Service på vifte forfaller 18.12'},
+];
+let venterNr=3;
+// KI-forslag: første ledige tid hos montøren (30 min reise mellom jobber, 08–16)
+function forslag(m,varighet,fraDag=nesteHverdag(IDAG_ISO,1)){
+  let dag=fraDag;
+  for(let i=0;i<20;i++){
+    if(!erHelg(dag)){
+      const liste=AVTALER.filter(a=>a.m===m&&a.dag===dag).sort((a,b)=>a.fra-b.fra);
+      const start=[480].concat(liste.map(a=>Math.ceil((a.til+30)/30)*30));
+      for(const s of start){const e=s+varighet;
+        if(e<=960&&liste.every(a=>e+30<=a.fra||s>=a.til+30))return{dag,fra:s,til:e};}
+    }
+    dag=leggTil(dag,1);
+  }
+  return{dag:fraDag,fra:480,til:480+varighet};
+}
+
+/* ===== Kalender: visning ===== */
+const KAL={vis:matchMedia('(max-width:760px)').matches?'dag':'uke',dag:IDAG_ISO,filter:'alle',merket:null};
+const T0=420,T1=1020,PX=54/60;
+function avtKnapp(a,dagvis){
+  const[n,c]=TYPER[a.type],x=avtNavn(a);
+  const stil=dagvis?`top:${(a.fra-T0)*PX+1}px;height:${Math.max(24,(a.til-a.fra)*PX-3)}px;`:'';
+  const kort=dagvis&&(a.til-a.fra)<=45;
+  const al=`aria-label="${n} ${tilTid(a.fra)}–${tilTid(a.til)}, ${esc(x.navn)}, ${esc(MONTORER[a.m])}" title="${n} ${tilTid(a.fra)}–${tilTid(a.til)} · ${esc(x.navn)}"`;
+  if(kort)return `<button class="avt kort1${KAL.merket===a.id?' ny':''}" data-avt="${a.id}" style="${stil}--c:${c}" ${al}><span class="t">${tilTid(a.fra)}</span><b>${esc(x.navn)}</b></button>`;
+  return `<button class="avt${KAL.merket===a.id?' ny':''}" data-avt="${a.id}" style="${stil}--c:${c}" ${al}><span class="t">${tilTid(a.fra)}${dagvis?'–'+tilTid(a.til):''} ${n}</span><b>${esc(x.navn)}</b><span class="muted">${esc(x.post)}</span></button>`;
+}
+function tegnKalender(){
+  const ms=KAL.filter==='alle'?MONTORER.map((_,i)=>i):[+KAL.filter];
+  const man=mandagAv(KAL.dag), dager=[0,1,2,3,4].map(i=>leggTil(man,i));
+  const tittel=KAL.vis==='uke'?`Uke ${ukenr(man)} · ${fraIso(man).getDate()}.–${fraIso(dager[4]).toLocaleDateString('nb-NO',{day:'numeric',month:'short'})}`:stor(dagNavn(KAL.dag,true))+(KAL.dag===IDAG_ISO?' (i dag)':'');
+  const mobil=matchMedia('(max-width:760px)').matches;
+  let grid;
+  if(KAL.vis==='dag'){
+    const naa=KAL.dag===IDAG_ISO?`<div class="naa" style="top:${(IDAG.getHours()*60+IDAG.getMinutes()-T0)*PX}px"></div>`:'';
+    grid=`<div class="dag" style="--n:${ms.length}"><div class="hj"></div>${ms.map(m=>`<div class="dkh"><b>${MONTORER[m]}</b><span>${OMRADE[m]}</span></div>`).join('')}
+      <div class="tidkol">${Array.from({length:(T1-T0)/60},(_,i)=>`<div>${pad(7+i)}:00</div>`).join('')}</div>
+      ${ms.map(m=>`<div class="dkol" data-slipp="dag" data-m="${m}" data-dag="${KAL.dag}" style="height:${(T1-T0)*PX}px">${naa}${AVTALER.filter(a=>a.m===m&&a.dag===KAL.dag).map(a=>avtKnapp(a,true)).join('')}</div>`).join('')}</div>`;
+  } else {
+    grid=`<table class="uke"><thead><tr><th>Montør</th>${dager.map(d=>`<th class="${d===IDAG_ISO?'idag':''}" data-tildag="${d}" tabindex="0" role="button" title="Vis dagen">${stor(dagNavn(d))}</th>`).join('')}</tr></thead><tbody>
+      ${ms.map(m=>`<tr><th class="mnavn"><b>${MONTORER[m]}</b><span>${OMRADE[m]}</span></th>${dager.map(d=>`<td class="${d===IDAG_ISO?'idag':''}" data-slipp="uke" data-m="${m}" data-dag="${d}">${AVTALER.filter(a=>a.m===m&&a.dag===d).sort((a,b)=>a.fra-b.fra).map(a=>avtKnapp(a,false)).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  const ukeAvt=AVTALER.filter(a=>a.dag>=man&&a.dag<=dager[4]);
+  $('#v-kalender').innerHTML=`
+  <div class="sidehode"><div><h1>Kalender</h1><div class="muted liten">${MONTORER.length} montører · farge per type · kunden får bekreftelse på SMS og e-post <span class="demo-sendes">demo: sendes ikke</span></div></div>
+    <div class="typer">${Object.values(TYPER).map(([n,c])=>`<span class="chip"><i style="background:${c}"></i>${n}</span>`).join('')}</div></div>
+  <div class="kalverktoy">
+    <div class="datonav"><button data-kalnav="-1" aria-label="Forrige">‹</button><button data-kalnav="0" style="padding:0 10px">I dag</button><button data-kalnav="1" aria-label="Neste">›</button><span class="tittel">${tittel}</span></div>
+    <div class="bryter" aria-label="Visning"><button data-kalvis="dag" class="${KAL.vis==='dag'?'aktiv':''}">Dag</button><button data-kalvis="uke" class="${KAL.vis==='uke'?'aktiv':''}">Uke</button></div>
+    <button class="knapp gul" data-nyavtale="">+ Ny avtale</button>
+  </div>
+  <div class="mfilter" aria-label="Montør">${[['alle','Alle montører']].concat(MONTORER.map((n,i)=>[String(i),n])).map(([k,n])=>`<button data-kalm="${k}" class="${KAL.filter===k?'aktiv':''}">${n}</button>`).join('')}</div>
+  ${VENTER.length?`<button class="mobilvarsel" data-tiltrenger><span><b>${VENTER.length} trenger tid</b> – sett opp med ett trykk</span><b>↓</b></button>`:''}
+  ${mobil?`<div class="hint" style="margin-bottom:6px">Sveip sidelengs for flere ${KAL.vis==='uke'?'dager':'montører'} →. Hold fingeren på en avtale og dra for å flytte den, eller trykk for å endre.</div>`:''}
+  <div class="kalgrid">
+    <div><div class="kalboks" id="kalboks">${grid}</div>
+      ${mobil?'':`<div class="hint" style="margin-top:6px">Dra en avtale for å flytte den til en annen tid, dag eller montør. Trykk på en avtale for detaljer.${KAL.vis==='uke'?' Trykk på en dag for dagvisning.':''}</div>`}</div>
+    <aside class="sidekort">
+      <div class="kort" id="trengertid"><h2>Trenger tid <b class="chip" style="background:var(--gul)">${VENTER.length}</b></h2>
+        <div class="liten muted" style="margin-bottom:4px">Ett trykk: KI finner første ledige tid hos montøren i området og lager bekreftelse til kunden.</div>
+        ${VENTER.map(v=>{const x=v.kunde?{navn:kundeAv(v.kunde).navn,adr:kundeAv(v.kunde).post}:{navn:v.navn,adr:v.adr.split(', ').pop()};const[n,c]=TYPER[v.type];
+          return `<div class="vl"><span><span class="chip" style="background:color-mix(in srgb,${c} 15%,#fff);color:${c}">${n}</span><b style="display:block;margin-top:3px">${esc(x.navn)}</b><span class="muted liten">${esc(v.tekst)} · ${esc(x.adr)} · ${fornavn(v.m)}</span></span><button class="knapp gul" data-settopp="${v.id}">Sett opp</button></div>`}).join('')||'<div class="muted liten" style="padding:8px 0">Alt har fått tid. 👍</div>'}
+      </div>
+      <div class="kort"><h2>Uke ${ukenr(man)}</h2>
+        ${Object.entries(TYPER).map(([k,[n,c]])=>`<div class="sl"><span class="chip" style="background:none;padding:0"><span class="d" style="background:${c}"></span>${n}</span><b>${ukeAvt.filter(a=>a.type===k).length}</b></div>`).join('')}
+        <div class="sl"><span>Bekreftelse til kunden (demo)</span><b>${ukeAvt.length} av ${ukeAvt.length}</b></div>
+        <div class="sl"><span>Påminnelse dagen før</span><b>automatisk</b></div>
+      </div>
+      <div class="kort"><h2>Montørens dag</h2><div class="liten muted" style="margin-bottom:8px">Montøren ser sine avtaler på mobilen, med adresse og «Naviger».</div><button class="knapp lys" data-montordag="${KAL.filter==='alle'?0:KAL.filter}" style="width:100%">📱 Se ${fornavn(KAL.filter==='alle'?0:+KAL.filter)}s dag på mobil</button></div>
+    </aside>
+  </div>`;
+  if(KAL.merket){const el=$(`[data-avt="${KAL.merket}"]`);if(el)setTimeout(()=>el.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'}),60);setTimeout(()=>{KAL.merket=null},1800)}
+  else if(KAL.vis==='dag'){const b=$('#kalboks');if(b)b.scrollTop=40}
+}
+
+/* Bekreftelse til kunden (vises bare) */
+function bekreftelseHtml(a,endret){
+  const x=avtNavn(a),[n]=TYPER[a.type],fn=x.navn.split(' ')[0];
+  const nar=`${dagNavn(a.dag,true)} kl. ${tilTid(a.fra)}${a.type==='montering'?'':'–'+tilTid(a.til)}`;
+  return `<h3 style="font-size:.95rem;margin:14px 0 6px">${endret?'Ny bekreftelse':'Bekreftelse'} til kunden <span class="demo-sendes">Vises bare i demoen – sendes ikke</span></h3>
+   <div class="liten muted" style="margin-bottom:4px">SMS</div>
+   <div class="sms">Hei ${esc(fn)}! Radoninspektøren ${endret?'har flyttet':'bekrefter'} ${n.toLowerCase()} ${nar}, ${esc(x.adr)}. Montør: ${MONTORER[a.m]}. Passer det ikke? Svar på denne meldingen. Mvh Hilde</div>
+   <div class="liten muted" style="margin:10px 0 4px">E-post · Emne: ${endret?'Ny tid':'Bekreftelse'}: ${n.toLowerCase()} ${dagNavn(a.dag)} kl. ${tilTid(a.fra)}</div>
+   <div class="epostvis">Hei ${esc(fn)},\n\nVi ${endret?'har flyttet avtalen din til':'bekrefter'} ${n.toLowerCase()} ${nar}.\nAdresse: ${esc(x.adr)}\nMontør: ${MONTORER[a.m]}\n\nDu får en påminnelse på SMS dagen før.\n\nVennlig hilsen\nHilde Sand\nRadoninspektøren</div>`;
+}
+function visBekreftelse(a,info){
+  const x=avtNavn(a),[n,c]=TYPER[a.type];
+  modal(`<h2>✓ Avtale satt opp</h2>${info?`<div class="liten muted" style="margin-top:4px"><span class="kibadge">KI</span> ${info}</div>`:''}
+   <div class="oppsum"><div class="sl"><span class="chip" style="background:color-mix(in srgb,${c} 15%,#fff);color:${c}">${n}</span><b>${esc(x.navn)}</b></div>
+    <div class="sl"><span class="muted">Tid</span><b>${stor(dagNavn(a.dag,true))} ${tilTid(a.fra)}–${tilTid(a.til)}</b></div>
+    <div class="sl"><span class="muted">Montør</span><b>${MONTORER[a.m]}</b></div><div class="sl"><span class="muted">Adresse</span><b>${esc(x.adr)}</b></div></div>
+   ${bekreftelseHtml(a)}
+   <div class="rad modalknapper" style="justify-content:flex-end;margin-top:14px"><button class="knapp lys" data-endreavt="${a.id}">Endre tid</button><button class="knapp gul" data-lukk>Ferdig</button></div>`);
+}
+function nyAvtale({kunde,navn,adr,type,m,notat,km},fraDag){
+  const f=forslag(m,TYPER[type][2],fraDag);
+  const a={id:'a'+(++avtNr),dag:f.dag,m,fra:f.fra,til:f.til,type,km:km??Math.round(6+seed(String(avtNr))()*30),notat:notat||''};
+  if(kunde)a.kunde=kunde;else{a.navn=navn;a.adr=adr}
+  AVTALER.push(a);
+  if(kunde){const k=kundeAv(kunde);k.neste=`${TYPER[type][0]} ${dato(a.dag)} kl. ${tilTid(a.fra)} (${fornavn(m)})`}
+  return a;
+}
+function visIKalender(a){KAL.dag=a.dag;KAL.merket=a.id;if(KAL.filter!=='alle'&&+KAL.filter!==a.m)KAL.filter='alle';if(vis.forrige==='kalender')tegnKalender();else vis('kalender')}
+function settOpp(vId){
+  const i=VENTER.findIndex(v=>v.id===vId);if(i<0)return;const v=VENTER[i];
+  const a=nyAvtale(v,v.fraDag);VENTER.splice(i,1);
+  visIKalender(a);
+  visBekreftelse(a,`Første ledige tid hos ${MONTORER[a.m]} (${OMRADE[a.m]}), med 30 min kjøring mellom jobbene.`);
+}
+function endreAvtaleModal(id,nyKunde){
+  const a=id?AVTALER.find(x=>x.id===id):null;
+  const x=a?avtNavn(a):null;
+  const dager=[];let d=mandagAv(IDAG_ISO);for(let i=0;i<21;i++){if(!erHelg(d))dager.push(d);d=leggTil(d,1)}
+  const tider=[];for(let t=420;t<=960;t+=30)tider.push(t);if(a&&!tider.includes(a.fra)){tider.push(a.fra);tider.sort((x,y)=>x-y)}
+  const f=a||forslag(nyKunde?kundeAv(nyKunde).m:0,60);
+  modal(`<h2>${a?esc(x.navn):'Ny avtale'}</h2>${a?`<div class="muted liten" style="margin-top:2px">${esc(x.adr)}${a.notat?' · '+esc(a.notat):''}</div>`:''}
+   ${a?'':`<label for="ea-kunde">Kunde</label><select id="ea-kunde">${kunder.filter(k=>!k.skjult).map(k=>`<option value="${k.id}" ${k.id===nyKunde?'selected':''}>${esc(k.navn)} – ${esc(k.post)}</option>`).join('')}</select>`}
+   <div class="to-felt"><div><label for="ea-type">Type</label><select id="ea-type">${Object.entries(TYPER).map(([k,[n]])=>`<option value="${k}" ${(a?a.type:'befaring')===k?'selected':''}>${n}</option>`).join('')}</select></div>
+   <div><label for="ea-m">Montør</label><select id="ea-m">${MONTORER.map((n,i)=>`<option value="${i}" ${(a?a.m:(nyKunde?kundeAv(nyKunde).m:0))===i?'selected':''}>${n}</option>`).join('')}</select></div>
+   <div><label for="ea-dag">Dag</label><select id="ea-dag">${dager.map(d=>`<option value="${d}" ${f.dag===d?'selected':''}>${stor(dagNavn(d))}</option>`).join('')}</select></div>
+   <div><label for="ea-fra">Fra</label><select id="ea-fra">${tider.map(t=>`<option value="${t}" ${f.fra===t?'selected':''}>${tilTid(t)}</option>`).join('')}</select></div></div>
+   ${a?`<div class="liten muted" style="margin-top:10px">✓ Kunden fikk bekreftelse på SMS og e-post (demo: ingenting er sendt).</div>`:''}
+   <div class="rad modalknapper" style="justify-content:space-between;margin-top:14px">
+    <div class="rad">${a?`<button class="knapp lys" data-toast="Demo: åpner Kart med veibeskrivelse til ${esc(x.adr)}.">🧭 Naviger</button>${a.kunde?`<button class="knapp lys" data-kunde="${a.kunde}">Åpne kunde</button>`:''}`:''}</div>
+    <div class="rad"><button class="knapp lys" data-lukk>Avbryt</button><button class="knapp gul" data-lagreavt="${a?a.id:''}">${a?'Lagre':'Lagre og bekreft'}</button></div></div>`);
+}
+function flyttAvtale(a,{m,dag,fra}){
+  const varig=a.til-a.fra,endret=a.m!==m||a.dag!==dag||a.fra!==fra;
+  a.m=m;a.dag=dag;a.fra=fra;a.til=fra+varig;
+  if(a.kunde){const k=kundeAv(a.kunde);if(k.s<5)k.neste=`${TYPER[a.type][0]} ${dato(a.dag)} kl. ${tilTid(a.fra)} (${fornavn(m)})`}
+  return endret;
+}
+function kollisjon(a){return AVTALER.find(b=>b!==a&&b.m===a.m&&b.dag===a.dag&&b.fra<a.til&&a.fra<b.til)}
+function flyttetToast(a){
+  const k=kollisjon(a);
+  toast(`Flyttet til <b>${fornavn(a.m)} ${dagNavn(a.dag)} kl. ${tilTid(a.fra)}</b>. Ny bekreftelse til kunden er laget (demo: sendes ikke).${k?`<br>⚠ Overlapper med ${esc(avtNavn(k).navn)} kl. ${tilTid(k.fra)}.`:''}`,4200);
+}
+
+/* Dra for å flytte (mus + hold-og-dra på mobil) */
+let drag=null, hoppOverKlikk=false;
+function dragStart(){
+  const r=drag.el.getBoundingClientRect();
+  drag.aktiv=true;drag.dx=drag.x0-r.left;drag.dy=drag.y0-r.top;
+  const g=drag.el.cloneNode(true);g.classList.add('spokelse');g.classList.remove('ny');g.style.width=r.width+'px';g.style.height=r.height+'px';g.style.left=r.left+'px';g.style.top=r.top+'px';g.style.position='fixed';
+  document.body.appendChild(g);drag.g=g;drag.el.classList.add('drar');document.body.classList.add('drar-pagar');
+  if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}
+}
+function dragFlytt(x,y){
+  drag.g.style.left=(x-drag.dx)+'px';drag.g.style.top=(y-drag.dy)+'px';
+  $$('.over').forEach(e=>e.classList.remove('over'));$$('.malplass').forEach(e=>e.remove());
+  const bm=$('.bunnmeny');if(bm&&bm.offsetHeight){const t=bm.getBoundingClientRect().top;if(y>t-4)y=t-4}
+  drag.g.style.display='none';const under=document.elementFromPoint(x,y);drag.g.style.display='';
+  const mal=under&&under.closest('[data-slipp]');drag.mal=null;
+  if(!mal)return;
+  const a=AVTALER.find(z=>z.id===drag.id),varig=a.til-a.fra,m=+mal.dataset.m,dag=mal.dataset.dag;
+  let fra=a.fra;
+  if(mal.dataset.slipp==='dag'){const r=mal.getBoundingClientRect();fra=T0+Math.round((y-drag.dy-r.top)/PX/30)*30;fra=Math.max(T0,Math.min(T1-varig,fra));
+    const p=document.createElement('div');p.className='malplass';p.style.top=((fra-T0)*PX)+'px';p.style.height=(varig*PX-3)+'px';p.textContent=`${tilTid(fra)} · ${fornavn(m)}`;mal.appendChild(p)}
+  else mal.classList.add('over');
+  drag.mal={m,dag,fra};
+  if(y>innerHeight-110)window.scrollBy(0,12);else if(y<110)window.scrollBy(0,-12);
+  const kb=$('#kalboks');if(kb){const r=kb.getBoundingClientRect();if(y>r.bottom-30)kb.scrollTop+=12;else if(y<r.top+40)kb.scrollTop-=12;if(x>r.right-30)kb.scrollLeft+=14;else if(x<r.left+50)kb.scrollLeft-=14}
+}
+function dragSlutt(){
+  if(!drag)return;clearTimeout(drag.t);
+  if(drag.aktiv){
+    hoppOverKlikk=true;setTimeout(()=>hoppOverKlikk=false,60);
+    drag.g.remove();document.body.classList.remove('drar-pagar');
+    const a=AVTALER.find(z=>z.id===drag.id);
+    if(drag.mal&&flyttAvtale(a,drag.mal)){KAL.merket=a.id;tegnKalender();flyttetToast(a)}else tegnKalender();
+  }
+  drag=null;
+}
+document.addEventListener('mousedown',e=>{const el=e.target.closest('.avt[data-avt]');if(!el||e.button!==0||!el.closest('#kalboks'))return;e.preventDefault();drag={el,id:el.dataset.avt,x0:e.clientX,y0:e.clientY,aktiv:false}});
+document.addEventListener('mousemove',e=>{if(!drag)return;if(!drag.aktiv&&Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>5)dragStart();if(drag.aktiv)dragFlytt(e.clientX,e.clientY)});
+document.addEventListener('mouseup',dragSlutt);
+document.addEventListener('touchstart',e=>{const el=e.target.closest('.avt[data-avt]');if(!el||!el.closest('#kalboks')||e.touches.length>1)return;const t=e.touches[0];
+  drag={el,id:el.dataset.avt,x0:t.clientX,y0:t.clientY,x:t.clientX,y:t.clientY,aktiv:false,touch:true};drag.t=setTimeout(()=>{if(drag&&!drag.aktiv){dragStart();dragFlytt(drag.x,drag.y)}},380)},{passive:true});
+document.addEventListener('touchmove',e=>{if(!drag||!drag.touch)return;const t=e.touches[0];drag.x=t.clientX;drag.y=t.clientY;
+  if(!drag.aktiv){if(Math.hypot(t.clientX-drag.x0,t.clientY-drag.y0)>8){clearTimeout(drag.t);drag=null}return}
+  e.preventDefault();dragFlytt(t.clientX,t.clientY)},{passive:false});
+document.addEventListener('touchend',e=>{if(drag&&drag.touch){if(drag.aktiv)e.preventDefault();dragSlutt()}});
+document.addEventListener('touchcancel',()=>{if(drag&&drag.touch)dragSlutt()});
+document.addEventListener('contextmenu',e=>{if(e.target.closest('.avt[data-avt]'))e.preventDefault()});
+
+/* ===== Tilbud: data ===== */
+const PAKKER={
+ sug:{navn:'Radonsug enebolig',pris:24900,beskr:'Radonsug under gulv med vifte, rørføring ut gjennom vegg og tetting av synlige gjennomføringer. Kontrollmåling med 2 sporfilmer er med.',type:'montering'},
+ bronn:{navn:'Radonbrønn',pris:32500,beskr:'Radonbrønn med vifte og rørføring. Kontrollmåling med 2 sporfilmer er med.',type:'montering'},
+ maal:{navn:'Måling 2 sporfilmer',pris:1290,beskr:'2 sporfilmer i posten med enkel veiledning, analyse og rapport. Ligger ute minst 2 måneder i målesesongen.',type:null},
+ service:{navn:'Service radonvifte',pris:1890,beskr:'Kontroll av vifte, drift og lyd. Rens og justering ved behov.',type:'service'},
+};
+const TILLEGG={
+ film:{navn:'Ekstra sporfilm',pris:450,enhet:'stk'},
+ sluk:{navn:'Tetting av sluk (tett type)',pris:1900,enhet:'stk'},
+ ror:{navn:'Ekstra rørføring',pris:650,enhet:'m'},
+ demper:{navn:'Lyddemper på vifte',pris:2400,enhet:'stk'},
+ kjor:{navn:'Kjøretillegg over 50 km',pris:1200,enhet:'stk'},
+};
+const KILDER={
+ k20:{type:'befaring',tittel:'Befaring 03.12 · Sander Tveit',kunde:'k20',
+  notat:'Enebolig fra 1978. Kjeller med støpt gulv og to sluk. Høyeste måling 480 Bq/m³ i kjellerstua. Anbefaler radonsug under gulvet og tetting av begge slukene. Ca. 4 m ekstra rør ut til yttervegg på baksiden.',
+  pakke:'sug',tillegg:{sluk:2,ror:4},
+  tekst:'Hei Kari,\n\nTakk for at vi fikk komme på befaring 3. desember. Her er et fast pristilbud på radonsug under kjellergulvet, med tetting av de to slukene i kjelleren.\n\nPrisen er fast og inkluderer kontrollmåling etter tiltaket. Godtar du tilbudet, foreslår vi tid for montering med en gang.'},
+ e6:{type:'epost',ep:'e6',tittel:'E-post i dag 06:58 · «Pris på radonsug?»',ny:{id:'k21',navn:'Lars Grønli',adr:'Bakkeveien 9',post:'1385 Asker',epost:'lars.gronli@eksempel.no',tlf:'900 00 233',lon:10.43,lat:59.83,m:3,type:'Enebolig fra 1985'},
+  notat:'Har målt selv: 380 Bq/m³ i kjellerstua og 150 i stua. Enebolig fra 1985. Ønsker det gjort før jul.',pakke:'sug',tillegg:{},
+  tekst:'Hei Lars,\n\nTakk for e-posten og målingene. Med 380 Bq/m³ i kjellerstua anbefaler vi radonsug under gulvet. Her er et fast pristilbud.\n\nFør montering tar vi en kort, gratis befaring for å bekrefte plasseringen. Godtar du tilbudet, foreslår vi tid med en gang.'},
+ e1:{type:'epost',ep:'e1',tittel:'E-post i dag 07:12 · «Radonmåling i nytt hus?»',kunde:'k17',
+  notat:'Nytt hus, ikke målt. To små barn og soverom i underetasjen.',pakke:'maal',tillegg:{},
+  tekst:'Hei Eva,\n\nGratulerer med nytt hus! Her er tilbud på måling med 2 sporfilmer. Vi anbefaler én i soverommet i underetasjen og én i stua.\n\nGodtar du, sender vi målepakken i posten samme dag.'},
+ e2:{type:'epost',ep:'e2',tittel:'E-post i dag 07:48 · «Tilsyn fra kommunen – 9 hybler»',ny:{id:'k19',navn:'Fjord Hybelutleie AS',adr:'Havnegata 4',post:'1530 Moss',epost:'post@fjordhybel.eksempel.no',tlf:'900 00 319',lon:10.66,lat:59.43,m:6,type:'Utleiegård, 9 hybler',utleie:true},
+  notat:'Utleier med varsel om tilsyn. 9 hybler, ikke målt før.',pakke:'maal',tillegg:{film:16},
+  tekst:'Hei Kjetil,\n\nHer er tilbud på måling i alle 9 hyblene, med 2 sporfilmer per hybel. Dere får en radonrapport per enhet som kan vises ved tilsyn.\n\nGodtar dere i dag, legger vi ut sporfilmene denne uka.'},
+};
+const TILBUD=[
+ {nr:'T-2026-118',kunde:'k7',navn:'Lise Strand',adr:'Ospeveien 17',post:'5145 Fyllingsdalen',m:1,pakke:'sug',tillegg:{sluk:1},sendt:'2026-11-13',gyldig:'2026-12-13',apnet:'2026-11-13',akseptert:'2026-11-16'},
+ {nr:'T-2026-121',kunde:'k8',navn:'Arne Dahl',adr:'Furulia 4',post:'2827 Hunndalen',m:2,pakke:'bronn',tillegg:{},sendt:'2026-11-20',gyldig:'2026-12-20',apnet:'2026-11-20',akseptert:'2026-11-23'},
+ {nr:'T-2026-123',kunde:'k16',navn:'Bjørn Haugen',adr:'Steinrøysa 7',post:'1400 Ski',m:0,pakke:'bronn',tillegg:{ror:3},sendt:'2026-11-27',gyldig:'2026-12-27',apnet:'2026-11-27',akseptert:'2026-11-29'},
+ {nr:'T-2026-124',navn:'Per Kolstad',adr:'Elvegata 3',post:'3300 Hokksund',m:3,pakke:'sug',tillegg:{},sendt:'2026-11-10',gyldig:'2026-12-10',apnet:'2026-11-11'},
+ {nr:'T-2026-125',navn:'Anne Fjeld',adr:'Sellebakkveien 9',post:'1653 Sellebakk',m:6,pakke:'sug',tillegg:{demper:1},sendt:'2026-10-28',gyldig:'2026-11-27',apnet:'2026-10-29'},
+ {nr:'T-2026-126',navn:'Borettslaget Lindås',adr:'Lindåsveien 1',post:'1366 Lysaker',m:3,pakke:'maal',tillegg:{film:10},sendt:'2026-12-01',gyldig:'2026-12-31',apnet:'2026-12-02'},
+ {nr:'T-2026-127',navn:'Turid Vang',adr:'Hvamveien 21',post:'2050 Jessheim',m:0,pakke:'bronn',tillegg:{},sendt:'2026-12-03',gyldig:'2027-01-02',apnet:null},
+];
+let tbNr=129;
+const brukteKilder=new Set();
+const tbSum=t=>PAKKER[t.pakke].pris+Object.entries(t.tillegg).reduce((s,[k,n])=>s+TILLEGG[k].pris*n,0);
+const tbLinjer=t=>[[PAKKER[t.pakke].navn,1,PAKKER[t.pakke].pris,PAKKER[t.pakke].beskr,'stk']].concat(Object.entries(t.tillegg).filter(([,n])=>n>0).map(([k,n])=>[TILLEGG[k].navn,n,TILLEGG[k].pris,'',TILLEGG[k].enhet]));
+function tbStatus(t){
+  if(t.akseptert)return['akseptert','Akseptert '+dato(t.akseptert).slice(0,5)];
+  const d=dagerMellom(IDAG_ISO,t.gyldig);
+  if(d<0)return['utlopt','Utløpt'];
+  if(d<=7)return['utloper',`Utløper om ${d} d`+(t.apnet?' · åpnet':'')];
+  return t.apnet?['apnet','Åpnet '+dato(t.apnet).slice(0,5)]:['sendt','Sendt, ikke åpnet'];
+}
+const kundeTilbud=id=>TILBUD.filter(t=>t.kunde===id).slice(-1)[0];
+function tbChip(k){const t=kundeTilbud(k.id);if(!t)return '';const[st,txt]=tbStatus(t);return `<span class="st ${st}">${st==='akseptert'?'✓ Tilbud akseptert':'Tilbud: '+txt}</span>`}
+const TB={modus:'liste',filter:'alle',ny:null,kundeside:null,merket:null,iv:null};
+
+/* ===== Tilbud: oversikt ===== */
+function tegnTilbud(){
+  if(TB.modus==='ny')return tegnTilbudNy();
+  clearInterval(TB.iv);
+  const tell=k=>TILBUD.filter(t=>tbStatus(t)[0]===k).length;
+  const liste=TILBUD.filter(t=>TB.filter==='alle'||tbStatus(t)[0]===TB.filter).slice().reverse();
+  const klare=Object.entries(KILDER).filter(([id])=>!brukteKilder.has(id));
+  $('#v-tilbud').innerHTML=`
+  <div class="sidehode"><div><h1>Tilbud</h1><div class="muted liten">Fra befaring eller e-post til sendt tilbud på under ett minutt. Kunden godtar med ett trykk.</div></div>
+    <button class="knapp gul" data-tbny="">+ Nytt tilbud</button></div>
+  <div class="tbstat">${[['sendt','Sendt','ikke åpnet ennå'],['apnet','Åpnet','kunden har sett det'],['akseptert','Akseptert','klar for kalenderen'],['utloper','Utløper','innen 7 dager']].map(([k,n,u])=>`<button data-tbf="${k}" class="${TB.filter===k?'aktiv':''}"><span>${n}</span><b>${tell(k)}</b><span>${u}</span></button>`).join('')}</div>
+  <div class="tbgrid">
+    <div>
+      <div class="rad" style="justify-content:space-between;margin-bottom:8px"><div class="filter" style="margin:0"><button data-tbf="alle" class="${TB.filter==='alle'?'aktiv':''}">Alle (${TILBUD.length})</button>${TB.filter!=='alle'?`<button class="aktiv">${({sendt:'Sendt',apnet:'Åpnet',akseptert:'Akseptert',utloper:'Utløper',utlopt:'Utløpt'})[TB.filter]} ✕</button>`:''}</div><span class="eksempel">Alle priser er eksempelpriser</span></div>
+      <div style="overflow-x:auto"><table class="liste tbtab"><thead><tr><th>Kunde</th><th class="skjul">Pakke</th><th style="text-align:right">Beløp</th><th>Status</th><th class="skjul">Sendt</th><th class="skjul">Gyldig til</th><th></th></tr></thead><tbody>
+      ${liste.map(t=>{const[k,txt]=tbStatus(t);return `<tr class="tbrad${TB.merket===t.nr?' ny':''}"><td><b>${esc(t.navn)}</b><br><span class="muted liten">${t.nr} · ${esc(t.post)}</span></td><td class="skjul">${PAKKER[t.pakke].navn}${Object.values(t.tillegg).some(n=>n)?' + tillegg':''}</td><td style="text-align:right;white-space:nowrap"><b>${kr(tbSum(t))}</b><br><span class="eksempel">Eksempelpris</span></td><td><span class="st ${k}">${txt}</span></td><td class="skjul">${dato(t.sendt)}</td><td class="skjul">${dato(t.gyldig)}</td>
+        <td style="white-space:nowrap">${k==='akseptert'?(t.kunde?`<button class="liten-knapp" data-kunde="${t.kunde}">Oppdrag</button>`:''):k==='utlopt'?`<button class="liten-knapp" data-toast="Demo: tilbudet forlenges 30 dager og kunden får ny lenke (sendes ikke).">Forleng</button>`:`<button class="liten-knapp" data-paminntb="${t.nr}">Påminn</button>`} <button class="liten-knapp" data-kundeside="${t.nr}">Kundens side</button></td></tr>`}).join('')||'<tr><td colspan="7" class="muted">Ingen tilbud her.</td></tr>'}
+      </tbody></table></div>
+    </div>
+    <aside class="sidekort">
+      <div class="kort"><h2>Klar for tilbud <b class="chip" style="background:var(--gul)">${klare.length}</b></h2><div class="liten muted" style="margin-bottom:6px">KI har funnet befaringer og e-poster som venter på pris.</div>
+        ${klare.map(([id,q])=>{const n=q.kunde?kundeAv(q.kunde).navn:q.ny.navn;return `<div class="vl"><span>${q.type==='befaring'?'📋':'✉️'} <b>${esc(n)}</b><br><span class="muted liten">${esc(q.tittel)}</span></span><button class="knapp gul" data-lagtilbud="${id}">Lag tilbud</button></div>`}).join('')||'<div class="muted liten">Ingen venter. 👍</div>'}
+      </div>
+      <div class="kort"><h2>Slik går det</h2><ol class="liten" style="margin:0;padding-left:18px;line-height:1.6"><li>Velg befaringen eller e-posten</li><li>Velg pakke – KI foreslår tillegg</li><li>KI fyller inn kunde, adresse og tekst</li><li>Se PDF-en og trykk «Send»</li><li>Kunden trykker «Godta tilbud» → oppdraget blir «Akseptert» og får forslag til tid i kalenderen</li></ol></div>
+    </aside>
+  </div>`;
+  if(TB.merket)setTimeout(()=>{TB.merket=null},1800);
+}
+
+/* ===== Tilbud: nytt ===== */
+function startTilbud(kildeId){
+  TB.modus='ny';TB.ny={kilde:null,pakke:'sug',tillegg:{},kunde:{navn:'',adr:'',epost:'',tlf:''},tekst:'',ki:{},start:Date.now(),fylt:false};
+  if(kildeId)velgKilde(kildeId,true);
+  if(vis.forrige==='tilbud'){tegnTilbud();window.scrollTo({top:0})}else vis('tilbud');
+}
+function velgKilde(id,stille){
+  const q=KILDER[id]||{type:'befaring',kunde:id,tittel:'Befaring',pakke:'sug',tillegg:{},tekst:''};
+  const k=q.kunde?kundeAv(q.kunde):q.ny;
+  const n=TB.ny;n.kilde=id;n.pakke=q.pakke;n.tillegg={...q.tillegg};n.ki={pakke:q.pakke,tillegg:{...q.tillegg}};
+  n.kunde={navn:k.navn,adr:`${k.adr}, ${k.post}`,epost:k.epost||'',tlf:k.tlf||''};
+  n.tekst=q.tekst||`Hei ${k.navn.split(' ')[0]},\n\nHer er et fast pristilbud fra Radoninspektøren.`;n.fylt=true;
+  if(!stille)tegnTilbudNy(true);
+}
+function tilbudFraNy(){const n=TB.ny;const[adr,post]=[n.kunde.adr.split(', ')[0],n.kunde.adr.split(', ').slice(1).join(', ')];return{nr:'T-2026-'+(tbNr+1),navn:n.kunde.navn,adr,post,epost:n.kunde.epost,pakke:n.pakke,tillegg:n.tillegg,tekst:n.tekst,sendt:IDAG_ISO,gyldig:leggTil(IDAG_ISO,30)}}
+function tilbudArk(t,forhand){
+  return `<article class="ark tilbudark${forhand?' forhand-ark':''}"><div class="stempel">EKSEMPELPRIS</div>
+   <div class="hode"><div><div class="merke" style="color:#111"><div class="prikk">R</div><div>Radoninspektøren</div></div><h1 style="margin-top:14px">Tilbud</h1><div class="muted">Fast pris · gyldig i 30 dager</div></div>
+    <div style="text-align:right;font-size:.85rem"><b>Tilbud nr. ${t.nr}</b><br>Dato: ${dato(t.sendt)}<br>Gyldig til: ${dato(t.gyldig)}</div></div>
+   <div class="fakta"><div><span class="muted">Til</span><b>${esc(t.navn)||'–'}</b></div><div><span class="muted">Adresse</span><b>${esc([t.adr,t.post].filter(Boolean).join(', '))||'–'}</b></div>
+    <div><span class="muted">E-post</span><b>${esc(t.epost||'–')}</b></div><div><span class="muted">Kontakt hos oss</span><b>Hilde Sand</b></div></div>
+   <p style="white-space:pre-wrap;margin:16px 0">${esc(t.tekst||'')}</p>
+   <table class="linjer"><thead><tr><th>Beskrivelse</th><th>Antall</th><th>Pris</th><th>Sum</th></tr></thead><tbody>
+    ${tbLinjer(t).map(([n,a,p,b,e])=>`<tr><td><b>${esc(n)}</b>${b?`<div class="besk">${esc(b)}</div>`:''}</td><td>${a} ${e}</td><td>${kr(p)}</td><td>${kr(p*a)}</td></tr>`).join('')}
+    <tr class="totalt"><td colspan="3">Fast pris inkl. mva.</td><td>${kr(tbSum(t))}</td></tr>
+    <tr><td colspan="3" class="muted">Herav mva. (25 %)</td><td class="muted">${kr(Math.round(tbSum(t)*0.2))}</td></tr></tbody></table>
+   <p class="liten muted" style="margin-top:6px"><b>Eksempelpris:</b> alle priser i demoen er oppdiktede eksempler, ikke Radoninspektørens priser.</p>
+   <div class="godta"><div>${qrSvg(t.nr)}</div><div><b>Godta tilbudet med ett trykk</b><br>Åpne lenken du fikk på SMS eller e-post og trykk «Godta tilbud». Da foreslår vi tid med en gang.<br><span class="liten muted">(DEMO – lenke og QR-kode virker ikke)</span></div></div>
+   <div class="fot"><div>Radoninspektøren · Hilde Sand<br><b style="color:#111">Demo – laget av Ihler Digital. Oppdiktede data og priser.</b></div></div></article>`;
+}
+function tegnTilbudNy(kiAnim){
+  const n=TB.ny, har=!!n.kilde||n.fylt, t=tilbudFraNy();
+  const klare=Object.entries(KILDER).filter(([id])=>!brukteKilder.has(id)||id===n.kilde);
+  const ki=(b)=>b?' <span class="kibadge">KI</span>':'';
+  $('#v-tilbud').innerHTML=`
+  <button class="tilbake" data-tbliste>← Alle tilbud</button>
+  <div class="sidehode"><div><h1>Nytt tilbud</h1><div class="muted liten">Velg hvor det kommer fra – KI fyller inn resten. Du ser over og trykker «Send».</div></div><span class="tbtid" title="Tiden går fra du åpnet nytt tilbud til du trykker Send">⏱ <b id="tbtid">0:00</b> · mål: under 1 min</span></div>
+  <div class="tbny">
+   <div>
+    <div class="kort steg"><h2><span class="nr">1</span>Fra befaring eller e-post</h2>
+      <div class="kilder">${klare.map(([id,q])=>{const kn=q.kunde?kundeAv(q.kunde).navn:q.ny.navn;return `<button class="kilde ${n.kilde===id?'valgt':''}" data-tbkilde="${id}"><span class="ik">${q.type==='befaring'?'📋':'✉️'}</span><span><b>${esc(kn)}</b><span class="muted liten">${esc(q.tittel)}</span>${n.kilde===id?`<span class="liten" style="display:block;margin-top:4px">${esc(q.notat)}</span>`:''}</span></button>`}).join('')}
+      <button class="kilde ${n.fylt&&!n.kilde?'valgt':''}" data-tbtom><span class="ik">✏️</span><span><b>Skriv inn selv</b><span class="muted liten">Tomt tilbud uten kilde</span></span></button></div></div>
+    <div class="kort steg ${har?'':'av'}"><h2><span class="nr">2</span>Pakke med fast pris <span class="eksempel">Eksempelpriser</span></h2>
+      <div class="pakker">${Object.entries(PAKKER).map(([id,p])=>`<button class="pakke ${n.pakke===id?'valgt':''}" data-tbpakke="${id}"><b>${p.navn}${ki(n.ki.pakke===id)}</b><span class="muted">${p.beskr}</span><span class="pris">${kr(p.pris)}</span></button>`).join('')}</div>
+      <h3 style="font-size:.9rem;margin:12px 0 2px">Tillegg</h3>
+      <ul class="tillegg">${Object.entries(TILLEGG).map(([id,x])=>`<li><span>${x.navn}${ki(n.ki.tillegg&&n.ki.tillegg[id])}<br><span class="muted liten">${kr(x.pris)} per ${x.enhet}</span></span><span class="teller"><button data-tbtl="${id}" data-d="-1" aria-label="Færre ${x.navn}">−</button><span>${n.tillegg[id]||0}</span><button data-tbtl="${id}" data-d="1" aria-label="Flere ${x.navn}">+</button></span></li>`).join('')}</ul>
+      ${n.kilde&&KILDER[n.kilde]?`<div class="liten muted" style="margin-top:6px"><span class="kibadge">KI</span> = foreslått fra ${KILDER[n.kilde].type==='befaring'?'befaringen':'e-posten'}. Endre fritt.</div>`:''}</div>
+    <div class="kort steg felt ${har?'':'av'}"><h2><span class="nr">3</span>Kunde og tekst ${n.kilde?'<span class="kibadge">KI fylte inn</span>':''}</h2>
+      <div class="to-felt"><div><label for="tb-navn">Kunde</label><input type="text" id="tb-navn" data-tbfelt="navn" value="${esc(n.kunde.navn)}"></div>
+      <div><label for="tb-adr">Adresse</label><input type="text" id="tb-adr" data-tbfelt="adr" value="${esc(n.kunde.adr)}"></div>
+      <div><label for="tb-epost">E-post</label><input type="email" id="tb-epost" data-tbfelt="epost" value="${esc(n.kunde.epost)}"></div>
+      <div><label for="tb-tlf">Mobil (for SMS)</label><input type="text" id="tb-tlf" data-tbfelt="tlf" value="${esc(n.kunde.tlf)}"></div></div>
+      <label for="tb-tekst">Tekst til kunden</label><textarea id="tb-tekst" data-tbfelt="tekst">${esc(n.tekst)}</textarea></div>
+    <div class="tbsum ${har?'':'steg av'}"><div><div class="liten" style="color:#ccc">Fast pris inkl. mva. <span class="eksempel" style="background:#333;color:var(--gul);border-color:#666">Eksempelpris</span></div><div class="belop" id="tbbelop">${kr(tbSum(t))}</div></div>
+      <div class="rad"><button class="knapp lys" data-tbpdf>Forhåndsvis PDF</button><button class="knapp gul" data-tbsend>Send tilbud</button></div></div>
+   </div>
+   <div class="forhand"><div class="rad" style="justify-content:space-between;margin-bottom:6px"><b>Forhåndsvisning (PDF)</b><span class="liten muted">oppdateres mens du skriver</span></div><div class="ramme" id="tbforhand">${tilbudArk(t,true)}</div></div>
+  </div>`;
+  if(kiAnim)$$('#v-tilbud .felt input,#v-tilbud .felt textarea').forEach(e=>{e.classList.remove('kifyll');void e.offsetWidth;e.classList.add('kifyll')});
+  const sek=()=>{const s=Math.floor((Date.now()-n.start)/1000),el=$('#tbtid');if(el)el.textContent=`${Math.floor(s/60)}:${pad(s%60)}`;else clearInterval(TB.iv)};
+  clearInterval(TB.iv);sek();TB.iv=setInterval(sek,1000);
+}
+function oppdaterForhand(){const t=tilbudFraNy();const f=$('#tbforhand');if(f)f.innerHTML=tilbudArk(t,true);const b=$('#tbbelop');if(b)b.textContent=kr(tbSum(t))}
+function sjekkTilbud(){const n=TB.ny;if(!n.kunde.navn.trim()){toast('Skriv inn kundens navn først.');$('#tb-navn')?.focus();return false}if(!n.kunde.epost.trim()&&!n.kunde.tlf.trim()){toast('Kunden trenger e-post eller mobil for å få lenken.');$('#tb-epost')?.focus();return false}return true}
+function sendTilbudModal(){
+  if(!sjekkTilbud())return;
+  const n=TB.ny,t=tilbudFraNy(),fn=t.navn.split(' ')[0],lenke=`tilbud.eksempel.no/${t.nr}`;
+  modal(`<h2>Send tilbud ${t.nr}</h2><div class="liten muted" style="margin-top:2px">Til ${esc(t.navn)} · ${kr(tbSum(t))} <span class="eksempel">Eksempelpris</span></div>
+   <h3 style="font-size:.95rem;margin:14px 0 6px">Dette får kunden <span class="demo-sendes">Vises bare i demoen – sendes ikke</span></h3>
+   ${n.kunde.tlf?`<div class="liten muted" style="margin-bottom:4px">SMS til ${esc(n.kunde.tlf)}</div><div class="sms">Hei ${esc(fn)}! Tilbudet fra Radoninspektøren er klart: ${lenke} – trykk «Godta tilbud» hvis det passer. Mvh Hilde</div>`:''}
+   ${n.kunde.epost?`<div class="liten muted" style="margin:10px 0 4px">E-post til ${esc(n.kunde.epost)} · Emne: Tilbud fra Radoninspektøren (${t.nr}) · PDF vedlagt</div><div class="epostvis">${esc(t.tekst)}\n\nSe og godta tilbudet: ${lenke}\n\nVennlig hilsen\nHilde Sand\nRadoninspektøren</div>`:''}
+   <div class="rad modalknapper" style="justify-content:flex-end;margin-top:14px"><button class="knapp lys" data-lukk>Avbryt</button><button class="knapp gul" data-tbsendok>Send (demo)</button></div>`);
+}
+function lagTilbud(){
+  const n=TB.ny,t=tilbudFraNy(),q=n.kilde&&(KILDER[n.kilde]||{kunde:n.kilde});tbNr++;
+  const sek=Math.round((Date.now()-n.start)/1000);
+  t.apnet=null;t.sek=sek;
+  if(q&&q.ny&&!kundeAv(q.ny.id)){kunder.push({...q.ny,s:0,d:[q.ep==='e2'?'2026-12-06':IDAG_ISO],neste:''})}
+  const kid=q?(q.kunde||(q.ny&&q.ny.id)):null;
+  if(kid){const k=kundeAv(kid);k.skjult=false;k.neste=`Tilbud ${t.nr} sendt ${dato(IDAG_ISO).slice(0,5)} – venter på svar`;t.kunde=kid;t.m=k.m}else t.m=0;
+  if(q&&q.ep){besvart.add(q.ep)}
+  if(n.kilde)brukteKilder.add(n.kilde);
+  TILBUD.push(t);TB.modus='liste';TB.filter='alle';TB.merket=t.nr;clearInterval(TB.iv);
+  tegnTilbud();
+  modal(`<h2>✓ Tilbud ${t.nr} er sendt</h2><div class="muted" style="margin-top:4px">Laget på <b style="color:#111">${Math.floor(sek/60)}:${pad(sek%60)}</b>. Status: <span class="st sendt">Sendt, ikke åpnet</span></div>
+   <div class="liten muted" style="margin-top:8px">Demo: ingenting er sendt. Du ser «Åpnet» når kunden åpner lenken, og «Akseptert» når kunden trykker «Godta tilbud».</div>
+   <div class="rad" style="justify-content:flex-end;margin-top:14px"><button class="knapp lys" data-lukk>Ferdig</button><button class="knapp gul" data-kundeside="${t.nr}">Se hva kunden ser →</button></div>`);
+}
+
+/* ===== Kundens side (lenken i tilbudet) ===== */
+function tegnKundeside(){
+  const t=TILBUD.find(x=>x.nr===TB.kundeside)||TILBUD[TILBUD.length-1];
+  if(!t.apnet&&!t.akseptert){t.apnet=IDAG_ISO}
+  const fn=t.navn.split(' ')[0];
+  const innhold=t.akseptert&&TB.takk===t.nr?`<div class="takk"><div class="hake2">✓</div><h2 style="font-size:1.3rem">Takk, ${esc(fn)}!</h2><p>Tilbudet er godtatt. ${PAKKER[t.pakke].type?'Vi sender deg forslag til tid på SMS i løpet av dagen.':'Målepakken sendes i posten i dag.'}</p><p class="liten muted">Du får også en kopi på e-post.</p></div>`
+   :`<div style="padding:14px">
+     <div class="muted liten">Tilbud ${t.nr} · gyldig til ${dato(t.gyldig)}</div><h2 style="font-size:1.25rem;margin:4px 0 8px">Hei, ${esc(fn)}!</h2>
+     <p style="margin:0 0 10px;font-size:.9rem">Her er tilbudet ditt fra Radoninspektøren for <b>${esc(t.adr)}</b>.</p>
+     <div class="kort" style="padding:12px">${tbLinjer(t).map(([n,a,p,,e])=>`<div class="linje"><span>${esc(n)}${a>1?` · ${a} ${e}`:''}</span><b>${kr(p*a)}</b></div>`).join('')}
+      <div class="total"><span>Fast pris inkl. mva.</span><span>${kr(tbSum(t))}</span></div><span class="eksempel">Eksempelpris – oppdiktet i demoen</span></div>
+     <div style="height:12px"></div>
+     ${t.akseptert?`<div class="storknapp hvit" style="color:#2c6a05">✓ Godtatt ${dato(t.akseptert)}</div>`:tbStatus(t)[0]==='utlopt'?`<div class="storknapp hvit" style="color:#555">Tilbudet utløp ${dato(t.gyldig)} – ring oss for nytt tilbud</div>`:`<button class="storknapp gul" data-godta="${t.nr}" style="font-size:1.1rem">✓ Godta tilbud</button>`}
+     <button class="storknapp hvit" data-toast="Demo: tilbudet lastes ned som PDF.">Last ned PDF</button>
+     <div class="liten muted" style="text-align:center">Spørsmål? Svar på SMS-en eller e-posten, så ringer vi deg.</div></div>`;
+  $('#v-kundeside').innerHTML=`<button class="tilbake" data-v="tilbud">← Til tilbudene (kontoret)</button>
+  <div class="montorramme"><div class="telefon"><div class="statuslinje"><span>${tilTid(IDAG.getHours()*60+IDAG.getMinutes())}</span><span>●●● 5G ▮▮▮</span></div>
+   <div class="skjerm kside"><div class="khode"><div class="merke"><div class="prikk">R</div><div>Radoninspektøren</div></div></div>${innhold}</div></div>
+   <div class="forklarmontor"><div class="chip" style="background:var(--gul);font-size:.9rem;padding:8px 14px;margin-bottom:12px">Slik ser kunden tilbudet</div>
+    <h2 style="font-size:1.3rem;margin-bottom:8px">Kundens side</h2><p class="muted">Kunden åpner lenken fra SMS eller e-post. Ingen innlogging og ingen app.</p>
+    <ul><li>Kontoret ser <b>«Åpnet»</b> med en gang lenken er åpnet.</li><li><b>«Godta tilbud»</b> med ett trykk – oppdraget får status <b>Akseptert</b>.</li><li>Kalenderen foreslår første ledige tid hos montøren i området.</li></ul>
+    ${t.akseptert&&TB.takk===t.nr?`<button class="knapp gul" data-tilkontoret="${t.nr}">Se hva kontoret får →</button>`:''}</div></div>
+  <div class="demo-sendes" style="margin-top:10px">Demo: lenken finnes ikke, og ingenting sendes</div>`;
+  if(t.akseptert&&TB.takk===t.nr&&matchMedia('(max-width:760px)').matches){$('#v-kundeside .takk').insertAdjacentHTML('beforeend',`<button class="knapp gul" data-tilkontoret="${t.nr}">Se hva kontoret får →</button>`)}
+}
+function godta(nr){
+  const t=TILBUD.find(x=>x.nr===nr);t.akseptert=IDAG_ISO;TB.takk=nr;
+  const k=t.kunde&&kundeAv(t.kunde);
+  if(k){if(PAKKER[t.pakke].type==='montering'){k.s=Math.max(k.s,3);k.neste='Tilbud akseptert – montering foreslått i kalenderen'}else if(PAKKER[t.pakke].type===null){k.s=Math.max(k.s,1);k.neste='Tilbud akseptert – målepakke sendes i dag'}}
+  tegnKundeside();
+}
+function kontoretFaar(nr){
+  const t=TILBUD.find(x=>x.nr===nr),p=PAKKER[t.pakke];
+  if(t.planlagt){const a=AVTALER.find(x=>x.id===t.planlagt);if(a){visIKalender(a);visBekreftelse(a,`Allerede lagt i kalenderen fra tilbud ${t.nr}.`)}else{vis('kalender');toast('Tilbudet står under «Trenger tid» i kalenderen.')}return}
+  if(!p.type){vis('tilbud');modal(`<h2>✓ ${esc(t.navn)} godtok tilbud ${t.nr}</h2><p>Oppdraget har fått status <span class="st akseptert">Akseptert</span>. Målepakken står på lista over det som skal sendes i dag (demo).</p><div class="rad" style="justify-content:flex-end"><button class="knapp gul" data-lukk>Ferdig</button></div>`);return}
+  const varig=p.type==='montering'?360:60, m=t.m??0, f=forslag(m,varig);
+  vis('tilbud');
+  modal(`<h2>✓ ${esc(t.navn)} godtok tilbud ${t.nr}</h2>
+   <div style="margin-top:6px">Oppdraget har fått status <span class="st akseptert">Akseptert</span>.</div>
+   <div class="oppsum"><div class="liten" style="margin-bottom:4px"><span class="kibadge">KI</span> Forslag til tid i kalenderen</div>
+    <div class="sl"><span class="muted">${TYPER[p.type][0]}</span><b>${stor(dagNavn(f.dag,true))} ${tilTid(f.fra)}–${tilTid(f.til)}</b></div>
+    <div class="sl"><span class="muted">Montør</span><b>${MONTORER[m]} (${OMRADE[m]})</b></div>
+    <div class="liten muted" style="margin-top:4px">Første dag med plass til hele jobben hos montøren i området.</div></div>
+   <div class="rad" style="justify-content:flex-end;margin-top:10px"><button class="knapp lys" data-senere="${t.nr}">Senere</button><button class="knapp gul" data-leggikal="${t.nr}">📅 Legg i kalenderen</button></div>`);
+}
+function leggIKalender(nr){
+  const t=TILBUD.find(x=>x.nr===nr),p=PAKKER[t.pakke];
+  const a=t.kunde?nyAvtale({kunde:t.kunde,type:p.type,m:t.m??0,notat:`${TYPER[p.type][0]} etter godtatt tilbud ${t.nr}.`})
+    :nyAvtale({navn:t.navn,adr:`${t.adr}, ${t.post}`,type:p.type,m:t.m??0,notat:`Etter godtatt tilbud ${t.nr}.`});
+  t.planlagt=a.id;visIKalender(a);visBekreftelse(a,`Lagt inn fra godtatt tilbud ${t.nr}.`);
+}
+
+/* ===== Montør ===== */
+// Montørens dag hentes fra kalenderen
+const STDBESKR={befaring:'Gratis befaring. Ta bilder og tegn inn punkter.',montering:'Montering etter avtale. Se punkter fra befaring.',kontroll:'Legge ut sporfilm for kontrollmåling.',service:'Service på radonvifte. Sjekk drift og lyd.'};
+function mJobber(){return AVTALER.filter(a=>a.m===mState.m&&a.dag===IDAG_ISO).sort((a,b)=>a.fra-b.fra).map(a=>({id:a.id,tid:tilTid(a.fra),til:tilTid(a.til),type:TYPER[a.type][0],kunde:a.kunde||null,navn:a.navn,post:a.adr,km:a.km,beskr:a.notat||STDBESKR[a.type]}))}
+const MSJEKK=['SJA: risiko gjennomgått (støv, støy, løft, strøm)','Søkt etter rør og kabler før boring','Brønn plassert som avtalt på befaring','Rørføring tett og merket «Radon»','Vifte montert, startet og kontrollert','Sluk og gjennomføringer tettet','Bilder tatt av alle punkter','Kunden vist bryter og informert'];
+const mState={m:0,jobb:null,sjekk:{},bilder:{},avvik:[{tekst:'Manglende stikkontakt ved vifteplassering – må avtale med elektriker.',type:'Kunde',tid:'i går 14:10'}],kjorer:false,km:0,ferdig:new Set()};
+function stoppKjoring(){mState.kjorer=false;clearInterval(mState.iv)}
+function mJobbNavn(j){const k=j.kunde&&kundeAv(j.kunde);return k?{navn:k.navn,adr:`${k.adr}, ${k.post}`}:{navn:j.navn,adr:j.post}}
+function tegnMontor(){
+  const el=$('#mskjerm'), nå=IDAG;
+  $('#klokke').textContent=nå.toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
+  if(!mState.jobb){
+    const MJ=mJobber();
+    el.innerHTML=`<div class="mhode"><div class="muted liten">${nå.toLocaleDateString('nb-NO',{weekday:'long',day:'numeric',month:'long'})}</div><h2>Hei, ${fornavn(mState.m)} 👋</h2><div class="muted liten">${MJ.length} jobber i dag · ${MJ.reduce((a,j)=>a+j.km,0)} km planlagt</div></div>
+    <div class="minn"><h3 style="font-size:.95rem;margin:4px 0 10px">Min dag <span class="muted liten" style="font-weight:400">– fra kalenderen</span></h3>
+    ${MJ.map(j=>{const n=mJobbNavn(j),c=Object.values(TYPER).find(x=>x[0]===j.type)[1];return `<button class="mjobb ${mState.ferdig.has(j.id)?'ferdig':''}" data-mjobb="${j.id}" style="border-left:5px solid ${c}"><div class="rad" style="justify-content:space-between"><span class="tid">${j.tid}–${j.til}</span><span class="chip" style="background:color-mix(in srgb,${c} 15%,#fff);color:${c}">${mState.ferdig.has(j.id)?'✓ Ferdig':j.type}</span></div><b>${esc(n.navn)}</b><div class="muted liten">📍 ${esc(n.adr)} · ${j.km} km</div></button>`}).join('')||'<div class="muted">Ingen jobber i dag.</div>'}
+    <h3 style="font-size:.95rem;margin:14px 0 8px">Mine avvik</h3>${mState.avvik.map(a=>`<div class="avvik"><b>${esc(a.type)}</b> · <span class="muted">${esc(a.tid)}</span><br>${esc(a.tekst)}</div>`).join('')}
+    <button class="storknapp rod" data-avvik>⚠ Meld avvik</button></div>`;
+    return;
+  }
+  const j=mJobber().find(x=>x.id===mState.jobb);if(!j){mState.jobb=null;return tegnMontor()}const n=mJobbNavn(j);
+  const s=mState.sjekk[j.id]||(mState.sjekk[j.id]={});
+  const antall=MSJEKK.filter((_,i)=>s[i]).length, mont=j.type==='Montering';
+  el.innerHTML=`<div class="mhode"><button class="tilbake" style="color:#ccc" data-mtilbake>← Dagens jobber</button><div class="muted liten">${j.tid}–${j.til} · ${j.type}</div><h2>${esc(n.navn)}</h2><div class="muted liten">📍 ${esc(n.adr)}</div><div class="liten" style="color:#b8e09a;margin-top:4px">✓ Kunden har fått bekreftelse på SMS (demo)</div></div>
+  <div class="minn">
+    <div class="kort" style="margin-bottom:10px;font-size:.9rem">${esc(j.beskr)}</div>
+    <div class="to"><button class="storknapp hvit" data-toast="Demo: åpner Kart med veibeskrivelse til ${esc(n.adr)}.">🧭 Naviger</button><button class="storknapp ${mState.kjorer?'gul':'sort'}" data-kjor>${mState.kjorer?`⏹ Stopp (${mState.km} km)`:'🚗 Start kjøring'}</button></div>
+    <label class="storknapp gul" style="cursor:pointer">📷 Ta bilde<input type="file" accept="image/*" capture="environment" data-foto hidden></label>
+    <div class="miniatyrer">${(mState.bilder[j.id]||[]).map(b=>b?`<img src="${b}" alt="Bilde fra jobben">`:'<div class="ph"></div>').join('')}</div>
+    ${mont?`<h3 style="font-size:.95rem;margin:8px 0 2px">Sjekkliste montering · <span id="mtell">${antall}</span>/${MSJEKK.length}</h3><div class="fremdrift"><i style="width:${antall/MSJEKK.length*100}%"></i></div>
+    <ul class="mchk">${MSJEKK.map((t,i)=>`<li><label><input type="checkbox" data-sjekk="${i}" ${s[i]?'checked':''}>${t}</label></li>`).join('')}</ul>`:'<div class="muted liten">Befaring/service: bilder og punkter registreres her.</div>'}
+    <div style="height:10px"></div>
+    <button class="storknapp rod" data-avvik>⚠ Meld avvik</button>
+    <button class="storknapp sort" data-fullfor="${j.id}" ${mont&&antall<MSJEKK.length?'disabled style="opacity:.45"':''}>${mont&&antall<MSJEKK.length?`Fullfør (${MSJEKK.length-antall} punkter igjen)`:'✓ Fullfør jobben'}</button>
+  </div>`;
+}
+
+/* ===== Navigasjon ===== */
+const VISNINGER=['kalender','tilbud','kundeside','oversikt','kunde','rapport','sentralbord','montor'];
+function vis(v,{rull=true}={}){
+  if(!VISNINGER.includes(v)) v='kalender';
+  const fraVis=vis.forrige;
+  if(vis.forrige==='tilbud'&&v!=='tilbud')clearInterval(TB.iv);
+  $$('.visning').forEach(s=>s.classList.toggle('aktiv',s.id==='v-'+v));
+  document.body.classList.toggle('kundeside',v==='kundeside');
+  if(vis.forrige&&vis.forrige!==v&&!vis.beholdToast)$('#toast').classList.remove('vis');
+  vis.forrige=v;vis.beholdToast=false;
+  const fane=v==='kundeside'?'tilbud':v;
+  $$('[data-v]').forEach(b=>b.classList.toggle('aktiv',b.dataset.v===fane&&!b.classList.contains('tilbake')));
+  if(v==='kalender')tegnKalender();
+  if(v==='tilbud')tegnTilbud();
+  if(v==='kundeside')tegnKundeside();
+  if(v==='oversikt'){tegnOversikt();tegnSide()}
+  if(v==='kunde')tegnKunde();
+  if(v==='rapport')tegnRapport();
+  if(v==='sentralbord'){if(fraVis!=='sentralbord')$('#sbgrid').classList.remove('detalj');tegnSentralbord()}
+  if(v==='montor')tegnMontor();
+  if(location.hash!=='#'+v) history.replaceState(null,'','#'+v);
+  if(rull) window.scrollTo({top:0});
+}
+function apneKunde(id){valgtKunde=id;if(kundeAv(id).s===5)rapportKunde=id;vis('kunde')}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,[data-kunde],[data-punkt],[data-tildag],label');
+  if(!t) return;
+  const d=t.dataset;
+  if(d.v){vis(d.v);return}
+  if(d.kunde){lukkModal();apneKunde(d.kunde);return}
+  // Innlogging
+  if(d.logginn){$('#logginn').classList.remove('vis');if(d.logginn==='montor'){mState.m=0;mState.jobb=null;$('#mvelg').value='0';vis('montor')}else vis('kalender');return}
+  if(d.loggut!=null){visLogginn();return}
+  // Kalender
+  if(d.avt){if(hoppOverKlikk)return;endreAvtaleModal(d.avt);return}
+  if(d.kalnav!=null){const n=+d.kalnav;KAL.dag=n===0?IDAG_ISO:KAL.vis==='uke'?leggTil(mandagAv(KAL.dag),7*n):nesteHverdag(KAL.dag,n);tegnKalender();return}
+  if(d.kalvis){KAL.vis=d.kalvis;if(d.kalvis==='dag'&&erHelg(KAL.dag))KAL.dag=IDAG_ISO;tegnKalender();return}
+  if(d.kalm){KAL.filter=d.kalm;tegnKalender();return}
+  if(d.tildag){KAL.vis='dag';KAL.dag=d.tildag;tegnKalender();return}
+  if(d.settopp){settOpp(d.settopp);return}
+  if(d.tiltrenger!=null){$('#trengertid').scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(d.endreavt){endreAvtaleModal(d.endreavt);return}
+  if(d.nyavtale!=null){
+    if(!d.nyavtale){endreAvtaleModal(null,null);return}
+    const k=kundeAv(d.nyavtale),type=k.s<=2?'befaring':k.s===3?'montering':k.s===4?'kontroll':'service';
+    const a=nyAvtale({kunde:k.id,type,m:k.m});visIKalender(a);visBekreftelse(a,`${TYPER[type][0]} passer med status «${STATUS[k.s]}». Første ledige tid hos ${MONTORER[a.m]}.`);return}
+  if(d.lagreavt!=null){
+    const m=+$('#ea-m').value,dag=$('#ea-dag').value,fra=+$('#ea-fra').value,type=$('#ea-type').value;
+    if(d.lagreavt){const a=AVTALER.find(x=>x.id===d.lagreavt);const typeEndret=a.type!==type;if(typeEndret)a.til=a.fra+TYPER[type][2];a.type=type;const endret=flyttAvtale(a,{m,dag,fra});lukkModal();KAL.merket=a.id;if(vis.forrige==='kalender'){KAL.dag=a.dag;tegnKalender()}else if(vis.forrige==='montor')tegnMontor();else if(vis.forrige==='kunde')tegnKunde();if(endret)flyttetToast(a);else if(typeEndret)toast('Avtalen er endret.');return}
+    const kid=$('#ea-kunde').value,k=kundeAv(kid);
+    const a={id:'a'+(++avtNr),dag,m,fra,til:fra+TYPER[type][2],type,kunde:kid,km:Math.round(6+seed(kid)()*30),notat:''};
+    AVTALER.push(a);if(k.s<5)k.neste=`${TYPER[type][0]} ${dato(dag)} kl. ${tilTid(fra)} (${fornavn(m)})`;
+    lukkModal();visIKalender(a);visBekreftelse(a,kollisjon(a)?`⚠ Overlapper med en annen avtale hos ${fornavn(m)}.`:'');return}
+  if(d.montordag!=null){stoppKjoring();mState.m=+d.montordag;mState.jobb=null;$('#mvelg').value=String(mState.m);vis('montor');return}
+  // Tilbud
+  if(d.tbny!=null){startTilbud();return}
+  if(d.lagtilbud){lukkModal();startTilbud(d.lagtilbud);return}
+  if(d.tbliste!=null){TB.modus='liste';tegnTilbud();return}
+  if(d.tbf){TB.filter=TB.filter===d.tbf?'alle':d.tbf;tegnTilbud();return}
+  if(d.tbkilde){velgKilde(d.tbkilde);return}
+  if(d.tbtom!=null){Object.assign(TB.ny,{kilde:null,fylt:true,ki:{},tillegg:{},pakke:'sug',kunde:{navn:'',adr:'',epost:'',tlf:''},tekst:''});tegnTilbudNy();$('#tb-navn').focus();return}
+  if(d.tbpakke){TB.ny.pakke=d.tbpakke;tegnTilbudNy();return}
+  if(d.tbtl){const n=TB.ny.tillegg;n[d.tbtl]=Math.max(0,(n[d.tbtl]||0)+(+d.d));tegnTilbudNy();return}
+  if(d.tbpdf!=null){if(!sjekkTilbud())return;modal(`<div class="pdframme" style="background:#e8e5dc;padding:10px;border-radius:10px">${tilbudArk(tilbudFraNy())}</div><div class="rad modalknapper" style="justify-content:space-between;margin-top:12px"><button class="knapp lys" onclick="document.body.classList.add('skriv-modal');window.print();document.body.classList.remove('skriv-modal')">Skriv ut / lagre PDF</button><div class="rad"><button class="knapp lys" data-lukk>Lukk</button><button class="knapp gul" data-tbsend>Send tilbud</button></div></div>`,'bred');return}
+  if(d.tbsend!=null){sendTilbudModal();return}
+  if(d.tbsendok!=null){lukkModal();lagTilbud();return}
+  if(d.paminntb){const x=TILBUD.find(z=>z.nr===d.paminntb);toast(`Demo: påminnelse til <b>${esc(x.navn)}</b> er ikke sendt. I ekte løsning går lenken på nytt på SMS og e-post.`);return}
+  if(d.kundeside){lukkModal();TB.kundeside=d.kundeside;TB.takk=null;vis('kundeside');return}
+  if(d.godta){godta(d.godta);return}
+  if(d.tilkontoret){kontoretFaar(d.tilkontoret);return}
+  if(d.leggikal){lukkModal();leggIKalender(d.leggikal);return}
+  if(d.senere){const x=TILBUD.find(z=>z.nr===d.senere);x.planlagt='venter';VENTER.push({id:'v'+(++venterNr),kunde:x.kunde,navn:x.navn,adr:`${x.adr}, ${x.post}`,type:PAKKER[x.pakke].type,m:x.m??0,tekst:`Tilbud ${x.nr} akseptert`});lukkModal();toast('Lagt under «Trenger tid» i kalenderen.');return}
+  if(d.vis){ovVis=d.vis;$$('[data-vis]').forEach(b=>b.classList.toggle('aktiv',b===t));tegnOversikt();return}
+  if(d.toast){toastTekst(d.toast);return}
+  if(d.paminn!=null){const [n]=SERVICE[d.paminn];toast(`Demo: påminnelse til <b>${esc(n)}</b> er ikke sendt. I ekte løsning går den på SMS og e-post.`);return}
+  if(d.rapport){rapportKunde=d.rapport;vis('rapport');return}
+  if(d.etg){if(!$('#plansvg'))return;etasje=d.etg;$('#plansvg').innerHTML=planSvg();$$('[data-etg]').forEach(b=>b.classList.toggle('aktiv',b===t));$('#punktinfo').innerHTML='<b>Trykk på et punkt</b>';return}
+  if(d.punkt){const p=PUNKTER[etasje].find(x=>x.id===d.punkt);$$('.punkt').forEach(x=>x.classList.toggle('valgt',x===t));$('#punktinfo').innerHTML=`<b>${esc(p.t)}</b><br>${esc(p.x2)}`;return}
+  if(d.bilde!=null){modal(`<div style="border-radius:10px;overflow:hidden">${bildeSvg(+d.bilde)}</div><div class="rad" style="justify-content:space-between;padding:8px"><b>${BILDER[d.bilde][0]}</b><button class="knapp lys" data-lukk>Lukk</button></div>`,'bildeboks');return}
+  // Sentralbord
+  if(d.epf){epFilter=d.epf;$('#sbgrid').classList.remove('detalj');const l=EPOST.filter(x=>epFilter==='alle'||x.kat===epFilter);if(!l.some(x=>x.id===valgtEp))valgtEp=l[0]?.id;tegnSentralbord();return}
+  if(d.ep){valgtEp=d.ep;$('#sbgrid').classList.add('detalj');tegnSentralbord();if(matchMedia('(max-width:760px)').matches)window.scrollTo({top:0});return}
+  if(d.eptilbake!=null){$('#sbgrid').classList.remove('detalj');return}
+  if(d.send){const ep=EPOST.find(x=>x.id===d.send);ep.utkast=$('#utkast').value;besvart.add(d.send);toast('<b>Demo:</b> ingenting er sendt. I ekte løsning sendes svaret først når et menneske trykker Send.');tegnSentralbord();return}
+  if(d.handling){
+    const ep=EPOST.find(x=>x.id===d.handling), [,mål]=ep.handling;
+    if(mål==='k17'||mål==='ny'){
+      let id=mål;
+      if(mål==='ny'){ if(!kundeAv('k19')) kunder.push({...KILDER.e2.ny,s:0,d:['2026-12-06'],neste:'Haster: tilsyn – legg ut sporfilm i 9 hybler'}); id='k19'}
+      const k=kundeAv(id); k.skjult=false; sokTekst='';$('#sok').value='';
+      ovVis='tavle';$$('[data-vis]').forEach(b=>b.classList.toggle('aktiv',b.dataset.vis==='tavle'));
+      toast(`Oppdrag opprettet for <b>${esc(k.navn)}</b> under «Henvendelse».`);
+      setTimeout(()=>{if(vis.forrige!=='sentralbord')return;vis.beholdToast=true;vis('oversikt');tegnOversikt(id)},700);
+    } else if(mål==='service'){
+      if(ep.avtale){const a=AVTALER.find(x=>x.id===ep.avtale);visIKalender(a);visBekreftelse(a,'Allerede satt opp.');return}
+      const a=nyAvtale({navn:'Rolf Aas',adr:'Gamleveien 12, 2045 Jessheim',type:'service',m:0,km:24,notat:'Viften surrer – sjekk og bytt ved behov. Garanti G-2024-0188.'},'2026-12-11');ep.avtale=a.id;
+      visIKalender(a);visBekreftelse(a,'Lagt sammen med servicen som uansett forfaller 11.12. Vises også i montørappen til Jonas.')}
+    else if(mål==='lager'){toast('24 vifter registrert som «kommer uke 51» på lager Lillestrøm (demo).')}
+    else toast('Sendt til Tor med kunde og faktura koblet på (demo).');
+    return;
+  }
+  // Montør
+  if(d.mjobb){stoppKjoring();mState.jobb=d.mjobb;tegnMontor();$('#mskjerm').scrollTop=0;return}
+  if(d.mtilbake!=null){stoppKjoring();mState.jobb=null;tegnMontor();return}
+  if(d.kjor!=null){
+    if(!mState.kjorer){mState.kjorer=true;mState.km=0;clearInterval(mState.iv);mState.iv=setInterval(()=>{if(!mState.kjorer)return;mState.km++;const b=$('[data-kjor]');if(b)b.textContent=`⏹ Stopp (${mState.km} km)`;},700);toast('Kjøring startet – km føres på oppdraget.')}
+    else{mState.kjorer=false;clearInterval(mState.iv);toast(`<b>${mState.km} km</b> ført på oppdraget.`)}
+    tegnMontor();return}
+  if(d.avvik!=null){modal(`<h2>Meld avvik</h2><label for="avtype">Type</label><select id="avtype"><option>HMS</option><option>Kvalitet</option><option>Kunde</option><option>Materiell</option></select><label for="avtekst">Hva skjedde?</label><textarea id="avtekst" rows="4" placeholder="F.eks. Asbest mistenkt i gulvbelegg – stoppet boring."></textarea><div class="rad" style="justify-content:flex-end;margin-top:12px"><button class="knapp lys" data-lukk>Avbryt</button><button class="knapp gul" data-lagreavvik>Lagre avvik</button></div>`);setTimeout(()=>$('#avtekst').focus(),50);return}
+  if(d.lagreavvik!=null){const tekst=$('#avtekst').value.trim();if(!tekst){toast('Skriv kort hva som skjedde.');$('#avtekst').focus();return}mState.avvik.unshift({type:$('#avtype').value,tekst,tid:'nå'});lukkModal();$('#hms-avvik').textContent=String(+$('#hms-avvik').textContent+1);toast('Avvik lagret og varslet til HMS-ansvarlig (demo).');tegnMontor();return}
+  if(d.fullfor){
+    stoppKjoring();const j=mJobber().find(x=>x.id===d.fullfor);mState.ferdig.add(j.id);
+    if(j.type==='Montering'&&j.kunde){const k=kundeAv(j.kunde);k.s=4;k.d=k.d.slice(0,3).concat(['2026-12-07','2026-12-07']);k.neste='Kontrollmåling lagt ut – tidligst ferdig om 2 mnd';}
+    mState.jobb=null;tegnMontor();toast(j.type==='Montering'?'Montering fullført. Oppdraget er flyttet til <b>Kontrollmåling</b> på kontoret.':'Jobben er fullført.');return}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset.sjekk!=null){mState.sjekk[mState.jobb][t.dataset.sjekk]=t.checked;
+    const s=mState.sjekk[mState.jobb],n=MSJEKK.filter((_,i)=>s[i]).length,igjen=MSJEKK.length-n;
+    $('#mtell').textContent=n;$('.fremdrift i').style.width=(n/MSJEKK.length*100)+'%';
+    const f=$('[data-fullfor]');f.disabled=igjen>0;f.style.opacity=igjen>0?'.45':'';f.textContent=igjen>0?`Fullfør (${igjen} punkter igjen)`:'✓ Fullfør jobben';return}
+  if(t.dataset.foto!=null&&t.files[0]){const r=new FileReader();const jid=mState.jobb;r.onload=()=>{(mState.bilder[jid]||(mState.bilder[jid]=[])).push(r.result);tegnMontor();toast('Bilde lagret på oppdraget (bare i denne nettleseren).')};r.readAsDataURL(t.files[0])}
+});
+$('#sok').addEventListener('input',e=>{sokTekst=e.target.value;tegnOversikt()});
+document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.tbfelt;if(!f||!TB.ny)return;if(f==='tekst')TB.ny.tekst=e.target.value;else TB.ny.kunde[f]=e.target.value;oppdaterForhand()});
+window.addEventListener('hashchange',()=>vis(location.hash.slice(1)||'kalender'));
+visSesong();
+$('#mvelg').innerHTML=MONTORER.map((n,i)=>`<option value="${i}">${n} – ${OMRADE[i]}</option>`).join('');
+$('#mvelg').addEventListener('change',e=>{stoppKjoring();mState.m=+e.target.value;mState.jobb=null;tegnMontor()});
+function visLogginn(){$('#logginn').classList.add('vis');setTimeout(()=>$('[data-logginn]').focus(),50)}
+if(!location.hash)visLogginn();
+vis(location.hash.slice(1)||'kalender',{rull:false});
+</script>
+</body>
+</html>
