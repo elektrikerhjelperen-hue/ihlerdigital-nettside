@@ -440,3 +440,84 @@ section.kort > h2 { font-size: 17px; }
 .rad > .ikon { color: var(--gra); }
 .ramme.meny-redigeres { grid-template-columns: 320px 1fr; }
 .ramme.meny-redigeres.med-panel { grid-template-columns: 320px 1fr 380px; }
+
+/* «Vis koder» (jobb 1171): adgangskodene i 60 sekunder, bare installatøren */
+.koder-boks { flex-basis: 100%; order: 10; /* egen linje under knappene, så «Slett kunde» ikke flytter seg */ border: 1px solid var(--linje); border-radius: 10px; padding: 10px 12px; background: var(--flate); }
+.koder-topp { display: flex; align-items: center; gap: 10px; }
+.koder-topp .knapp { min-height: 40px; padding: 8px 16px; }
+.koder-topp .fyll { flex: 1; }
+.koder-liste { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 6px; }
+.koder-liste li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.kode-type { font-weight: 600; min-width: 96px; }
+.kode-verdi { font-family: ui-monospace, Menlo, monospace; font-size: 20px; letter-spacing: .06em; user-select: all; }
+.kode-hvor { color: var(--gra); }
+@media print { .koder-boks { display: none !important; } }
+
+/* Kalender (tillegg til jobb 1166): dag = kolonne per montør med klokkeslett, uke = rad per montør */
+.to-kol .hel { grid-column: 1 / -1; }
+.to-kol > * { min-width: 0; }
+.to-kol select, .to-kol input { max-width: 100%; }
+.tid-fra-til { display: flex; align-items: center; gap: 6px; }
+.tid-fra-til input { min-width: 0; flex: 0 1 150px; }
+.liste.vis-kalender { background: none; border: 0; padding: 0; }
+.kal-verktoy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.kal-verktoy .fyll { flex: 1; }
+.kal-verktoy .knapp { min-width: 40px; min-height: 38px; }
+.kal-verktoy .kal-dato { min-height: 38px; border: 1px solid var(--inn-kant); border-radius: 8px; padding: 4px 8px; }
+.kal-verktoy .segment { display: inline-flex; border: 1px solid var(--inn-kant); border-radius: 9px; overflow: hidden; }
+.kal-verktoy .segment button { border: 0; background: var(--flate); color: var(--tekst); padding: 8px 16px; font-weight: 600; min-height: 38px; cursor: pointer; }
+.kal-verktoy .segment button.valgt { background: var(--gul); color: #000; }
+.kal-uten { background: var(--flate); border: 1px solid var(--linje); border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; }
+.kal-uten summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.kal-uten-liste { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.kal-uten-liste .kal-jobb { max-width: 260px; }
+.kal { background: var(--flate); border: 1px solid var(--linje); border-radius: 14px; overflow: hidden; }
+.kal-dagnavn { font-size: 16px; margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--linje); }
+.kal-dagnavn.idag { color: var(--gronn); }
+
+.kal-jobb { display: flex; flex-direction: column; gap: 1px; background: var(--gul-flate); border: 1px solid var(--gul-kant); border-left-width: 4px; border-radius: 7px;
+  padding: 3px 6px; font-size: 12.5px; line-height: 1.25; cursor: pointer; overflow: hidden; color: var(--tekst); }
+.kal-jobb[draggable=true] { cursor: grab; }
+.kal-jobb:hover { filter: brightness(.97); }
+.kal-jobb:focus-visible { outline: 2px solid var(--gul-kant); outline-offset: 1px; }
+.kal-jobb.valgt { box-shadow: 0 0 0 2px var(--tekst); }
+.kal-jobb.ferdig { opacity: .55; background: var(--brikke); border-color: var(--inn-kant); }
+.kal-jobb.forfalt { border-left-color: var(--rod); }
+.kal-jobb.drar { opacity: .4; }
+.kal-tid { font-weight: 700; font-size: 11.5px; color: var(--under); white-space: nowrap; }
+.kal-tekst { font-weight: 600; overflow-wrap: anywhere; }
+.kal-kunde { color: var(--gra); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slipp.kal-celle, .slipp.kal-kropp, .slipp.kal-hele { background: var(--gul-lys); }
+
+/* Dag */
+.kal-dagramme { display: flex; align-items: flex-start; overflow: auto; max-height: calc(100vh - 260px); min-height: 360px; }
+.kal-kol { flex: 1 0 170px; border-left: 1px solid var(--linje); min-width: 170px; }
+.kal-kol.kal-timekol { flex: 0 0 56px; min-width: 56px; border-left: 0; position: sticky; left: 0; z-index: 3; background: var(--flate); }
+.kal-kolhode { position: sticky; top: 0; z-index: 2; background: var(--flate); border-bottom: 1px solid var(--linje); padding: 8px 8px; font-weight: 700; font-size: 14px;
+  height: 38px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kal-kolhode.uten { color: var(--gra); font-style: italic; }
+.kal-hele { box-sizing: border-box; position: sticky; top: 38px; z-index: 2; background: var(--flate); border-bottom: 2px solid var(--linje); padding: 4px; display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+.kal-hele .kal-jobb { height: 36px; flex: 0 0 36px; }
+.kal-hele .kal-tekst, .kal-hele .kal-kunde { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kal-hele-navn { font-size: 11px; color: var(--gra); justify-content: center; text-align: right; padding-right: 6px; }
+.kal-timer { position: relative; }
+.kal-time { position: absolute; right: 6px; transform: translateY(-50%); font-size: 11px; color: var(--gra); }
+.kal-time:first-child { transform: none; }
+.kal-kropp { position: relative; cursor: copy;
+  background-image: repeating-linear-gradient(to bottom, var(--linje) 0, var(--linje) 1px, transparent 1px, transparent 28px); }
+.kal-kropp .kal-jobb { position: absolute; z-index: 1; }
+.kal-naa { position: absolute; left: 0; right: 0; height: 2px; background: var(--rod); z-index: 2; pointer-events: none; }
+
+/* Uke */
+.kal-ukeramme { overflow-x: auto; }
+.kal-uke { border-collapse: collapse; width: 100%; min-width: 740px; table-layout: fixed; }
+.kal-uke th, .kal-uke td { border: 1px solid var(--linje); vertical-align: top; }
+.kal-uke thead th { padding: 6px 4px; font-size: 13px; background: var(--side); }
+.kal-uke thead th .lenke { font-weight: 700; color: var(--tekst); text-decoration: none; padding: 4px 6px; min-height: 32px; }
+.kal-uke thead th.idag, .kal-uke td.idag { background: color-mix(in srgb, var(--gul) 7%, var(--flate)); }
+.kal-uke thead th.idag .lenke { color: var(--under); }
+.kal-uke .kal-rad-navn { width: 120px; text-align: left; padding: 8px 10px; font-size: 14px; background: var(--side); overflow-wrap: anywhere; }
+.kal-uke .kal-rad-navn.uten { color: var(--gra); font-style: italic; }
+.kal-celle { height: 92px; padding: 4px; cursor: copy; }
+.kal-celle > .kal-jobb + .kal-jobb { margin-top: 4px; }
+@media print { .kal-verktoy, .kal-uten { display: none; } .kal-dagramme { max-height: none; overflow: visible; } }

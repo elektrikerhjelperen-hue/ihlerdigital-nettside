@@ -327,9 +327,10 @@ export function aapneSkjema(id) {
   } else if (skjemaStatus(u).kode === 'godkjenning') {
     handling.append(el('p', { klasse: 'liten', tekst: 'Skjema med avvik godkjennes av installatøren.' }));
   }
-  handling.append(
+  // Uten Tripletex-knapp/-tekst er siste ledd null: DOM-ens append ville skrevet «null» (jobb 1173), så filtrer.
+  handling.append(...[
     el('button', { type: 'button', klasse: 'knapp', 'data-test': 'skjema-pdf', tekst: 'Last ned PDF', onclick: () => gjor(async () => lastNed(new Blob([await lagSkjemaPdf(u)], { type: 'application/pdf' }), skjemaDok(u).filnavn)) }),
-    kanSendesSkjema(u) ? sendKnapp(skjemaDok(u)) : u.status === 'levert' && tripletexKoblet() ? el('span', { klasse: 'liten', tekst: 'Kan sendes til Tripletex når det er godkjent.' }) : null);
+    kanSendesSkjema(u) ? sendKnapp(skjemaDok(u)) : u.status === 'levert' && tripletexKoblet() ? el('span', { klasse: 'liten', tekst: 'Kan sendes til Tripletex når det er godkjent.' }) : null].filter(Boolean));
   visPanel([
     el('h2', { tekst: u.tittel }),
     el('p', {}, statusBrikke(u), ' ', a ? el('span', { klasse: 'avvik', tekst: `${a} AVVIK` }) : el('span', { klasse: 'liten', tekst: 'Ingen avvik' })),

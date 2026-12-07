@@ -16,6 +16,7 @@ import {
 } from './kundeside.js';
 import { hentTripletex, tomFiler, hentSendinger, tilGodkjenning, synligeMaler, lagJobbPdf } from './dok.js';
 import { harNivaa } from './data.js';
+import { koderEl, glemKoder, tomKoder } from './koder.js';
 import { ikon } from './ikoner.js';
 import { tomtOppsett, lesOppsett, lagreOppsett, flytt, NAVN } from './meny.js';
 import { FAKTURA, alleLister, listeFor, listeFarge, rensListenavn, lesSjekkliste, rensSjekkliste, sjekkTelling, fraMal, flettSjekkliste, sammeListe } from './lister.js';
@@ -23,6 +24,8 @@ import { tomAppData, appFaner, appFaneInnhold, hentAppData } from './appdata.js'
 import { skjemaerVisning, settOppSkjemaer, tomSkjemaer } from './skjemaer.js';
 import { dokumenterVisning, antallDokumenter, kundeDokumenter } from './dokumenter.js';
 import { dagStart, fraSekunder } from './flett.js';
+import { settOppKalender, kalenderVisning, kalenderTittel, tomKalender } from './kalender.js';
+import { tidFor, tidTekst, klokkeslett, tidFraSkjema } from './kalendertid.js';
 import {
   $, el, DAG, DAG_LANG, MND, MND_LANG, idag, pluss, sammeDag, p2, klokke, datoKort, datoLang, tidKort, isoDag, fraIsoDag,
   vis, feiltekst, gjor, bekreft,
@@ -39,7 +42,7 @@ async function loggUt(grunn) {
   // Skjul og tøm skjermen med en gang (før nettkallet), så ingen kundedata står igjen på en felles PC.
   $('hoved').hidden = true; $('velg').hidden = true;
   for (const id of ['liste', 'kundekort', 'panel', 'nav-deler', 'nav-visninger', 'dialog']) $(id).replaceChildren();
-  tomAppData(); tomSkjemaer(); menyRediger = false;
+  tomAppData(); tomSkjemaer(); tomKoder(); tomKalender(); menyRediger = false;
   if ($('dialog').open) $('dialog').close();
   if ($('dialog-bekreft').open) $('dialog-bekreft').close();
   tom();
@@ -137,7 +140,7 @@ async function aapneBedrift(m, andre = []) {
     if (e.status === 403) return visIngenTilgang([...andre, m]);
     throw e;
   }
-  tomAppData(); tomSkjemaer();
+  tomAppData(); tomSkjemaer(); tomKoder();
   $('innlogging').hidden = true; $('velg').hidden = true; $('hoved').hidden = false;
   $('testmerke2').hidden = !SERVER.test;
   $('bedrift-navn').textContent = `${lager.bedrift.navn} · ${rolleNavn(lager.tilgang.rolle)}${lager.kanEndre ? '' : ' (bare lesing)'}`;
@@ -218,14 +221,15 @@ function skriverIHoved() {
 // Venter til knappen/musa er sluppet, så et klikk på «Lagre» rett etter skrivingen ikke treffer en knapp som byttes ut.
 let pekerNede = false;
 document.addEventListener('pointerdown', () => { pekerNede = true; }, true);
-const tegnHvisVenter = () => setTimeout(() => { if (ventTegn && !pekerNede && !skriverIHoved()) { ventTegn = false; tegnInnhold(); } }, 0);
+const tegnHvisVenter = () => setTimeout(() => { if (ventTegn && !pekerNede && !drarNaa && !skriverIHoved()) { ventTegn = false; tegnInnhold(); } }, 0);
 for (const h of ['pointerup', 'pointercancel', 'dragend', 'drop']) document.addEventListener(h, () => { pekerNede = false; setTimeout(tegnHvisVenter, 50); }, true);
 document.addEventListener('focusout', () => { if (ventTegn) tegnHvisVenter(); });
 
 function tegn() {
   if (!lager.bedrift) return;
   tegnSide();
-  if (skriverIHoved()) ventTegn = true; else tegnInnhold();
+  // Midt i et drag (kalender/tavle) tegnes ikke hovedfeltet på nytt: kortet man drar ville forsvunnet.
+  if (skriverIHoved() || draId || drarNaa) ventTegn = true; else tegnInnhold();
   oppdaterPanelStatus();
   oppdaterDokPanel();
 }
@@ -285,6 +289,7 @@ function menyPunkt(id, t, v) {
     innboks: { ikon: 'innboks', antall: t.innboks, varsel: t.frigjort > 0 },
     idag: { ikon: 'idag', antall: t.idag, slipp: (oid) => flyttFrist(oid, idag()) },
     kommende: { ikon: 'kommende', antall: t.kommende },
+    kalender: { ikon: 'kalender' },
     tavle: { ikon: 'tavle', antall: aapneOppgaverListe().length },
     skjemaer: harNivaa('kontroller', 'se') ? { ikon: 'skjemaer', antall: tilG || synligeMaler().length, varsel: tilG > 0 } : null,
     ferdig: { ikon: 'ferdig', antall: t.ferdig },
@@ -387,6 +392,7 @@ function tegnInnhold() {
   const aapne = aapneOppgaverListe().sort(fristSort);
   const i = idag();
   $('kundekort').hidden = true;
+  if (v.type !== 'kunde') glemKoder(); // kodene vises bare på kundekortet
   let tittel = '';
   let under = '';
 
@@ -415,6 +421,9 @@ function tegnInnhold() {
         { dato: `${d.getDate()}. ${MND_LANG[d.getMonth()]}`, slipp: (id) => flyttFrist(id, d), testid: `dag-${n}` }));
       deler.push(...aapne.filter((o) => sammeDag(frist(o), d)).map(oppgaveRad));
     }
+  } else if (v.type === 'kalender') {
+    ({ tittel, under } = kalenderTittel());
+    deler.push(...kalenderVisning().filter(Boolean));
   } else if (v.type === 'tavle') {
     tittel = 'Tavle'; under = 'Dra jobbene mellom listene';
     deler.push(tavle(aapne));
@@ -488,8 +497,8 @@ function tegnInnhold() {
   }
 
   $('tittel').replaceChildren(...[tittel, under ? el('small', { tekst: under }) : null].filter((x) => x != null));
-  $('hjelp-oppgave').hidden = ['kunder', 'skjemaer', 'dokumenter', 'tavle', 'slettet'].includes(v.type) || (v.type === 'kunde' && (v.fane ?? 'oppgaver') !== 'oppgaver');
-  $('hurtig').hidden = !lager.kanEndre || ['skjemaer', 'dokumenter', 'kunder', 'slettet'].includes(v.type);
+  $('hjelp-oppgave').hidden = ['kunder', 'skjemaer', 'dokumenter', 'tavle', 'kalender', 'slettet'].includes(v.type) || (v.type === 'kunde' && (v.fane ?? 'oppgaver') !== 'oppgaver');
+  $('hurtig').hidden = !lager.kanEndre || ['skjemaer', 'dokumenter', 'kunder', 'kalender', 'slettet'].includes(v.type);
   liste.className = `liste vis-${v.type}`;
   liste.replaceChildren(...deler);
 }
@@ -505,6 +514,13 @@ async function angre(tabell, id) {
     if (tabell === 'kunde') await angreSlettKunde(id); else await angreSlettOppgave(id);
     vis('Gjenopprettet.');
   });
+}
+
+/** «i morgen» eller «i morgen 08:00–10:00» (klokkeslett fra kalenderen). */
+function fristTekst(o) {
+  const f = frist(o);
+  if (!f) return '';
+  return tidFor(o).heleDagen ? datoKort(f) : `${datoKort(f)} ${tidTekst(o)}`;
 }
 
 function oppgaveRad(o) {
@@ -537,7 +553,7 @@ function oppgaveRad(o) {
     el('div', { klasse: 'hoyre' },
       ln ? el('span', { klasse: 'listemerke' }, el('span', { klasse: 'prikk', style: `background:${listeFarge(ln)}` }), ln) : null,
       sj.alle ? el('span', { klasse: 'sjekk-telling' }, ikon('sjekk', { storrelse: 13 }), `${sj.ferdig}/${sj.alle}`) : null,
-      f && !erFerdig(o) ? el('span', { klasse: `frist${forfalt ? ' forfalt' : ''}`, tekst: datoKort(f) }) : null,
+      f && !erFerdig(o) ? el('span', { klasse: `frist${forfalt ? ' forfalt' : ''}`, tekst: fristTekst(o) }) : null,
       m ? el('span', { tekst: `${m.rolle === 'laerling' ? '🎓' : '👷'} ${m.navn}` }) : el('span', { klasse: 'liten', tekst: '— ikke tildelt' }),
       frigjort(o) ? el('span', { klasse: 'brikke frigjort', tekst: 'Ikke tildelt lenger' }) : null,
       statusBrikke(o, s, m)));
@@ -574,8 +590,12 @@ function statusTekst(o) {
 // ---------------------------------------------------------------- dra og slipp (K4: samme funksjoner som skjemaet)
 
 let draId = null;
-document.addEventListener('dragstart', (e) => { draId = e.target?.dataset?.oppgave ?? null; });
-document.addEventListener('dragend', () => { draId = null; document.querySelectorAll('.slipp').forEach((x) => x.classList.remove('slipp')); });
+let drarNaa = false; // et drag pågår (hvilket som helst: jobb, menypunkt)
+document.addEventListener('dragstart', (e) => { draId = e.target?.dataset?.oppgave ?? null; drarNaa = true; });
+document.addEventListener('dragend', () => { draId = null; drarNaa = false; document.querySelectorAll('.slipp').forEach((x) => x.classList.remove('slipp')); }, true);
+document.addEventListener('drop', () => { drarNaa = false; }, true);
+// Sikring: et drag som ble avbrutt uten dragend (kilden ble tegnet bort) skal ikke stoppe tegningen for godt.
+document.addEventListener('pointermove', (e) => { if (drarNaa && e.buttons === 0) { drarNaa = false; draId = null; tegnHvisVenter(); } }, true);
 
 function gjorSlippbar(node, handling) {
   node.addEventListener('dragover', (e) => {
@@ -616,7 +636,7 @@ function tavleKort(o) {
         k ? el('div', { klasse: 'under', tekst: k.adresse ? `${k.navn}, ${k.adresse}` : k.navn }) : null)),
     notat ? el('div', { klasse: 'notat-utdrag', 'data-test': 'notat-utdrag' }, ikon('notat', { storrelse: 13 }), el('span', { tekst: notat.length > 110 ? `${notat.slice(0, 110)} …` : notat })) : null,
     el('div', { klasse: 'bunn' },
-      f ? el('span', { klasse: `frist${f < idag() ? ' forfalt' : sammeDag(f, idag()) ? ' idag' : ''}`, tekst: datoKort(f) }) : null,
+      f ? el('span', { klasse: `frist${f < idag() ? ' forfalt' : sammeDag(f, idag()) ? ' idag' : ''}`, tekst: fristTekst(o) }) : null,
       sj.alle ? el('span', { klasse: 'sjekk-telling' }, ikon('sjekk', { storrelse: 13 }), `${sj.ferdig}/${sj.alle}`) : null,
       el('span', { klasse: 'fyll' }),
       m ? el('span', { klasse: 'rund', style: `background:${listeFarge(m.navn)}`, title: m.navn, tekst: initial(m.navn) }) : el('span', { klasse: 'liten', tekst: 'Ingen montør' })));
@@ -726,6 +746,7 @@ function aapnePanel(id) {
     el('option', { value: '', tekst: 'Ikke tildelt' }),
     ...mListe.map((m) => el('option', { value: m.medlem_id, tekst: m.aktiv ? m.navn : `${m.navn} (ikke med lenger)`, selected: m.medlem_id === mId })));
   const f = frist(o);
+  const tid = tidFor(o);
   const notat = el('textarea', { id: 'p-notat', disabled: les, placeholder: 'Skriv et notat til jobben … (montøren ser det i appen)', 'data-test': 'p-notat' });
   notat.value = o.data?.notat ?? '';
   const k = o.kunde_id ? lager.kunder.get(o.kunde_id) : null;
@@ -735,10 +756,16 @@ function aapnePanel(id) {
       el('input', { id: 'p-tekst', value: o.tekst ?? '', disabled: les, required: true, 'aria-label': 'Jobb' })),
     el('label', { for: 'p-notat' }, ikon('notat', { storrelse: 14 }), ' Notat'), notat,
     el('div', { klasse: 'to-kol' },
-      el('div', {}, el('label', { for: 'p-liste', tekst: 'Liste' }), listeValg),
-      el('div', {}, el('label', { for: 'p-frist', tekst: 'Frist' }), el('input', { id: 'p-frist', type: 'date', value: f ? isoDag(f) : '', disabled: les })),
+      el('div', {}, el('label', { for: 'p-frist', tekst: 'Frist / dag' }), el('input', { id: 'p-frist', type: 'date', value: f ? isoDag(f) : '', disabled: les })),
       el('div', {}, el('label', { for: 'p-montor', tekst: 'Montør' }), montorValg),
-      el('div', {}, el('label', { for: 'p-kunde', tekst: 'Kunde / adresse' }), kundeValg)),
+      // Klokkeslett (kalenderen, format fra jobb 1178): tomt = hele dagen.
+      el('div', { klasse: 'hel' }, el('label', { for: 'p-fra', tekst: 'Tid (tom = hele dagen)' }),
+        el('div', { klasse: 'tid-fra-til' },
+          el('input', { id: 'p-fra', type: 'time', step: '900', 'aria-label': 'Fra', value: tid.heleDagen ? '' : klokkeslett(tid.fra), disabled: les }),
+          el('span', { tekst: '–' }),
+          el('input', { id: 'p-til', type: 'time', step: '900', 'aria-label': 'Til', value: tid.heleDagen || tid.bareStart ? '' : klokkeslett(tid.til), disabled: les }))),
+      el('div', { klasse: 'hel' }, el('label', { for: 'p-liste', tekst: 'Liste' }), listeValg),
+      el('div', { klasse: 'hel' }, el('label', { for: 'p-kunde', tekst: 'Kunde / adresse' }), kundeValg)),
     k && synlig(k) ? el('button', { type: 'button', klasse: 'knapp lenke-knapp', 'data-test': 'p-aapne-kunde', tekst: 'Åpne kundekort, skjemaer og filer →', onclick: () => gaaTil({ type: 'kunde', id: k.id }) }) : null,
     el('div', { klasse: 'status', id: 'p-status', 'data-test': 'panel-status' }),
     les ? null : el('div', { klasse: 'knapper' }, el('button', { type: 'submit', klasse: 'knapp liten-knapp', tekst: 'Lagre', title: 'Endringer lagres også av seg selv når du går ut av feltet' })));
@@ -777,8 +804,8 @@ function aapnePanel(id) {
   p.hidden = false;
   $('hoved').classList.add('med-panel');
   oppdaterPanelStatus();
-  document.querySelectorAll('.rad.valgt, .tavlekort.valgt').forEach((r) => r.classList.remove('valgt'));
-  document.querySelector(`[data-oppgave="${CSS.escape(id)}"]`)?.classList.add('valgt');
+  document.querySelectorAll('.rad.valgt, .tavlekort.valgt, .kal-jobb.valgt').forEach((r) => r.classList.remove('valgt'));
+  document.querySelectorAll(`[data-oppgave="${CSS.escape(id)}"]`).forEach((x) => x.classList.add('valgt'));
 }
 
 function nyListeNavn() {
@@ -885,6 +912,17 @@ function oppdaterPanelStatus() {
   if (naa !== sjekkVersjon && !$('p-sjekk')?.contains(document.activeElement)) {
     sjekkVersjon = naa; sjekk = lesSjekkliste(o); sjekkGrunn = lesSjekkliste(o); tegnSjekk(valgt);
   }
+  // Dag, tid og montør flyttet et annet sted (kalenderen, appen) mens panelet er åpent, og ikke rørt her: vis det nye.
+  if (panelVed) {
+    const f = frist(o); const t = tidFor(o);
+    const fersk = { frist: f ? isoDag(f) : '', fra: t.heleDagen ? '' : klokkeslett(t.fra), til: t.heleDagen || t.bareStart ? '' : klokkeslett(t.til), montor: tildeltTil(o) ?? '' };
+    for (const [felt, inp] of [['frist', 'p-frist'], ['fra', 'p-fra'], ['til', 'p-til'], ['montor', 'p-montor']]) {
+      const x = $(inp);
+      if (x && document.activeElement !== x && x.value === panelVed[felt] && fersk[felt] !== x.value && (felt !== 'montor' || x.querySelector(`option[value="${CSS.escape(fersk[felt])}"]`))) {
+        x.value = fersk[felt]; panelVed[felt] = fersk[felt];
+      }
+    }
+  }
   // Notatet endret i appen mens panelet er åpent, og ikke rørt her: vis det nye.
   const n = $('p-notat');
   if (n && document.activeElement !== n && panelVed && n.value === panelVed.notat && (o.data?.notat ?? '') !== n.value) {
@@ -897,11 +935,11 @@ function lukkPanel() {
   valgt = null;
   $('panel').hidden = true;
   $('hoved').classList.remove('med-panel');
-  document.querySelectorAll('.rad.valgt, .tavlekort.valgt').forEach((r) => r.classList.remove('valgt'));
+  document.querySelectorAll('.rad.valgt, .tavlekort.valgt, .kal-jobb.valgt').forEach((r) => r.classList.remove('valgt'));
 }
 
 function panelVerdier() {
-  return { tekst: $('p-tekst').value, notat: $('p-notat').value, kunde: $('p-kunde').value, montor: $('p-montor').value, frist: $('p-frist').value, liste: $('p-liste').value };
+  return { tekst: $('p-tekst').value, notat: $('p-notat').value, kunde: $('p-kunde').value, montor: $('p-montor').value, frist: $('p-frist').value, fra: $('p-fra').value, til: $('p-til').value, liste: $('p-liste').value };
 }
 
 // Lagringene går i kø. Hva som er endret, regnes ut med en gang (øyeblikksbilde), så et bytte til en annen jobb
@@ -912,12 +950,23 @@ function lagrePanel(id) {
   const na = panelVerdier();
   const v = panelVed ?? {};
   const e = {};
+  let tidFeil = null;
   if (na.tekst !== v.tekst) e.tekst = na.tekst;
   if (na.notat !== v.notat) e.notat = na.notat;
   if (na.kunde !== v.kunde) e.kundeId = na.kunde || null;
   if (na.frist !== v.frist) e.frist = fraIsoDag(na.frist);
   if (na.liste !== v.liste && na.liste !== '__ny') e.liste = na.liste;
+  if (na.fra !== v.fra || na.til !== v.til) {
+    const t = tidFraSkjema(na.fra, na.til);
+    // Halvferdig klokkeslett (f.eks. bare slutt, eller slutt før start): ikke lagre tiden ennå, si fra.
+    // Klokkeslett uten dag vises ingen steder: krev dagen først.
+    if (!t.feil && t.tidFra != null && !na.frist) t.feil = 'Velg dag først, så klokkeslett.';
+    // Tiden regnes som ulagret (na = som før), så den lagres når den er rettet.
+    if (t.feil) { tidFeil = t.feil; na.fra = v.fra; na.til = v.til; }
+    else { e.tidFra = t.tidFra; e.tidTil = t.tidTil; }
+  }
   const montorEndret = na.montor !== v.montor;
+  if (tidFeil && !Object.keys(e).length && !montorEndret) { vis(tidFeil, { feil: true, ms: 6000 }); return panelKo; }
   if (!Object.keys(e).length && !montorEndret) return panelKo;
   panelVed = na;
   panelKo = panelKo.then(async () => {
@@ -925,7 +974,8 @@ function lagrePanel(id) {
       // Bare feltene brukeren har endret i panelet: det andre har kanskje montøren endret i mellomtiden (K8).
       if (Object.keys(e).length) await endreOppgave(id, e);
       if (montorEndret) await tildel(id, na.montor || null);
-      vis('Lagret.', { ms: 2500 });
+      // Halvferdig klokkeslett: resten er lagret, men si fra om tiden (ikke skjul det bak «Lagret.»).
+      if (tidFeil) vis(`Lagret, men ikke klokkeslettet: ${tidFeil}`, { feil: true, ms: 6000 }); else vis('Lagret.', { ms: 2500 });
       return true;
     });
     // Feilet: feltene regnes som ulagret igjen (neste endring eller «Lagre» prøver på nytt).
@@ -970,7 +1020,7 @@ function tegnKundekort(k) {
       felt('Telefon', 'telefon', { type: 'tel', plass: 'Legg til telefon' }),
       felt('E-post', 'epost', { type: 'email', plass: 'Legg til e-post' }),
       felt('Notater (vises i appen)', 'notater', { flerlinje: true, plass: 'F.eks. parkering, hvem som er hjemme' })),
-    el('div', { klasse: 'kk-knapper' }, ...kundeTillegg(k), el('span', { klasse: 'fyll' }),
+    el('div', { klasse: 'kk-knapper' }, ...kundeTillegg(k), koderEl(k.id), el('span', { klasse: 'fyll' }),
       lager.kanSlette ? el('button', { type: 'button', klasse: 'knapp fare liten-knapp', tekst: 'Slett kunde', onclick: () => slettKundeNaa(k) }) : null));
   kort.hidden = false;
 }
@@ -1200,6 +1250,7 @@ async function start() {
   oppsettSok();
   oppsettMeny();
   settOppSkjemaer(tegn);
+  settOppKalender({ aapnePanel, valgt: () => valgt, montorer: montorListe, kunder: kundeListe, tegn });
   startTidsvakt();
   const o = hentOkt();
   if (o) {

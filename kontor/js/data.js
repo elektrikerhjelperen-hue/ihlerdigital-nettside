@@ -355,7 +355,7 @@ export const angreSlettKunde = (id) => endre('kunde', id, { slettet_tid: null })
 
 // Oppgaver
 
-export async function nyOppgave({ tekst, kundeId = null, frist: f = null, notat = '', medlemId = null, liste = '' }) {
+export async function nyOppgave({ tekst, kundeId = null, frist: f = null, notat = '', medlemId = null, liste = '', tidFra = null, tidTil = null }) {
   if (!tekst.trim()) throw new Error('Oppgaven må ha en tekst.');
   const o = await sett('oppgave', {
     id: nyId(), bedrift_id: lager.bedrift.id, versjon: 1, slettet_tid: null,
@@ -364,6 +364,8 @@ export async function nyOppgave({ tekst, kundeId = null, frist: f = null, notat 
       opprettet: sekunder(new Date()), notat, frist: f ? sekunder(dagStart(f)) : null,
       paminnelse: null, varselId: '', utfort: null,
       ...(liste ? { liste } : {}),
+      // Kalender (format fra jobb 1178): minutter fra midnatt, bare når satt.
+      ...(Number.isInteger(tidFra) ? { tidFra, tidTil: Number.isInteger(tidTil) ? tidTil : null } : {}),
     },
   });
   if (o && medlemId) {
@@ -373,7 +375,7 @@ export async function nyOppgave({ tekst, kundeId = null, frist: f = null, notat 
   return o;
 }
 
-export function endreOppgave(id, { tekst, notat, kundeId, frist: f, liste, sjekkliste } = {}) {
+export function endreOppgave(id, { tekst, notat, kundeId, frist: f, liste, sjekkliste, tidFra, tidTil } = {}) {
   const e = {};
   if (tekst !== undefined) {
     if (!tekst.trim()) throw new Error('Oppgaven må ha en tekst.');
@@ -385,6 +387,9 @@ export function endreOppgave(id, { tekst, notat, kundeId, frist: f, liste, sjekk
   // Liste og sjekkliste (jobb 1166): egne nøkler i data, appen beholder dem (ukjente nøkler huskes).
   if (liste !== undefined) e['data.liste'] = liste || null;
   if (sjekkliste !== undefined) e['data.sjekkliste'] = sjekkliste;
+  // Klokkeslett (kalenderen): minutter fra midnatt eller null = hele dagen. Samme nøkler som appene (jobb 1178).
+  if (tidFra !== undefined) e['data.tidFra'] = Number.isInteger(tidFra) ? tidFra : null;
+  if (tidTil !== undefined) e['data.tidTil'] = Number.isInteger(tidTil) ? tidTil : null;
   return endre('oppgave', id, e);
 }
 
