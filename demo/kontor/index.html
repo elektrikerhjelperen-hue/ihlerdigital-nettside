@@ -574,7 +574,7 @@ button:focus-visible{outline:2px solid #EAB308;outline-offset:2px}
         <!-- Sjekkliste-maler -->
         <sc-if value="{{isMaler}}" hint-placeholder-val="{{ false }}">
           <div style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start">
-            <div style="flex:1 1 300px; display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px">
+            <div style="flex:1 1 220px; max-width:260px; display:flex; flex-direction:column; gap:10px">
               <sc-for list="{{tpls}}" as="t" hint-placeholder-count="4">
                 <button type="button" sc-camel-on-click="{{t.pick}}" style="text-align:left; cursor:pointer; background:#fff; border:1.5px solid {{t.bc}}; border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:8px; color:#18181B">
                   <span style="font-size:15px; font-weight:700">{{t.name}}</span>
@@ -582,28 +582,67 @@ button:focus-visible{outline:2px solid #EAB308;outline-offset:2px}
                   <span style="font-size:13px; color:#3F3F46; line-height:1.5; white-space:pre-line">{{t.preview}}</span>
                 </button>
               </sc-for>
-              <button type="button" sc-camel-on-click="{{newTpl}}" style="cursor:pointer; background:transparent; border:1.5px dashed #A1A1AA; border-radius:14px; padding:14px; min-height:120px; font-size:14px; font-weight:600; color:#3F3F46">+ Ny sjekkliste</button>
+              <button type="button" sc-camel-on-click="{{newTpl}}" style="cursor:pointer; background:transparent; border:1.5px dashed #A1A1AA; border-radius:14px; padding:14px; min-height:120px; font-size:14px; font-weight:600; color:#3F3F46">+ Nytt skjema</button>
             </div>
             <sc-if value="{{hasTpl}}" hint-placeholder-val="{{ true }}">
-              <div style="flex:1 1 320px; background:#fff; border:1px solid #E7E5E0; border-radius:16px; padding:18px; display:flex; flex-direction:column; gap:12px; box-sizing:border-box">
-                <label style="display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:600; color:#52525B">Navn på sjekkliste
-                  <input value="{{tpl.name}}" sc-camel-on-change="{{tpl.onName}}" style="height:42px; box-sizing:border-box; padding:0 12px; border-radius:9px; border:1px solid #E7E5E0; font-size:16px; font-weight:700; color:#18181B">
-                </label>
-                <div style="display:flex; flex-direction:column; gap:6px">
-                  <sc-for list="{{tpl.items}}" as="it" hint-placeholder-count="4">
-                    <div style="display:flex; align-items:center; gap:8px">
-                      <span style="width:16px; height:16px; border-radius:4px; border:2px solid #A1A1AA; flex:0 0 16px"></span>
-                      <input value="{{it.text}}" sc-camel-on-change="{{it.onText}}" aria-label="Sjekkpunkt" style="flex:1; min-width:0; height:36px; box-sizing:border-box; padding:0 8px; border-radius:7px; border:1px solid transparent; background:#FAFAF8; font-size:14px; color:#18181B">
-                      <button type="button" sc-camel-on-click="{{it.del}}" aria-label="Fjern punkt" style="width:32px; height:32px; border:0; background:none; cursor:pointer; color:#71717A; font-size:18px">×</button>
-                    </div>
-                  </sc-for>
+              <div style="flex:999 1 560px; display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start">
+                <div style="flex:3 1 420px; background:#fff; border:1px solid #E7E5E0; border-radius:16px; padding:18px; display:flex; flex-direction:column; gap:14px; box-sizing:border-box; min-width:0">
+                  <input value="{{tpl.name}}" sc-camel-on-change="{{tpl.onName}}" aria-label="Navn på skjema" placeholder="Navn på skjemaet" style="height:46px; box-sizing:border-box; padding:0 12px; border-radius:10px; border:1px solid #E7E5E0; font-size:18px; font-weight:800; color:#18181B">
+                  <div style="display:flex; flex-direction:column; gap:10px">
+                    <sc-for list="{{tpl.items}}" as="it" hint-placeholder-count="4">
+                      <div style="border:1px solid #E7E5E0; border-radius:12px; padding:10px 10px 10px 12px; display:flex; flex-direction:column; gap:8px; background:#FCFCFA">
+                        <div style="display:flex; align-items:center; gap:8px">
+                          <span style="flex:0 0 24px; height:24px; border-radius:7px; background:#18181B; color:#fff; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center">{{it.nr}}</span>
+                          <input value="{{it.text}}" sc-camel-on-change="{{it.onText}}" aria-label="Spørsmål" placeholder="Hva skal sjekkes?" style="flex:1; min-width:0; height:38px; box-sizing:border-box; padding:0 10px; border-radius:8px; border:1px solid #E7E5E0; background:#fff; font-size:15px; font-weight:600; color:#18181B">
+                          <button type="button" sc-camel-on-click="{{it.up}}" aria-label="Flytt opp" style="flex:0 0 auto; width:28px; height:28px; padding:0; border-radius:7px; border:1px solid #E7E5E0; background:#fff; cursor:pointer; color:#3F3F46; font-size:10px">▲</button>
+                          <button type="button" sc-camel-on-click="{{it.down}}" aria-label="Flytt ned" style="flex:0 0 auto; width:28px; height:28px; padding:0; border-radius:7px; border:1px solid #E7E5E0; background:#fff; cursor:pointer; color:#3F3F46; font-size:10px">▼</button>
+                          <button type="button" sc-camel-on-click="{{it.del}}" aria-label="Fjern punkt" style="flex:0 0 auto; width:28px; height:28px; padding:0; border:0; background:none; cursor:pointer; color:#71717A; font-size:18px">×</button>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding-left:32px">
+                          <sc-for list="{{it.types}}" as="ty" hint-placeholder-count="4">
+                            <button type="button" sc-camel-on-click="{{ty.pick}}" style="height:30px; padding:0 10px; border-radius:99px; font-size:12px; font-weight:600; cursor:pointer; border:1px solid {{ty.bc}}; background: {{ty.bg}}; color: {{ty.fg}}">{{ty.name}}</button>
+                          </sc-for>
+                          <span style="width:1px; height:20px; background:#E4E4E7; margin:0 4px"></span>
+                          <button type="button" sc-camel-on-click="{{it.toggleBilde}}" style="height:30px; padding:0 10px; border-radius:99px; font-size:12px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px; border:1px solid {{it.bildeBc}}; background: {{it.bildeBg}}; color:#18181B">
+                            <svg width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>{{it.bildeTxt}}
+                          </button>
+                        </div>
+                      </div>
+                    </sc-for>
+                  </div>
+                  <div style="display:flex; gap:8px">
+                    <input value="{{tplItem}}" sc-camel-on-change="{{onTplItem}}" sc-camel-on-key-down="{{tplItemKey}}" placeholder="Nytt punkt … (Enter)" aria-label="Nytt punkt" style="flex:1; min-width:0; height:42px; box-sizing:border-box; padding:0 12px; border-radius:10px; border:1px dashed #A1A1AA; font-size:14px">
+                    <button type="button" sc-camel-on-click="{{addTplItem}}" style="height:42px; padding:0 16px; border-radius:10px; border:0; background:#FFD60A; font-weight:700; cursor:pointer; color:#18181B">Legg til</button>
+                  </div>
+                  <button type="button" sc-camel-on-click="{{tpl.del}}" style="align-self:flex-start; height:34px; padding:0 12px; border-radius:9px; border:1px solid #FECACA; background:#fff; color:#B91C1C; font-size:13px; font-weight:600; cursor:pointer">Slett skjema</button>
                 </div>
-                <div style="display:flex; gap:8px">
-                  <input value="{{tplItem}}" sc-camel-on-change="{{onTplItem}}" sc-camel-on-key-down="{{tplItemKey}}" placeholder="Nytt punkt … (Enter)" aria-label="Nytt sjekkpunkt" style="flex:1; min-width:0; height:40px; box-sizing:border-box; padding:0 10px; border-radius:9px; border:1px solid #E7E5E0; font-size:14px">
-                  <button type="button" sc-camel-on-click="{{addTplItem}}" style="height:40px; padding:0 14px; border-radius:9px; border:0; background:#FFD60A; font-weight:700; cursor:pointer; color:#18181B">Legg til</button>
+                <div style="flex:1 1 260px; max-width:340px; display:flex; flex-direction:column; gap:8px">
+                  <div style="font-size:11px; font-weight:700; letter-spacing:.08em; color:#52525B; padding-left:4px">SLIK SER MONTØREN DET I APPEN</div>
+                  <div style="border:8px solid #18181B; border-radius:28px; background:#F7F7F5; padding:14px 12px; display:flex; flex-direction:column; gap:10px; min-height:420px">
+                    <div style="font-size:16px; font-weight:800; color:#18181B">{{tpl.name}}</div>
+                    <sc-for list="{{tpl.items}}" as="pv" hint-placeholder-count="4">
+                      <div style="background:#fff; border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; box-shadow:0 1px 2px rgba(0,0,0,.05)">
+                        <div style="font-size:13px; font-weight:700; color:#18181B">{{pv.nr}}. {{pv.text}}</div>
+                        <sc-if value="{{pv.pJaNei}}" hint-placeholder-val="{{ true }}">
+                          <div style="display:flex; gap:6px"><span style="flex:1; text-align:center; padding:7px 0; border-radius:8px; border:1px solid #BBF7D0; background:#F0FDF4; font-size:12px; font-weight:700; color:#15803D">Ja</span><span style="flex:1; text-align:center; padding:7px 0; border-radius:8px; border:1px solid #FECACA; background:#FEF2F2; font-size:12px; font-weight:700; color:#B91C1C">Nei</span></div>
+                        </sc-if>
+                        <sc-if value="{{pv.pTekst}}" hint-placeholder-val="{{ false }}">
+                          <div style="height:44px; border-radius:8px; border:1px solid #E4E4E7; background:#FAFAFA; font-size:12px; color:#A1A1AA; padding:6px 8px; box-sizing:border-box">Skriv svar …</div>
+                        </sc-if>
+                        <sc-if value="{{pv.pTall}}" hint-placeholder-val="{{ false }}">
+                          <div style="height:34px; width:120px; border-radius:8px; border:1px solid #E4E4E7; background:#FAFAFA; font-size:12px; color:#A1A1AA; padding:8px; box-sizing:border-box">0,0</div>
+                        </sc-if>
+                        <sc-if value="{{pv.pSign}}" hint-placeholder-val="{{ false }}">
+                          <div style="height:50px; border-radius:8px; border:1px dashed #A1A1AA; font-size:12px; color:#A1A1AA; display:flex; align-items:center; justify-content:center">Signer med fingeren</div>
+                        </sc-if>
+                        <sc-if value="{{pv.pBilde}}" hint-placeholder-val="{{ false }}">
+                          <div style="display:flex; align-items:center; gap:6px; padding:7px 8px; border-radius:8px; background:#FFF8D6; border:1px solid #F3D86B; font-size:12px; font-weight:700; color:#713F12"><svg width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>Ta bilde (må)</div>
+                        </sc-if>
+                      </div>
+                    </sc-for>
+                    <div style="margin-top:auto; text-align:center; padding:10px 0; border-radius:10px; background:#FFD60A; font-size:13px; font-weight:800; color:#18181B">Ferdig</div>
+                  </div>
                 </div>
-                <div style="font-size:12px; color:#52525B">Bruk den på en jobb: åpne jobben → «Sett inn sjekkliste».</div>
-                <button type="button" sc-camel-on-click="{{tpl.del}}" style="align-self:flex-start; height:36px; padding:0 12px; border-radius:9px; border:1px solid #FECACA; background:#fff; color:#B91C1C; font-size:13px; font-weight:600; cursor:pointer">Slett sjekkliste</button>
               </div>
             </sc-if>
           </div>
@@ -831,8 +870,8 @@ button:focus-visible{outline:2px solid #EAB308;outline-offset:2px}
               <button type="button" sc-camel-on-click="{{d.addTodo}}" style="height:34px; padding:0 10px; border-radius:8px; border:1px solid #E7E5E0; background:#FAFAF8; font-size:13px; font-weight:600; cursor:pointer; color:#18181B">+ Sjekkpunkt</button>
               <button type="button" sc-camel-on-click="{{d.addP}}" style="height:34px; padding:0 10px; border-radius:8px; border:1px solid #E7E5E0; background:#FAFAF8; font-size:13px; font-weight:600; cursor:pointer; color:#18181B">+ Tekst</button>
               <button type="button" sc-camel-on-click="{{d.addH}}" style="height:34px; padding:0 10px; border-radius:8px; border:1px solid #E7E5E0; background:#FAFAF8; font-size:13px; font-weight:700; cursor:pointer; color:#18181B">+ Overskrift</button>
-              <sc-raw-select value="" sc-camel-on-change="{{d.onTpl}}" aria-label="Sett inn sjekkliste" style="height:34px; border-radius:8px; border:1px solid #DDD6FE; background:#F5F3FF; font-size:13px; font-weight:600; color:#5B21B6; padding:0 6px; cursor:pointer">
-                <option value="">Sett inn sjekkliste …</option>
+              <sc-raw-select value="" sc-camel-on-change="{{d.onTpl}}" aria-label="Sett inn punkter fra skjema" style="height:34px; border-radius:8px; border:1px solid #DDD6FE; background:#F5F3FF; font-size:13px; font-weight:600; color:#5B21B6; padding:0 6px; cursor:pointer">
+                <option value="">Sett inn punkter fra skjema …</option>
                 <sc-for list="{{tplOpts}}" as="o" hint-placeholder-count="4"><option value="{{o.id}}">{{o.name}}</option></sc-for>
               </sc-raw-select>
             </div>
@@ -888,6 +927,7 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.n = 100;
+    const P = (text, type, bilde) => ({ text: text, type: type || 'janei', bilde: !!bilde });
     const b = (type, text, done) => ({ id: 'b' + (this.n++), type: type, text: text, done: !!done });
     this.state = {
       view: 'board', sel: 'k2', who: '', q: '', quick: '', dragId: null, overCol: null, newList: '',
@@ -927,10 +967,10 @@ class Component extends DCLogic {
         { id: 'faktura', name: 'Klar til fakturering', color: '#D97706' }
       ],
       templates: [
-        { id: 't1', name: 'Sluttkontroll bolig', items: ['Isolasjonsmåling utført', 'Kontinuitet jord målt', 'Jordfeilbryter testet', 'Kurser merket i sikringsskap', 'Kursfortegnelse oppdatert', 'Bilder tatt'] },
-        { id: 't2', name: 'Varmekabel', items: ['Mål motstand før legging', 'Bilde av kabel lagt', 'Mål motstand etter flis', 'Føler plassert', 'Termostat innstilt'] },
-        { id: 't3', name: 'Elbillader', items: ['Lastberegning', 'Vern sjekket', 'Lader konfigurert i app', 'Kunde vist bruk'] },
-        { id: 't4', name: 'Før fakturering', items: ['Timer ført', 'Materiell ført', 'Bilder lastet opp', 'Dokumentasjon sendt kunde'] }
+        { id: 't1', name: 'Sluttkontroll bolig', items: [P('Isolasjonsmåling (MΩ)', 'tall'), P('Kontinuitet jord målt', 'janei'), P('Jordfeilbryter testet', 'janei'), P('Kurser merket i sikringsskap', 'janei', true), P('Kursfortegnelse oppdatert', 'janei'), P('Avvik og merknader', 'tekst'), P('Signatur installatør', 'signatur')] },
+        { id: 't2', name: 'Varmekabel', items: [P('Motstand før legging (Ω)', 'tall'), P('Kabel lagt etter plan', 'janei', true), P('Motstand etter flis (Ω)', 'tall'), P('Føler plassert', 'janei', true), P('Termostat innstilt', 'janei')] },
+        { id: 't3', name: 'Elbillader', items: [P('Lastberegning gjort', 'janei'), P('Vern sjekket', 'janei'), P('Lader konfigurert i app', 'janei'), P('Bilde av ferdig montert lader', 'janei', true), P('Kunde vist bruk', 'janei'), P('Signatur kunde', 'signatur')] },
+        { id: 't4', name: 'Før fakturering', items: [P('Timer ført', 'janei'), P('Materiell ført', 'janei'), P('Bilder lastet opp', 'janei'), P('Dokumentasjon sendt kunde', 'janei')] }
       ],
       tasks: [
         { id: 'k1', title: 'Måle isolasjon kurs 4–7', customer: 'Hansen Bygg AS, Industriveien 3', list: 'hemsedal', due: 'igar', who: '', done: false,
@@ -1021,9 +1061,9 @@ class Component extends DCLogic {
   insertTpl(tid, tplId) {
     const tp = this.state.templates.find((x) => x.id === tplId);
     if (!tp) return;
-    const nbs = [{ id: 'b' + (this.n++), type: 'h', text: tp.name, done: false }].concat(tp.items.map((it) => ({ id: 'b' + (this.n++), type: 'todo', text: it, done: false })));
+    const nbs = [{ id: 'b' + (this.n++), type: 'h', text: tp.name, done: false }].concat(tp.items.map((it) => ({ id: 'b' + (this.n++), type: 'todo', text: it.text, done: false })));
     this.upd(tid, (t) => ({ ...t, blocks: t.blocks.concat(nbs) }));
-    this.showToast('La til sjekklisten «' + tp.name + '»');
+    this.showToast('La til punktene fra «' + tp.name + '»');
   }
   addQuick() {
     const s = this.state, raw = (s.quick || '').trim();
@@ -1076,7 +1116,7 @@ class Component extends DCLogic {
   addTplItem() {
     const txt = (this.state.tplItem || '').trim();
     if (!txt || !this.state.tplSel) return;
-    this.updTpl(this.state.tplSel, (t) => ({ ...t, items: t.items.concat([txt]) }));
+    this.updTpl(this.state.tplSel, (t) => ({ ...t, items: t.items.concat([{ text: txt, type: 'janei', bilde: false }]) }));
     this.setState({ tplItem: '' });
   }
 
@@ -1113,7 +1153,7 @@ class Component extends DCLogic {
 
     const go = {}, nb = {};
     ['inbox', 'idag', 'kommende', 'board', 'maler', 'ferdig', 'docs'].forEach((v) => {
-      go[v] = () => this.setState({ view: v });
+      go[v] = () => this.setState(v === 'maler' ? { view: v, sel: null } : { view: v });
       nb[v] = s.view === v ? '#FFF1A8' : 'transparent';
     });
     const cnt = {
@@ -1219,7 +1259,7 @@ class Component extends DCLogic {
     } else if (s.view === 'ferdig') {
       title = 'Ferdig'; subtitle = 'siste 7 dager';
       groups = [{ title: 'Ferdig', sub: '', color: '#15803D', items: vis.filter((t) => t.done).map(mk) }].filter((g) => g.items.length);
-    } else if (s.view === 'maler') { title = 'Sjekklister'; subtitle = 'Lag dine egne og bruk dem på jobber'; }
+    } else if (s.view === 'maler') { title = 'Skjemaer'; subtitle = 'Lag sluttkontroller og andre skjemaer som montørene fyller ut i appen'; }
     else if (s.view === 'docs') { title = 'Dokumenter'; subtitle = 'Sluttkontroller, skjemaer, filer og bilder'; }
     else if (vcust) { title = vcust.label; subtitle = 'Kundekort'; }
     else if (s.view.indexOf('list:') === 0) {
@@ -1285,7 +1325,7 @@ class Component extends DCLogic {
 
     const tpls = s.templates.map((t) => ({
       name: t.name, count: t.items.length,
-      preview: t.items.slice(0, 3).map((x) => '☐ ' + x).join('\n') + (t.items.length > 3 ? '\n…' : ''),
+      preview: t.items.slice(0, 3).map((x) => '• ' + x.text).join('\n') + (t.items.length > 3 ? '\n…' : ''),
       bc: s.tplSel === t.id ? '#7C3AED' : '#E7E5E0',
       pick: () => this.setState({ tplSel: t.id })
     }));
@@ -1293,11 +1333,21 @@ class Component extends DCLogic {
     const tpl = ct ? {
       name: ct.name,
       onName: (e) => this.updTpl(ct.id, (t) => ({ ...t, name: e.target.value })),
-      items: ct.items.map((it, i) => ({
-        text: it,
-        onText: (e) => this.updTpl(ct.id, (t) => ({ ...t, items: t.items.map((x, j) => (j === i ? e.target.value : x)) })),
-        del: () => this.updTpl(ct.id, (t) => ({ ...t, items: t.items.filter((x, j) => j !== i) }))
-      })),
+      items: ct.items.map((it, i) => {
+        const set = (patch) => this.updTpl(ct.id, (t) => ({ ...t, items: t.items.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
+        const flytt = (d) => this.updTpl(ct.id, (t) => { const a = t.items.slice(); const j = i + d; if (j < 0 || j >= a.length) return t; const x = a.splice(i, 1)[0]; a.splice(j, 0, x); return { ...t, items: a }; });
+        return {
+          nr: i + 1, text: it.text,
+          onText: (e) => set({ text: e.target.value }),
+          types: [['janei', 'Ja / Nei'], ['tekst', 'Utdypende svar'], ['tall', 'Tall / måling'], ['signatur', 'Signatur']].map((ty) => ({ name: ty[1], on: it.type === ty[0], bg: it.type === ty[0] ? '#18181B' : '#fff', fg: it.type === ty[0] ? '#fff' : '#3F3F46', bc: it.type === ty[0] ? '#18181B' : '#E4E4E7', pick: () => set({ type: ty[0] }) })),
+          bildeTxt: it.bilde ? 'Bilde påkrevd' : 'Bilde: nei', bildeBg: it.bilde ? '#FFF1A8' : '#fff', bildeBc: it.bilde ? '#EAB308' : '#E4E4E7',
+          toggleBilde: () => set({ bilde: !it.bilde }),
+          up: () => flytt(-1), down: () => flytt(1),
+          del: () => this.updTpl(ct.id, (t) => ({ ...t, items: t.items.filter((x, j) => j !== i) })),
+          pJaNei: it.type === 'janei', pTekst: it.type === 'tekst', pTall: it.type === 'tall', pSign: it.type === 'signatur', pBilde: !!it.bilde
+        };
+      }),
+      antBilde: ct.items.filter((x) => x.bilde).length,
       del: () => this.setState((st2) => ({ templates: st2.templates.filter((t) => t.id !== ct.id), tplSel: null }))
     } : {};
 
@@ -1307,7 +1357,7 @@ class Component extends DCLogic {
       toggle: () => this.setState((st2) => ({ sync: { ...st2.sync, [l.id]: !st2.sync[l.id] } }))
     }));
 
-    const NAVN = { inbox: 'Innboks', idag: 'I dag', kommende: 'Kommende', board: 'Tavle', maler: 'Sjekklister', ferdig: 'Ferdig', docs: 'Dokumenter' };
+    const NAVN = { inbox: 'Innboks', idag: 'I dag', kommende: 'Kommende', board: 'Tavle', maler: 'Skjemaer', ferdig: 'Ferdig', docs: 'Dokumenter' };
     const SEK = { lister: 'LISTER', kunder: 'KUNDER', montorer: 'MONTØRER' };
     const em = !!s.editMenu;
     const dragFn = (kind, id) => ({
@@ -1380,7 +1430,7 @@ class Component extends DCLogic {
       groups: groups, listEmpty: isList && groups.length === 0,
       hasSel: !!st, d: d, closeSel: () => this.setState({ sel: null }),
       tpls: tpls, hasTpl: !!ct, tpl: tpl,
-      newTpl: () => { const id = 't' + (this.n++); this.setState((st2) => ({ templates: st2.templates.concat([{ id: id, name: 'Ny sjekkliste', items: [] }]), tplSel: id })); },
+      newTpl: () => { const id = 't' + (this.n++); this.setState((st2) => ({ templates: st2.templates.concat([{ id: id, name: 'Nytt skjema', items: [{ text: '', type: 'janei', bilde: false }] }]), tplSel: id })); },
       tplItem: s.tplItem, onTplItem: (e) => this.setState({ tplItem: e.target.value }),
       tplItemKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.addTplItem(); } },
       addTplItem: () => this.addTplItem(),
