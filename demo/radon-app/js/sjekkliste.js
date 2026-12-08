@@ -5,6 +5,7 @@ import { kreverSluttkontroll } from './typer.js';
 import { S, kanSe, kanPlanlegge, medlem, visningsnavn, hentMaler, hentSjekklister, lagreSjekkliste, fullforSjekkliste, merkFerdig, hentKunde } from './data.js';
 import { SLAG, slagFor, tomListe, somStier, endringer, flett, ikkeKrysset, sjekkVerdier, gyldigBegrunnelse, MIN_BEGRUNNELSE, pdfData, status } from './sjekklogikk.js';
 import { sjekklistePdf } from './pdf.js';
+import { pdfUtseende } from './tema.js';
 import { bildeBoks, kanTaBilde } from './bilder.js';
 import { datoKort, klokke, fullAdresse } from './tid.js';
 
@@ -208,7 +209,7 @@ export async function gjorPdf(liste, a) {
     const montor = visningsnavn(medlem(liste.ferdig_av ?? liste.montor_id ?? a?.montor_id));
     const data = pdfData({ ...liste, avtale_start: liste.avtale_start ?? a?.start?.toISOString?.() ?? a?.start }, kunde, montor, S.firma.firma_navn);
     const navn = `${slagNavnFil(liste.slag)}-${(kunde.navn || 'kunde').toLowerCase().replace(/[^a-z0-9æøå]+/g, '-').replace(/^-|-$/g, '')}-${data.dato}.pdf`;
-    lastNedFil(sjekklistePdf(data), navn);
+    lastNedFil(sjekklistePdf(data, pdfUtseende()), navn);
   } catch (e) { melding(feiltekst(e), { feil: true }); }
 }
 const slagNavnFil = (slag) => (slag === 'befaring' ? 'befaring' : 'sluttkontroll');

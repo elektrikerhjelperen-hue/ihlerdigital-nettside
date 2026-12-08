@@ -54,8 +54,15 @@ const tall = (n) => (Math.round(n * 100) / 100).toString();
 
 /** Enkel side-bygger. y måles ovenfra (som på skjermen). */
 export class Pdf {
-  constructor() { this.sider = []; this.ny(); }
+  constructor() { this.sider = []; this.bilder = []; this.ny(); }
   ny() { this.ops = []; this.sider.push(this.ops); return this; }
+  /** JPEG-bilde (logoen). jpg = { data: Uint8Array (JPEG), bredde, hoyde } i piksler; tegnes w × h pt med øvre venstre hjørne i x, y. */
+  bilde(x, y, w, h, jpg) {
+    let i = this.bilder.indexOf(jpg);
+    if (i < 0) { this.bilder.push(jpg); i = this.bilder.length - 1; }
+    this.ops.push(`q ${tall(w)} 0 0 ${tall(h)} ${tall(x)} ${tall(A4[1] - y - h)} cm /Im${i + 1} Do Q`);
+    return this;
+  }
   tekst(x, y, s, { str = 10, fet = false, hoyre = false, farge = null } = {}) {
     const xx = hoyre ? x - bredde(s, str, fet) : x;
     const f = farge ? `${farge.map(tall).join(' ')} rg ` : '';
@@ -74,15 +81,22 @@ export class Pdf {
   tilTekst() {
     const obj = [];
     const nr = (i) => i + 1;
-    // 1 katalog, 2 sider, 3 F1, 4 F2, så side + innhold per side.
+    // 1 katalog, 2 sider, 3 F1, 4 F2, så bildene, så side + innhold per side.
     obj.push('<< /Type /Catalog /Pages 2 0 R >>');
-    const sideNr = this.sider.map((_, i) => 5 + i * 2);
+    const forste = 5 + this.bilder.length;
+    const sideNr = this.sider.map((_, i) => forste + i * 2);
     obj.push(`<< /Type /Pages /Kids [${sideNr.map((n) => `${n} 0 R`).join(' ')}] /Count ${this.sider.length} >>`);
     obj.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     obj.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    for (const b of this.bilder) {
+      let bin = '';
+      for (let i = 0; i < b.data.length; i++) bin += String.fromCharCode(b.data[i]);
+      obj.push(`<< /Type /XObject /Subtype /Image /Width ${b.bredde} /Height ${b.hoyde} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bin.length} >>\nstream\n${bin}\nendstream`);
+    }
+    const xobj = this.bilder.length ? ` /XObject << ${this.bilder.map((_, i) => `/Im${i + 1} ${5 + i} 0 R`).join(' ')} >>` : '';
     for (const ops of this.sider) {
       const innhold = ops.join('\n');
-      obj.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4[0]} ${A4[1]}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${obj.length + 2} 0 R >>`);
+      obj.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4[0]} ${A4[1]}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xobj} >> /Contents ${obj.length + 2} 0 R >>`);
       obj.push(`<< /Length ${innhold.length} >>\nstream\n${innhold}\nendstream`);
     }
     let ut = '%PDF-1.4\n%âãÏÓ\n';
@@ -101,20 +115,35 @@ export class Pdf {
   }
 }
 
+/** «#RRGGBB» → [r, g, b] (0–1). Ugyldig gir reserven. */
+export function rgb(hex, reserve = [0.2, 0.2, 0.2]) {
+  return typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex.trim()) ? [1, 3, 5].map((i) => parseInt(hex.trim().slice(i, i + 2), 16) / 255) : reserve;
+}
+
+/** Toppen på hver side: stripe i firmafargen, logo (eller firmanavnet) til venstre, tittel til høyre. */
+function sidetopp(pdf, V, H, { farge, logo, navn, tittel }) {
+  pdf.felt(0, 0, A4[0], 8, farge);
+  if (logo?.data && logo.bredde > 0 && logo.hoyde > 0) {
+    const h = 34; const w = Math.min(190, (h * logo.bredde) / logo.hoyde);
+    pdf.bilde(V, 22, w, (w * logo.hoyde) / logo.bredde, logo);
+    // Firmanavnet under logoen: logoen er installasjonens merke, firmaet kan hete noe annet.
+    if (navn) pdf.tekst(V, 74, navn, { str: 10, fet: true });
+  } else pdf.tekst(V, 52, navn, { str: 18, fet: true });
+  pdf.tekst(H, 52, tittel, { str: 14, fet: true, hoyre: true });
+}
+
 /**
- * Tilbudet som PDF. t = { firma_navn, nummer, dato (iso), gyldig_til, kunde_navn, kunde_adresse, kunde_postnr, kunde_poststed,
+ * Tilbudet som PDF. utseende = { hoved: '#rrggbb' (stripa øverst), logo: { data, bredde, hoyde } (JPEG) } fra firmatemaet. t = { firma_navn, nummer, dato (iso), gyldig_til, kunde_navn, kunde_adresse, kunde_postnr, kunde_poststed,
  * kunde_telefon, kunde_epost, linjer [{ navn, beskrivelse, antall, pris_ore }], sum_ore, notat, lenke }.
  */
-export function tilbudPdf(t) {
+export function tilbudPdf(t, utseende = {}) {
   const pdf = new Pdf();
   const V = 56; const H = A4[0] - 56; const BUNN = A4[1] - 70;
-  const gul = [0.996, 0.867, 0.063];
+  const farge = rgb(utseende.hoved);
   const gra = [0.4, 0.4, 0.4];
   let y = 0;
   const topp = (forste) => {
-    pdf.felt(0, 0, A4[0], 8, gul);
-    pdf.tekst(V, 52, t.firma_navn || 'Tilbud', { str: 18, fet: true });
-    pdf.tekst(H, 52, `Tilbud nr. ${t.nummer ?? ''}`, { str: 14, fet: true, hoyre: true });
+    sidetopp(pdf, V, H, { farge, logo: utseende.logo, navn: t.firma_navn || 'Tilbud', tittel: `Tilbud nr. ${t.nummer ?? ''}` });
     y = 72;
     if (!forste) return;
     pdf.tekst(H, 70, `Dato: ${datoNorsk(t.dato)}`, { str: 10, hoyre: true, farge: gra });
@@ -179,18 +208,16 @@ export function tilbudPdf(t) {
  * kunde_postnr, kunde_poststed, dato (avtalens dag, iso), utfylt (iso), montor, punkter [{ tekst, ok }],
  * felt [{ navn, verdi, enhet }], notat, hoppet_over, begrunnelse }. Lages av sjekklogikk.pdfData.
  */
-export function sjekklistePdf(d) {
+export function sjekklistePdf(d, utseende = {}) {
   const pdf = new Pdf();
   const V = 56; const H = A4[0] - 56; const BUNN = A4[1] - 70;
-  const gul = [0.996, 0.867, 0.063];
+  const farge = rgb(utseende.hoved);
   const gra = [0.4, 0.4, 0.4];
   const gronn = [0.17, 0.48, 0.04];
   const rod = [0.82, 0.26, 0.26];
   let y = 0;
   const topp = (forste) => {
-    pdf.felt(0, 0, A4[0], 8, gul);
-    pdf.tekst(V, 52, d.firma_navn || '', { str: 18, fet: true });
-    pdf.tekst(H, 52, d.tittel || 'Sluttkontroll', { str: 14, fet: true, hoyre: true });
+    sidetopp(pdf, V, H, { farge, logo: utseende.logo, navn: d.firma_navn || '', tittel: d.tittel || 'Sluttkontroll' });
     y = 80;
     if (!forste) return;
     pdf.tekst(H, 70, `Dato: ${datoNorsk(d.dato)}`, { str: 10, hoyre: true, farge: gra });

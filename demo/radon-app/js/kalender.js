@@ -59,7 +59,7 @@ async function lastGodtatte() {
   boks.replaceChildren(...liste.map((t) => {
     const pakke = t.linjer.find((l) => l.slag === 'pakke') ?? t.linjer[0];
     return el('div', { klasse: 'godtatt', 'data-tilbud': t.id },
-      el('span', { klasse: 'status akseptert', tekst: 'Akseptert' }),
+      el('span', { klasse: 'status akseptert', tekst: 'Godtatt' }),
       el('div', { klasse: 'hvem' }, el('b', { tekst: t.kunde_navn ?? 'Kunde' }), el('span', { klasse: 'muted', tekst: pakke?.navn ?? `Tilbud ${t.nummer}` })),
       el('button', {
         type: 'button', klasse: 'knapp gul', tekst: 'Sett opp',

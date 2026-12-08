@@ -3,6 +3,7 @@
 import { el } from './ui.js';
 import { kr, mvaAv, datoNorsk, isoIdag } from './tilbudlogikk.js';
 import { tilbudPdf } from './pdf.js';
+import { pdfUtseende } from './tema.js';
 
 /** Data til arket/PDF fra en tilbudsrad (appen) eller kundens svar. */
 export function arkData(t, { firmaNavn, lenke } = {}) {
@@ -42,7 +43,7 @@ export function pdfKnapp(d, { klasse = 'knapp lys', tekst = 'PDF' } = {}) {
   return el('button', {
     type: 'button', klasse, tekst, 'data-pdf': '',
     onclick: () => {
-      const url = URL.createObjectURL(new Blob([tilbudPdf(d)], { type: 'application/pdf' }));
+      const url = URL.createObjectURL(new Blob([tilbudPdf(d, pdfUtseende())], { type: 'application/pdf' }));
       const a = el('a', { href: url, download: `tilbud-${d.nummer ?? 'utkast'}.pdf`, target: '_blank', rel: 'noopener' });
       document.body.append(a);
       a.click();

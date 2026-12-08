@@ -8,6 +8,7 @@ import { TYPER, TYPE_REKKE, datoKort, klokke } from './tid.js';
 import { typeIkon } from './typer.js';
 import { periode, tekstfiler, bildeliste, zipNavn, GRENSE_STOR, GRENSE_MAKS, mb } from './eksportlogikk.js';
 import { lagZip } from './zip.js';
+import { tilbudTall, TILBUD_RADSTATUS } from './tilbudlogikk.js';
 
 const O = { rot: null, slag: 'uke', forskyvning: 0, data: null, liste: null, nokkel: '' };
 export function nullstill() { periodeNa = null; E.tekst = ''; O.rot = null; O.slag = 'uke'; O.forskyvning = 0; O.data = null; O.liste = null; O.nokkel = ''; frigi(); }
@@ -91,13 +92,14 @@ function tegn() {
     return el('button', { type: 'button', klasse: 'miniatyr', 'data-bilde': b.id, 'aria-label': `Bilde hos ${b.kunde}`, onclick: () => { location.hash = `kunder/${b.kunde_id}`; } }, img);
   });
 
+  const tt = tilbudTall(d.tilbud);
   O.rot.replaceChildren(
     ...hode(),
     seksjon('Avtaler', ...avtaler),
     seksjon('Tilbud', el('div', { klasse: 'fliser tre' },
-      tall(d.tilbud.sendt, 'Sendt', { del: 'tilbud', status: 'sendt', tittel: 'Tilbud sendt' }),
-      tall(d.tilbud.apnet, 'Åpnet', { del: 'tilbud', status: 'apnet', tittel: 'Tilbud åpnet' }),
-      tall(d.tilbud.akseptert, 'Godtatt', { del: 'tilbud', status: 'akseptert', tittel: 'Tilbud godtatt' }, 'gronn'))),
+      tall(tt.sendt, 'Sendt', { del: 'tilbud', status: 'sendt', tittel: 'Tilbud sendt' }),
+      tall(tt.apnet, 'Åpnet', { del: 'tilbud', status: 'apnet', tittel: 'Tilbud åpnet' }),
+      tall(tt.akseptert, 'Godtatt', { del: 'tilbud', status: 'akseptert', tittel: 'Tilbud godtatt' }, 'gronn'))),
     seksjon('Sluttkontroll', el('div', { klasse: 'fliser tre' },
       tall(d.kontroller.utfylt, 'Utfylt', { del: 'kontroll', status: 'utfylt', tittel: 'Sluttkontroll utfylt' }, 'gronn'),
       tall(d.kontroller.hoppet_over, 'Hoppet over', { del: 'kontroll', status: 'hoppet_over', tittel: 'Sluttkontroll hoppet over' }, d.kontroller.hoppet_over ? 'oransje' : ''))),
@@ -115,8 +117,10 @@ function tegn() {
 async function visListe(l) {
   const p = P();
   O.liste = l;
-  const rader = await gjor(() => hentOversiktListe(p.fra, p.til, l.del, l.type ?? null, l.status ?? null));
+  let rader = await gjor(() => hentOversiktListe(p.fra, p.til, l.del, l.type ?? null, l.status ?? null));
   if (!rader || O.liste !== l || !O.rot) return;
+  // Tilbud: bare de som står på denne statusen nå (som tallet og Tilbud-filteret), ikke alle som har vært innom den.
+  if (l.del === 'tilbud' && TILBUD_RADSTATUS[l.status]) rader = rader.filter((r) => r.status === TILBUD_RADSTATUS[l.status]);
   frigi();
   O.rot.replaceChildren(
     el('button', { type: 'button', klasse: 'lenke tilbake', id: 'o-tilbake', tekst: '‹ Oversikten', onclick: () => { O.liste = null; tegn(); scrollTo(0, 0); } }),

@@ -44,6 +44,28 @@ export function temaVariabler(t) {
   }
   const ramme = farge('ramme');
   if (ramme) vars['--tema-ramme'] = ramme;
+  // Hele tokensettet (jobb 1275). [nøkkel, variabel, fargen den står mot, minste kontrast]. Lys: tekst mot hvitt / flater
+  // mot sort tekst. Mørk (mork_*): gjelder bare i mørk modus (farger.css leser --tema-mork-*). Ikke lesbart = appens egen.
+  const MOT_LYS = '#FFFFFF'; const MOT_MORK = '#1E1E1E';
+  for (const [k, v, mot, min] of [
+    ['sekundar', '--tema-sekundar', MOT_LYS, 4.5], ['aksent', '--tema-aksent', MOT_LYS, 3], ['advarsel', '--tema-oransje', MOT_LYS, 4.5],
+    ['bakgrunn', '--tema-flate', '#111111', 4.5], ['flate', '--tema-kortflate', '#111111', 4.5], ['tekst', '--tema-tekst', MOT_LYS, 4.5],
+    ['mork_lys_flate', '--tema-mork-gul-lys', '#EEEEEE', 4.5], ['mork_dempet_tekst', '--tema-mork-gra', MOT_MORK, 4.5],
+    ['mork_ok', '--tema-mork-gronn', MOT_MORK, 4.5], ['mork_feil', '--tema-mork-rod', MOT_MORK, 4.5], ['mork_advarsel', '--tema-mork-oransje', MOT_MORK, 4.5],
+    ['mork_bakgrunn', '--tema-mork-flate', '#EEEEEE', 4.5], ['mork_flate', '--tema-mork-kortflate', '#EEEEEE', 4.5],
+    ['mork_tekst', '--tema-mork-tekst', MOT_MORK, 4.5], ['mork_aksent', '--tema-mork-aksent', MOT_MORK, 3],
+  ]) {
+    const f = farge(k);
+    if (f && kontrast(f, mot) >= min) vars[v] = f;
+  }
+  // Parene som står oppå hverandre (kritiker 1275): tekst på bakgrunn og flate. Er et par uleselig, gjelder appens egne for alle tre.
+  for (const [t, flater] of [['--tema-tekst', ['--tema-flate', '--tema-kortflate']], ['--tema-mork-tekst', ['--tema-mork-flate', '--tema-mork-kortflate']]]) {
+    if (flater.some((fl) => vars[t] && vars[fl] && kontrast(vars[t], vars[fl]) < 4.5)) for (const k of [t, ...flater]) delete vars[k];
+  }
+  // Merkefargen i mørk modus og bil-modus: firmaets eget valg når det synes godt mot sort.
+  const morkHoved = farge('mork_hoved');
+  if (morkHoved && kontrast(morkHoved, '#111111') >= 7) vars['--paa-sort'] = morkHoved;
+  if (typeof tema.radius === 'string' && /^([0-9]|1[0-9]|2[0-8])$/.test(tema.radius)) vars['--tema-r'] = `${tema.radius}px`;
   const data = {
     knapp: tema.knapp === 'avrundet' ? 'avrundet' : (tema.knapp === 'pille' ? 'pille' : ''),
     overskrift: tema.overskrift === 'serif' ? 'serif' : '',

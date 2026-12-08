@@ -102,13 +102,15 @@ function tegnHjem() {
   const j = B.jobb;
   const adr = j ? fullAdresse({ adresse: j.kunde_adresse, postnr: j.kunde_postnr, poststed: j.kunde_poststed }) : '';
   const tlf = j?.kunde_telefon?.replace(/[^\d+]/g, '');
+  // Én knapp i merkefargen: neste jobb når den kan åpnes, ellers første «snakk inn» (jobb 1275).
+  const hovedTale = j && adr ? null : (kanTilbud() ? 'tilbud' : (kanSkrive('kunder') ? 'henvendelse' : null));
   skjerm(
     j && adr ? storKnapp({ href: kartLenke(adr, erIos()), target: '_blank', rel: 'noopener', klasse: 'gul', id: 'bil-neste' }, 'naviger', `Neste jobb ${klokke(j.start)}`, `${j.kunde_navn ?? ''} · ${adr}`)
       : storKnapp({ disabled: true, id: 'bil-neste' }, 'naviger', 'Neste jobb', j ? `${klokke(j.start)} · ${j.kunde_navn ?? ''} · uten adresse` : 'Ingen flere jobber i dag'),
     tlf ? storKnapp({ href: `tel:${tlf}`, id: 'bil-ring' }, 'tlf', 'Ring kunde', j.kunde_navn ?? '')
       : storKnapp({ disabled: true, id: 'bil-ring' }, 'tlf', 'Ring kunde', j ? 'Mangler telefon' : ''),
-    kanTilbud() ? storKnapp({ id: 'bil-tilbud', onclick: () => lytt('tilbud') }, 'mikrofon', 'Nytt tilbud', 'Trykk og snakk') : '',
-    kanSkrive('kunder') ? storKnapp({ id: 'bil-henvendelse', onclick: () => lytt('henvendelse') }, 'mikrofon', 'Ny henvendelse', 'Trykk og snakk') : '',
+    kanTilbud() ? storKnapp({ id: 'bil-tilbud', klasse: hovedTale === 'tilbud' ? 'gul' : '', onclick: () => lytt('tilbud') }, 'mikrofon', 'Nytt tilbud', 'Trykk og snakk') : '',
+    kanSkrive('kunder') ? storKnapp({ id: 'bil-henvendelse', klasse: hovedTale === 'henvendelse' ? 'gul' : '', onclick: () => lytt('henvendelse') }, 'mikrofon', 'Ny henvendelse', 'Trykk og snakk') : '',
     kanSe('avvik') ? storKnapp({ id: 'bil-avvik', klasse: 'liten', onclick: () => lytt('avvik') }, 'avvik', 'Meld avvik', 'Trykk og snakk') : '',
     el('button', { type: 'button', klasse: 'bilvanlig', id: 'bil-av', tekst: 'Vanlig visning', onclick: () => { stopp(); settPa(false); B.vanlig?.(); } }));
 }

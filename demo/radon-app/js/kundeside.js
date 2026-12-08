@@ -6,10 +6,11 @@ import { FIRMA } from './firma.js';
 import { $, el, bekreft, vis as melding } from './ui.js';
 import { tilbudArk, arkData, pdfKnapp } from './tilbudvis.js';
 import { datoNorsk } from './tilbudlogikk.js';
-import { brukTema, merke } from './tema.js';
+import { brukTema, merke, folgSystemetsModus } from './tema.js';
 import { temaVariabler } from './temalogikk.js';
 
 let tema = null; // firmaets tema fra <rpc>kundetilbud (svaret på «Godta» har det ikke)
+folgSystemetsModus();
 
 const token = location.hash.replace(/^#/, '').trim().toLowerCase();
 

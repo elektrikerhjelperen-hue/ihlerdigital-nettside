@@ -25,7 +25,7 @@ export const plussDager = (iso, n) => {
 export const datoNorsk = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 
 export const STATUS = Object.freeze({
-  utkast: 'Utkast', sendt: 'Sendt', apnet: 'Åpnet', akseptert: 'Akseptert', utlopt: 'Utløpt', planlagt: 'I kalenderen',
+  utkast: 'Utkast', sendt: 'Sendt', apnet: 'Åpnet', akseptert: 'Godtatt', utlopt: 'Utløpt', planlagt: 'I kalenderen',
 });
 
 /** Status slik oversikten viser den: utkast, sendt, apnet, akseptert, planlagt (akseptert + avtale), utlopt. */
@@ -35,6 +35,17 @@ export function status(t, idag = isoIdag()) {
   if (t.gyldig_til < idag) return 'utlopt';
   return t.apnet_tid ? 'apnet' : 'sendt';
 }
+
+/**
+ * Oversiktens tilbudstall (serveren teller «sendt» = alle sendte, «apnet» = åpnet eller godtatt) gjort om til samme
+ * inndeling som filtrene i Tilbud: hvert tilbud telles én gang, der det står nå (G6: like tall og ett ord, «Godtatt»).
+ */
+export function tilbudTall(c = {}) {
+  const n = (x) => Math.max(0, Number(x) || 0);
+  return { sendt: Math.max(0, n(c.sendt) - n(c.apnet)), apnet: Math.max(0, n(c.apnet) - n(c.akseptert)), akseptert: n(c.akseptert) };
+}
+/** Statusteksten serveren gir radene i lista bak et tilbudstall. */
+export const TILBUD_RADSTATUS = Object.freeze({ sendt: 'Sendt', apnet: 'Åpnet', akseptert: 'Godtatt' });
 
 /** Sendt/åpnet og går ut innen `dager` dager (i dag teller med). */
 export const utloperSnart = (t, idag = isoIdag(), dager = 3) => ['sendt', 'apnet'].includes(status(t, idag)) && t.gyldig_til <= plussDager(idag, dager);
