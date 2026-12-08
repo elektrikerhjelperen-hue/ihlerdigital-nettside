@@ -150,3 +150,17 @@ export function forsteLedige(avtaler, personIder, varighetMin, fra = new Date(),
   }
   return null;
 }
+
+/**
+ * Forslag for et godtatt tilbud: første ledige tid for den som laget tilbudet (når hen er blant `utforere`, dvs. montør i
+ * firmaet og aktiv), ellers som `forsteLedige` med montørene først. Gir { montor_id, start, avLager } eller null.
+ * `avLager` er sann når forslaget er til den som laget tilbudet.
+ */
+export function forslagForTilbud(avtaler, { lagetAv = null, utforere = [], andre = [] }, varighetMin, fra = new Date(), valg = {}) {
+  if (lagetAv && utforere.includes(lagetAv)) {
+    const eget = forsteLedige(avtaler, [lagetAv], varighetMin, fra, valg);
+    if (eget) return { ...eget, avLager: true };
+  }
+  const f = forsteLedige(avtaler, [utforere, andre], varighetMin, fra, valg);
+  return f && { ...f, avLager: false };
+}

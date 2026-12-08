@@ -81,6 +81,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--gul);outline-off
 .info{background:var(--gul-lys);border:1px solid var(--gul-kant);border-radius:10px;padding:10px 12px;font-size:.9rem}
 .varsel{background:var(--rod-lys);border:1px solid color-mix(in srgb,var(--rod) 40%,transparent);color:var(--tekst);border-radius:10px;padding:10px 12px;font-size:.9rem;font-weight:600;margin-top:12px}
 .varsel b{color:var(--rod)}
+.forslag-info{background:var(--gul-lys);border:1px solid var(--gul-kant);border-radius:10px;padding:10px 12px;font-size:1rem;font-weight:700;margin-top:12px}
 
 /* Innlogging */
 .innlogging{min-height:100vh;display:grid;place-items:center;padding:24px}

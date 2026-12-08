@@ -1,7 +1,7 @@
 // Dialogen for ny avtale / endre avtale (kunde, type, dag, tid, varighet, montør, notat) med varsel om dobbeltbooking.
 import { $, el, vis, feiltekst, bekreft, erIos, debounce, ikon } from './ui.js';
 import { standardType, arbeidsType, typeIkon } from './typer.js';
-import { TYPER, TYPE_REKKE, isoDag, fraIsoDag, klokke, tilMin, vedMin, minutter, tidsrom, finnKonflikt, varighetTekst, kartLenke, fullAdresse, dagStart, pluss, datoKort, forsteLedige } from './tid.js';
+import { TYPER, TYPE_REKKE, isoDag, fraIsoDag, klokke, tilMin, vedMin, minutter, tidsrom, finnKonflikt, varighetTekst, kartLenke, fullAdresse, dagStart, pluss, datoKort, forslagForTilbud } from './tid.js';
 import { ferdigKnappTrykket, apneSjekkliste, slagForAvtale } from './sjekkliste.js';
 import { bildeBoks, kanTaBilde } from './bilder.js';
 import { S, erUtforer, kanSkrive, erPlanlegger, kanPlanlegge, planbare, medlem, visningsnavn, hentKunder, lagreKunde, hentAvtaler, lagreAvtale, slettAvtale, Dobbeltbooking, tilbudIKalender } from './data.js';
@@ -231,6 +231,7 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
         el('div', {}, el('label', { for: 'a-dag', tekst: 'Dag' }), dag),
         el('div', {}, el('label', { for: 'a-fra', tekst: 'Fra' }), fra)),
       varsel,
+      forslag.info ? el('p', { klasse: 'forslag-info', role: 'status', tekst: forslag.info }) : '',
       el('div', { klasse: 'to-felt' },
         el('div', {}, el('label', { for: 'a-varighet', tekst: 'Varighet' }), varighet),
         el('div', {}, el('label', { for: 'a-montor', tekst: 'Hvem' }), montor)),
@@ -267,12 +268,16 @@ export async function settOppTilbud(t) {
   try {
     const avtaler = await hentAvtaler(dagStart(fra), pluss(dagStart(fra), 32));
     // De som utfører jobbene (rollen planlegger ikke) først, over alle dager, så de andre.
-    forslag = forsteLedige(avtaler, [folk.filter((m) => erUtforer(m)).map((m) => m.id), folk.filter((m) => !erUtforer(m)).map((m) => m.id)], varighet, fra);
+    // Først den som laget tilbudet (hvis hen er aktiv montør vi kan planlegge for), ellers første ledige montør.
+    forslag = forslagForTilbud(avtaler, {
+      lagetAv: t.laget_av, utforere: folk.filter((m) => erUtforer(m)).map((m) => m.id), andre: folk.filter((m) => !erUtforer(m)).map((m) => m.id),
+    }, varighet, fra);
   } catch (e) { console.error(e); }
   const kunde = { id: t.kunde_id, navn: t.kunde_navn, adresse: t.kunde_adresse, postnr: t.kunde_postnr, poststed: t.kunde_poststed, telefon: t.kunde_telefon };
   const r = await apneAvtale({
     forslag: {
       kunde, type, varighet, montor_id: forslag?.montor_id, start: forslag?.start,
+      info: forslag ? `Foreslått: ${visningsnavn(medlem(forslag.montor_id))}, ${datoKort(forslag.start)} kl. ${klokke(forslag.start)}${forslag.avLager ? ' (har laget tilbudet)' : ' (første ledige)'}. Trykk Lagre.` : '',
       notat: `Tilbud ${t.nummer}: ${t.linjer.map((l) => (l.antall > 1 ? `${l.antall} × ${l.navn}` : l.navn)).join(', ')}`.slice(0, 2000),
     },
   });
