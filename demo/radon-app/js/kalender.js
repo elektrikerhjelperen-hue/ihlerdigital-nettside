@@ -1,6 +1,7 @@
 // Kalenderen: dag- og ukevisning per person, farge per person og ikon per type, dra for å flytte, ny avtale med ett trykk.
 // Viser bare dem jeg har innsyn i (serveren stenger resten med RLS). Godtatte tilbud foreslås øverst («Sett opp»).
 import { el, vis as melding, feiltekst, ikon } from './ui.js';
+import { typeIkon } from './typer.js';
 import { TYPER, TYPE_REKKE, dagStart, pluss, ukeStart, ukeTittel, dagTittel, klokke, minutter, vedMin, avrund, plasser, sammeDag, isoDag, fraIsoDag, fraMin, DAG, MND } from './tid.js';
 import { erPlanlegger, kanPlanlegge, kanTilbud, personer as synlige, medlem, visningsnavn, hentAvtaler, farge, hentGodtatte } from './data.js';
 import { apneAvtale, lagreMedSjekk, settOppTilbud } from './avtaledialog.js';
@@ -79,7 +80,7 @@ function byggRamme() {
   K.rot.replaceChildren(
     el('div', { klasse: 'sidehode' },
       el('h1', { tekst: 'Kalender' }),
-      el('div', { klasse: 'typer' }, ...TYPE_REKKE.map((t) => el('span', { klasse: 'chip' }, ikon(t), TYPER[t].navn)))),
+      el('div', { klasse: 'typer' }, ...TYPE_REKKE.map((t) => el('span', { klasse: 'chip' }, ikon(typeIkon(t)), TYPER[t].navn)))),
     el('div', { klasse: 'godtatte', id: 'kal-godtatt' }),
     el('div', { klasse: 'kalverktoy' },
       el('div', { klasse: 'datonav' },
@@ -147,7 +148,7 @@ function tegn() {
 // ---------------------------------------------------------------- avtale-knappen
 
 function avtaleKnapp(a, { dag = false } = {}) {
-  const t = TYPER[a.type] ?? TYPER.service;
+  const t = TYPER[a.type] ?? { navn: a.type };
   const skriv = kanPlanlegge(a.montor_id);
   const kort = dag && (a.slutt - a.start) / 60000 < 45;
   return el('button', {
@@ -157,7 +158,7 @@ function avtaleKnapp(a, { dag = false } = {}) {
     onclick: () => { if (!ignorerKlikk) apne(a); },
   },
   // Fargen er personen, ikonet er typen. Korte avtaler i dagvisningen: ikon + starttid + kundenavn på én linje.
-  el('span', { klasse: 't' }, ikon(a.type), kort ? klokke(a.start) : `${klokke(a.start)}–${klokke(a.slutt)} ${t.navn}`),
+  el('span', { klasse: 't' }, ikon(typeIkon(a.type)), kort ? klokke(a.start) : `${klokke(a.start)}–${klokke(a.slutt)} ${t.navn}`),
   el('b', { tekst: a.kunde_navn ?? 'Kunde' }),
   el('span', { klasse: 's', tekst: [a.kunde_postnr, a.kunde_poststed].filter(Boolean).join(' ') || a.kunde_adresse || '' }));
 }

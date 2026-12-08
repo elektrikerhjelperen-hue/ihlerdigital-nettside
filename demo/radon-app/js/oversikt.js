@@ -5,6 +5,7 @@ import { el, vis as melding, feiltekst, ikon, bekreft, gjor } from './ui.js';
 import { S, hentOversikt, hentOversiktListe, hentEksport } from './data.js';
 import { hentFil } from './api.js';
 import { TYPER, TYPE_REKKE, datoKort, klokke } from './tid.js';
+import { typeIkon } from './typer.js';
 import { periode, tekstfiler, bildeliste, zipNavn, GRENSE_STOR, GRENSE_MAKS, mb } from './eksportlogikk.js';
 import { lagZip } from './zip.js';
 
@@ -71,14 +72,15 @@ function tegn() {
   if (!O.rot || !O.data) return;
   frigi();
   const d = O.data;
-  const typer = TYPE_REKKE.filter((t) => d.avtaler[t]?.planlagt > 0);
+  // Firmaets typer i rekkefølge, pluss skjulte typer som har avtaler i perioden (serveren teller alle).
+  const typer = [...TYPE_REKKE, ...Object.keys(d.avtaler).filter((t) => !TYPE_REKKE.includes(t))].filter((t) => d.avtaler[t]?.planlagt > 0);
   const avtaler = typer.length ? typer.map((t) => {
     const a = d.avtaler[t];
-    const navn = TYPER[t].navn;
+    const navn = TYPER[t]?.navn ?? t;
     return el('div', { klasse: 'o-rad', 'data-type': t },
-      el('div', { klasse: 'o-navn' }, ikon(t), el('span', { tekst: navn })),
+      el('div', { klasse: 'o-navn' }, ikon(typeIkon(t)), el('span', { tekst: navn })),
       el('div', { klasse: 'fliser tre' },
-        tall(a.planlagt, 'Planlagt', { del: 'avtale', type: t, status: 'planlagt', tittel: `${navn} – planlagt` }),
+        tall(a.planlagt, 'Satt opp', { del: 'avtale', type: t, status: 'planlagt', tittel: `${navn} – satt opp` }),
         tall(a.ferdig, 'Ferdig', { del: 'avtale', type: t, status: 'ferdig', tittel: `${navn} – ferdig` }, 'gronn'),
         tall(a.ikke_ferdig, 'Ikke ferdig', { del: 'avtale', type: t, status: 'ikke_ferdig', tittel: `${navn} – ikke ferdig` }, a.ikke_ferdig ? 'rod' : '')));
   }) : [el('p', { klasse: 'muted', tekst: 'Ingen avtaler i perioden.' })];

@@ -1,7 +1,9 @@
-// Radoninspektøren: innlogging, firma, meny og visningene. Ren JavaScript, ingen rammeverk.
+// Appen: innlogging, firma, meny og visningene. Ren JavaScript, ingen rammeverk.
 import { SERVER } from './config.js';
-import { hentOkt, sendKode, bekreftKode, loggUtServer, vedUtlogget, ApiFeil } from './api.js';
-import { S, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanTilbud, erAdmin, erMontor, visningsnavn, medlem } from './data.js';
+import { FIRMA } from './firma.js';
+import { hentOkt, sendKode, bekreftKode, loggUtServer, vedUtlogget, ApiFeil, rpcUtenInnlogging } from './api.js';
+import { brukTema, merke } from './tema.js';
+import { S, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanSkrive, kanTilbud, erLeder, erMontor, visningsnavn, medlem } from './data.js';
 import { $, el, ikon, vis, feiltekst, gjor } from './ui.js';
 import * as kalender from './kalender.js';
 import * as kunder from './kunder.js';
@@ -17,18 +19,18 @@ import { glemMaler } from './data.js';
 
 // Alle har «Min dag» og «Kalender» (kalenderen viser seg selv + dem admin har gitt innsyn i).
 const VISNINGER = {
-  mindag: { navn: 'Min dag', ikon: 'mindag', modul: mindag, synlig: () => true },
-  kalender: { navn: 'Kalender', ikon: 'kalender', modul: kalender, synlig: () => true },
+  mindag: { navn: 'Min dag', ikon: 'mindag', modul: mindag, synlig: () => kanSe('kalender') },
+  kalender: { navn: 'Kalender', ikon: 'kalender', modul: kalender, synlig: () => kanSe('kalender') },
   tilbud: { navn: 'Tilbud', ikon: 'tilbud', modul: tilbud, synlig: () => kanTilbud() },
   kunder: { navn: 'Kunder', ikon: 'kunder', modul: kunder, synlig: () => kanSe('kunder') },
-  ansatte: { navn: 'Ansatte', ikon: 'ansatte', modul: ansatte, synlig: () => erAdmin() },
-  oversikt: { navn: 'Oversikt', ikon: 'oversikt', modul: oversikt, synlig: () => erAdmin() },
+  ansatte: { navn: 'Ansatte', ikon: 'ansatte', modul: ansatte, synlig: () => kanSkrive('ansatte') },
+  oversikt: { navn: 'Oversikt', ikon: 'oversikt', modul: oversikt, synlig: () => kanSe('oversikt') },
   // Avvik: admin ser alle (fra Oversikt), andre sine egne (fra «Meld avvik»). Ingen egen fane.
-  avvik: { navn: 'Avvik', ikon: 'avvik', modul: avvik, synlig: () => true, skjult: true },
+  avvik: { navn: 'Avvik', ikon: 'avvik', modul: avvik, synlig: () => kanSe('avvik'), skjult: true },
   // Bil-modus: ikke i menyen; slås på i Min dag eller menyen oppe til høyre, og huskes på enheten.
   bil: { navn: 'Bil-modus', ikon: 'bil', modul: bil, synlig: () => true, skjult: true },
   // Sjekklister (admin): i menyen oppe til høyre.
-  maler: { navn: 'Sjekklister', ikon: 'sjekk', modul: maler, synlig: () => erAdmin(), skjult: true },
+  maler: { navn: 'Sjekklister', ikon: 'sjekk', modul: maler, synlig: () => erLeder() && kanSe('sjekkliste'), skjult: true },
 };
 let aktiv = null;
 let pollTimer = null;
@@ -50,11 +52,22 @@ function byttTema() {
 // ---------------------------------------------------------------- innlogging
 
 let innEpost = '';
+let standardtema; // <rpc>utseende (før innlogging): hentes én gang
+async function visStandardtema() {
+  if (standardtema === undefined) {
+    try { standardtema = await rpcUtenInnlogging('utseende'); } catch { standardtema = undefined; }
+  }
+  if ($('innlogging').hidden) return; // logget inn i mellomtiden: firmaets tema gjelder
+  const navn = brukTema(standardtema);
+  $('merke-inn').replaceChildren(...merke(standardtema));
+  document.title = navn ?? FIRMA.navn;
+}
 function visInnlogging(melding = '') {
   stoppTimere();
   for (const id of ['topp', 'hoved', 'bunnmeny']) $(id).hidden = true;
   $('innlogging').hidden = false;
   $('testmerke').hidden = !SERVER.test;
+  visStandardtema();
   $('ut-melding').hidden = !melding;
   $('ut-melding').textContent = melding;
   $('skjema-epost').hidden = false;
@@ -117,11 +130,15 @@ function byggMeny() {
   $('faner').replaceChildren(...synlige.map(([n, v]) => knapp(n, v)));
   $('bunnmeny').replaceChildren(...synlige.map(([n, v]) => knapp(n, v)));
   $('bunnmeny').hidden = synlige.length < 2;
-  $('firmanavn').textContent = S.firma.firma_navn;
+  // Firmaets tema (farger, knapper, logo) fra firmaoppsettet; byttes når man bytter firma.
+  const navn = brukTema(S.firma.tema);
+  $('merke-topp').replaceChildren(...merke(S.firma.tema, { bakgrunn: 'mork', under: S.firma.firma_navn, underId: 'firmanavn' }));
+  document.title = navn ?? FIRMA.navn;
   const meg = medlem(S.firma.medlem_id);
   $('meny-hvem').textContent = `${visningsnavn(meg ?? { navn: S.firma.navn, epost: S.oppsett.epost })} · ${S.oppsett.epost}`;
   const liste = S.oppsett.medlemskap;
-  $('meny-maler').hidden = !erAdmin();
+  $('meny-maler').hidden = !VISNINGER.maler.synlig();
+  $('meny-avvik').hidden = !kanSe('avvik');
   $('meny-firma').hidden = liste.length < 2;
   $('meny-firma').replaceChildren(...liste.map((m) => el('option', { value: m.firma_id, tekst: m.firma_navn, selected: m.firma_id === S.firma.firma_id })));
 }
@@ -154,7 +171,9 @@ function kobleMeny() {
 
 function standardVisning({ medBil = true } = {}) {
   if (medBil && bil.erPa()) return 'bil';
-  return erMontor() ? 'mindag' : 'kalender';
+  if (kanSe('kalender')) return erMontor() ? 'mindag' : 'kalender';
+  // Firmaet uten kalender: første del i menyen rollen får se.
+  return Object.entries(VISNINGER).find(([, v]) => !v.skjult && v.synlig())?.[0] ?? null;
 }
 
 /** Bil-modus på (huskes) / av (tilbake til vanlig visning). */

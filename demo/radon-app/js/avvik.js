@@ -1,10 +1,13 @@
 // Avvik: «Meld avvik» for alle (meny, Min dag, bil-modus) og lista for admin (lukk med tiltak).
 // Den som meldte ser sine egne under «Mine avvik» i dialogen. Ingen egen fane for ansatte.
 import { $, el, vis as melding, feiltekst, ikon, gjor } from './ui.js';
-import { S, erAdmin, hentAvvik, lukkAvvik, meldAvvik, hentAvtaler, medlem, visningsnavn } from './data.js';
+import { S, niva, hentAvvik, lukkAvvik, meldAvvik, hentAvtaler, medlem, visningsnavn } from './data.js';
 import { nedskaler } from './bilder.js';
 import { hentFil } from './api.js';
 import { dagStart, pluss, datoKort, klokke } from './tid.js';
+
+/** Ser alle avvik og lukker dem (Avvik = endre i rollen); ellers bare sine egne. */
+const alleAvvik = () => niva('avvik') === 2;
 
 const SR = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null;
 let lytter = null;
@@ -78,7 +81,7 @@ export async function meldAvvikDialog({ kunde = null, kundeNavn = '', avtale = n
   const visBilde = () => {
     forhand.hidden = !bilde;
     forhand.replaceChildren(...(bilde ? [el('img', { src: bilde.url, alt: 'Valgt bilde' }),
-      forsok.meldt ? '' : el('button', { type: 'button', klasse: 'lenke', id: 'avvik-fjern-bilde', tekst: 'Ta bort bildet', onclick: () => { bilde = null; visBilde(); } })] : []));
+      forsok.meldt ? '' : el('button', { type: 'button', klasse: 'knapp lys', id: 'avvik-fjern-bilde', tekst: 'Ta bort bildet', onclick: () => { bilde = null; visBilde(); } })] : []));
     bildeKnapp.hidden = !!bilde || forsok.meldt;
   };
   bildeInput.addEventListener('change', async () => {
@@ -133,7 +136,7 @@ export async function meldAvvikDialog({ kunde = null, kundeNavn = '', avtale = n
       feil,
       el('div', { klasse: 'avvik-valg' }, bildeKnapp, bildeInput, kundeValg),
       forhand,
-      el('button', { type: 'button', klasse: 'lenke', id: 'avvik-mine', tekst: erAdmin() ? 'Alle avvik' : 'Mine avvik', onclick: () => { lukk(false); location.hash = 'avvik'; } })));
+      el('button', { type: 'button', klasse: 'lenke', id: 'avvik-mine', tekst: alleAvvik() ? 'Alle avvik' : 'Mine avvik', onclick: () => { lukk(false); location.hash = 'avvik'; } })));
   d.replaceChildren(skjema);
   d.addEventListener('cancel', (e) => { e.preventDefault(); lukk(forsok.meldt); }, { once: true });
   d.showModal();
@@ -170,7 +173,7 @@ function tegn() {
   const valgt = L.vis === 'apen' ? apne : lukket;
   L.rot.replaceChildren(
     el('div', { klasse: 'sidehode' },
-      el('h1', { tekst: erAdmin() ? 'Avvik' : 'Mine avvik' }),
+      el('h1', { tekst: alleAvvik() ? 'Avvik' : 'Mine avvik' }),
       el('button', { type: 'button', klasse: 'knapp gul', id: 'avvik-ny', onclick: async () => { if (await meldAvvikDialog()) await gjor(last); } }, ikon('pluss'), 'Meld avvik')),
     el('div', { klasse: 'fliser to', role: 'group', 'aria-label': 'Vis' },
       el('button', { type: 'button', klasse: 'flis', 'data-filter': 'apen', 'aria-pressed': String(L.vis === 'apen'), onclick: () => { L.vis = 'apen'; tegn(); } }, el('b', { tekst: String(apne.length) }), el('span', { tekst: 'Åpne' })),
@@ -179,7 +182,7 @@ function tegn() {
 }
 
 function kort(v) {
-  const hvem = erAdmin() && !v.egen ? visningsnavn(medlem(v.meldt_av)) : '';
+  const hvem = alleAvvik() && !v.egen ? visningsnavn(medlem(v.meldt_av)) : '';
   const linje2 = [tidTekst(v.opprettet), hvem, v.kunde_navn, v.kunde_adresse].filter(Boolean).join(' · ');
   const art = el('article', { klasse: `kort avvik ${v.status}`, 'data-avvik': v.id },
     el('div', { klasse: 'muted liten', tekst: linje2 }),
@@ -187,9 +190,10 @@ function kort(v) {
     v.bilde_sti ? bildeAv(v.bilde_sti) : '');
   if (v.status === 'lukket') {
     art.append(el('div', { klasse: 'avvik-tiltak' }, el('b', { tekst: `Lukket ${tidTekst(v.lukket_tid)}` }), el('p', { tekst: v.tiltak })));
-  } else if (erAdmin()) {
+  } else if (alleAvvik()) {
     const tiltak = el('textarea', { rows: 2, maxlength: 2000, 'aria-label': 'Tiltak', placeholder: 'Tiltak (hva er gjort, minst 5 tegn)', 'data-tiltak': v.id });
     const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+    tiltak.addEventListener('input', () => { feil.hidden = true; });
     const knapp = el('button', {
       type: 'button', klasse: 'knapp gronn', 'data-lukk': v.id,
       onclick: async () => {

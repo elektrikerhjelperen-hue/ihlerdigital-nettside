@@ -1,48 +1,65 @@
-// Data fra serveren (funksjonene radon_* i public, tabellene i skjemaet radon). Bare i minnet.
+// Data fra serveren (firmaets funksjoner i public, FIRMA.rpc + navn; tabellene i firmaets skjema). Bare i minnet.
 import { rpc, ApiFeil, lastOppFil } from './api.js';
 import { flettKonflikt, brukEndringer } from './flett.js';
 import { medDatoer } from './tid.js';
+import { settTyper } from './typer.js';
 
 export const S = {
-  oppsett: null, // svaret fra radon_mitt_oppsett
-  firma: null, // medlemskapet som er valgt: { firma_id, firma_navn, medlem_id, navn, rolle, kalender, kunder, eier }
+  oppsett: null, // svaret fra <rpc>mitt_oppsett
+  // medlemskapet som er valgt: { firma_id, firma_navn, medlem_id, navn, rolle, kalender (= ser alle), ser, leder, eier,
+  //   niva: { del: 0 av | 1 se | 2 endre } (regnet ut på serveren), oppsett: { moduler, roller, typer } }
+  firma: null,
   medlemmer: [], // alle i firmaet
 };
 
 const F = () => S.firma.firma_id;
 
-export const kanSkrive = (del) => !!S.firma && (S.firma.rolle === 'admin' || (S.firma.rolle === 'kontor' && S.firma[del]));
-export const kanSe = (del) => !!S.firma && !!S.firma[del];
-export const erAdmin = () => S.firma?.rolle === 'admin';
-export const erMontor = () => S.firma?.rolle === 'montor';
-/** Admin og kontor setter opp avtaler (kontor bare for dem de ser). Samme regel som radon.kan_planlegge på serveren. */
-export const erPlanlegger = () => S.firma?.rolle === 'admin' || S.firma?.rolle === 'kontor';
-export const kanTilbud = () => !!S.firma?.tilbud;
-/** Ser jeg kalenderen til denne personen? (radon.ser på serveren) */
-export const ser = (id) => !!S.firma && (S.firma.rolle === 'admin' || S.firma.kalender || id === S.firma.medlem_id || (S.firma.ser ?? []).includes(id));
+// Tilgangen følger firmaoppsettet (roller, deler av/på) og er regnet ut på serveren (niva i firmaskjemaet). Serveren
+// sjekker det samme ved hvert kall; her styrer det bare hva som vises.
+/** 0 = av, 1 = se, 2 = endre. */
+export const niva = (del) => S.firma?.niva?.[del] ?? 0;
+export const kanSe = (del) => niva(del) >= 1;
+/** Endre i delen. For 'kalender': hele firmaets kalender (kan(…, 'kalender', true) på serveren). */
+export const kanSkrive = (del) => niva(del) === 2 && (del !== 'kalender' || !!S.firma?.kalender);
+/** Leder (eier og lederroller): prisliste, sjekklistemaler, firmatema. */
+export const erLeder = () => !!S.firma?.leder;
+/** Setter opp avtaler (for dem de ser). Samme regel som kan_planlegge på serveren. */
+export const erPlanlegger = () => niva('kalender') === 2;
+/** Utfører jobbene: Min dag er startsiden. */
+export const erMontor = () => kanSe('kalender') && !erPlanlegger();
+export const kanTilbud = () => niva('tilbud') === 2;
+/** Ser jeg kalenderen til denne personen? (ser i firmaskjemaet på serveren) */
+export const ser = (id) => !!S.firma && (!!S.firma.kalender || id === S.firma.medlem_id || (S.firma.ser ?? []).includes(id));
+/** Firmaets roller (nøkkel, navn, leder, rettigheter, valgfrie, innsyn, standard, skjult). */
+export const roller = () => S.firma?.oppsett?.roller ?? [];
+export const rolle = (nokkel) => roller().find((r) => r.nokkel === nokkel) ?? null;
+export const rolleNavn = (nokkel) => rolle(nokkel)?.navn ?? nokkel ?? '';
+/** En ansatt som utfører jobbene (rollen planlegger ikke) – står først i kalenderen og får forslag først. */
+export const erUtforer = (m) => { const r = rolle(m?.rolle); return !!r && !r.leder && r.rettigheter?.kalender !== 'endre'; };
 export const kanPlanlegge = (id) => erPlanlegger() && ser(id);
 
 // ---------------------------------------------------------------- oppsett og firma
 
 export async function hentOppsett() {
-  S.oppsett = await rpc('radon_mitt_oppsett');
+  S.oppsett = await rpc('mitt_oppsett');
   const liste = S.oppsett.medlemskap ?? [];
   const valgt = liste.find((m) => m.firma_id === S.firma?.firma_id) ?? liste[0] ?? null;
   S.firma = valgt;
+  settTyper(valgt?.oppsett?.typer ?? []);
   return S.oppsett;
 }
 
-export const lagFirma = (navn, mittNavn) => rpc('radon_lag_firma', { p_navn: navn, p_mitt_navn: mittNavn });
+export const lagFirma = (navn, mittNavn) => rpc('lag_firma', { p_navn: navn, p_mitt_navn: mittNavn });
 
 export async function hentMedlemmer() {
-  S.medlemmer = await rpc('radon_medlemmer', { p_firma: F() });
+  S.medlemmer = await rpc('medlemmer', { p_firma: F() });
   return S.medlemmer;
 }
 
 /** Personene i kalenderen: alle i firmaet (ikke fjernet) som jeg ser. Montører først, så etter navn. */
 export const personer = () => S.medlemmer
   .filter((m) => m.status !== 'fjernet' && ser(m.id))
-  .sort((a, b) => (a.rolle === 'montor' ? 0 : 1) - (b.rolle === 'montor' ? 0 : 1) || visningsnavn(a).localeCompare(visningsnavn(b), 'nb'));
+  .sort((a, b) => (erUtforer(a) ? 0 : 1) - (erUtforer(b) ? 0 : 1) || visningsnavn(a).localeCompare(visningsnavn(b), 'nb'));
 /** Dem jeg kan sette opp avtaler for. */
 export const planbare = () => personer().filter((m) => kanPlanlegge(m.id));
 export const medlem = (id) => S.medlemmer.find((m) => m.id === id) ?? null;
@@ -50,20 +67,21 @@ export const medlem = (id) => S.medlemmer.find((m) => m.id === id) ?? null;
 export const farge = (id) => medlem(id)?.farge ?? '#676767';
 export const visningsnavn = (m) => (m ? (m.navn || m.epost.split('@')[0]) : 'Ukjent');
 
-export const inviter = (v) => rpc('radon_inviter', {
-  p_firma: F(), p_epost: v.epost, p_navn: v.navn, p_rolle: v.rolle, p_kalender: v.kalender, p_kunder: v.kunder, p_tilbud: !!v.tilbud,
+/** v = { epost, navn, rolle, kalender (= ser alle), tilgang: [valgfrie deler den ansatte får] } */
+export const inviter = (v) => rpc('inviter', {
+  p_firma: F(), p_epost: v.epost, p_navn: v.navn, p_rolle: v.rolle, p_kalender: !!v.kalender, p_tilgang: v.tilgang ?? [],
 });
-/** Lagrer bare feltene i `felt` (navn, rolle, kalender, ser, kunder, tilbud, farge). */
-export const endreMedlem = (id, felt) => rpc('radon_endre_medlem', { p_firma: F(), p_medlem: id, p_felt: felt });
-export const fjernMedlem = (id) => rpc('radon_fjern_medlem', { p_firma: F(), p_medlem: id });
+/** Lagrer bare feltene i `felt` (navn, rolle, kalender = ser alle, ser, tilgang, farge). */
+export const endreMedlem = (id, felt) => rpc('endre_medlem', { p_firma: F(), p_medlem: id, p_felt: felt });
+export const fjernMedlem = (id) => rpc('fjern_medlem', { p_firma: F(), p_medlem: id });
 
 // ---------------------------------------------------------------- kunder
 
 export const KUNDEFELT = ['navn', 'adresse', 'postnr', 'poststed', 'telefon', 'epost', 'notat'];
 
-export const hentKunder = (sok = '', grense = 500) => rpc('radon_kunder', { p_firma: F(), p_sok: sok || null, p_grense: grense });
+export const hentKunder = (sok = '', grense = 500) => rpc('kunder', { p_firma: F(), p_sok: sok || null, p_grense: grense });
 export async function hentKunde(id) {
-  const [k] = await rpc('radon_kunde', { p_firma: F(), p_id: id });
+  const [k] = await rpc('kunde', { p_firma: F(), p_id: id });
   return k ?? null;
 }
 
@@ -74,12 +92,12 @@ export async function hentKunde(id) {
  */
 export async function lagreKunde(grunnlag, verdier) {
   if (!grunnlag) {
-    const [rad] = await rpc('radon_lagre_kunde', { p_firma: F(), p_id: crypto.randomUUID(), p_felt: verdier, p_versjon: null });
+    const [rad] = await rpc('lagre_kunde', { p_firma: F(), p_id: crypto.randomUUID(), p_felt: verdier, p_versjon: null });
     return { rad, flettet: false };
   }
   const { ny, felt } = brukEndringer(grunnlag, verdier);
   if (!felt.length) return { rad: grunnlag, flettet: false };
-  const send = (rad, versjon) => rpc('radon_lagre_kunde', {
+  const send = (rad, versjon) => rpc('lagre_kunde', {
     p_firma: F(), p_id: grunnlag.id, p_felt: Object.fromEntries(felt.map((f) => [f, rad[f]])), p_versjon: versjon,
   });
   try {
@@ -95,12 +113,12 @@ export async function lagreKunde(grunnlag, verdier) {
   }
 }
 
-export const slettKunde = (id) => rpc('radon_slett_kunde', { p_firma: F(), p_id: id });
+export const slettKunde = (id) => rpc('slett_kunde', { p_firma: F(), p_id: id });
 
 // ---------------------------------------------------------------- avtaler
 
 export async function hentAvtaler(fra, til, { kunde = null, bareMine = false } = {}) {
-  const rader = await rpc('radon_avtaler', {
+  const rader = await rpc('avtaler', {
     p_firma: F(), p_fra: fra.toISOString(), p_til: til.toISOString(), p_kunde: kunde, p_bare_mine: bareMine,
   });
   return rader.map(medDatoer);
@@ -122,12 +140,12 @@ const tilServer = (felt) => {
  * Ved 409 versjon (en annen har endret avtalen): hent fersk og send feltene våre på nytt.
  */
 export async function hentAvtale(id) {
-  const [a] = await rpc('radon_avtale', { p_firma: F(), p_id: id });
+  const [a] = await rpc('avtale', { p_firma: F(), p_id: id });
   return a ? medDatoer(a) : null;
 }
 
 export async function lagreAvtale(gammel, felt, { tillat = false, forsok = 0 } = {}) {
-  const send = (versjon) => rpc('radon_lagre_avtale', {
+  const send = (versjon) => rpc('lagre_avtale', {
     p_firma: F(), p_id: gammel?.id ?? crypto.randomUUID(), p_felt: tilServer(felt), p_versjon: versjon, p_tillat_konflikt: tillat,
   });
   try {
@@ -147,23 +165,23 @@ export async function lagreAvtale(gammel, felt, { tillat = false, forsok = 0 } =
   }
 }
 
-export const slettAvtale = (a) => rpc('radon_slett_avtale', { p_firma: F(), p_id: a.id, p_versjon: a.versjon });
-export const merkFerdig = (a, ferdig) => rpc('radon_merk_ferdig', { p_firma: F(), p_id: a.id, p_ferdig: ferdig });
+export const slettAvtale = (a) => rpc('slett_avtale', { p_firma: F(), p_id: a.id, p_versjon: a.versjon });
+export const merkFerdig = (a, ferdig) => rpc('merk_ferdig', { p_firma: F(), p_id: a.id, p_ferdig: ferdig });
 
 // ---------------------------------------------------------------- prisliste og tilbud
 
-export const hentPrisliste = () => rpc('radon_prisliste', { p_firma: F() });
-export const eksempelPrisliste = () => rpc('radon_eksempel_prisliste', { p_firma: F() });
+export const hentPrisliste = () => rpc('prisliste', { p_firma: F() });
+export const eksempelPrisliste = () => rpc('eksempel_prisliste', { p_firma: F() });
 export async function lagrePrisvare(gammel, felt) {
-  const [rad] = await rpc('radon_lagre_prisvare', { p_firma: F(), p_id: gammel?.id ?? crypto.randomUUID(), p_felt: felt, p_versjon: gammel?.versjon ?? null });
+  const [rad] = await rpc('lagre_prisvare', { p_firma: F(), p_id: gammel?.id ?? crypto.randomUUID(), p_felt: felt, p_versjon: gammel?.versjon ?? null });
   return rad;
 }
 
-export const hentTilbudListe = () => rpc('radon_tilbud_liste', { p_firma: F() });
+export const hentTilbudListe = () => rpc('tilbud_liste', { p_firma: F() });
 /** Godtatte tilbud som ikke er satt opp i kalenderen ennå. */
-export const hentGodtatte = () => rpc('radon_godtatte_tilbud', { p_firma: F() });
+export const hentGodtatte = () => rpc('godtatte_tilbud', { p_firma: F() });
 export async function hentTilbud(id) {
-  const [t] = await rpc('radon_tilbud', { p_firma: F(), p_id: id });
+  const [t] = await rpc('tilbud', { p_firma: F(), p_id: id });
   return t ?? null;
 }
 
@@ -173,7 +191,7 @@ export async function hentTilbud(id) {
  */
 export async function lagreTilbud(gammel, felt, forsok = 0) {
   try {
-    const [rad] = await rpc('radon_lagre_tilbud', { p_firma: F(), p_id: gammel?.id ?? crypto.randomUUID(), p_felt: felt, p_versjon: gammel?.versjon ?? null });
+    const [rad] = await rpc('lagre_tilbud', { p_firma: F(), p_id: gammel?.id ?? crypto.randomUUID(), p_felt: felt, p_versjon: gammel?.versjon ?? null });
     return rad;
   } catch (e) {
     if (gammel && forsok < 2 && e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') {
@@ -186,25 +204,25 @@ export async function lagreTilbud(gammel, felt, forsok = 0) {
 }
 
 export async function sendTilbud(t) {
-  const [rad] = await rpc('radon_send_tilbud', { p_firma: F(), p_id: t.id, p_versjon: t.versjon });
+  const [rad] = await rpc('send_tilbud', { p_firma: F(), p_id: t.id, p_versjon: t.versjon });
   return rad;
 }
-export const forkastTilbud = (t) => rpc('radon_forkast_tilbud', { p_firma: F(), p_id: t.id, p_versjon: t.versjon });
+export const forkastTilbud = (t) => rpc('forkast_tilbud', { p_firma: F(), p_id: t.id, p_versjon: t.versjon });
 export async function tilbudIKalender(t, avtaleId) {
-  const [rad] = await rpc('radon_tilbud_i_kalender', { p_firma: F(), p_id: t.id, p_avtale: avtaleId });
+  const [rad] = await rpc('tilbud_i_kalender', { p_firma: F(), p_id: t.id, p_avtale: avtaleId });
   return rad;
 }
 
 // ---------------------------------------------------------------- arkiv, sjekklister og bilder (etappe 3)
 
 /** Kundelista med søk (også i notat), antall bilder og sluttkontroller, evt. bare kunder med ferdige jobber. */
-export const hentArkiv = (sok = '', ferdige = false) => rpc('radon_arkiv', { p_firma: F(), p_sok: sok || null, p_ferdige: ferdige, p_grense: 500 });
+export const hentArkiv = (sok = '', ferdige = false) => rpc('arkiv', { p_firma: F(), p_sok: sok || null, p_ferdige: ferdige, p_grense: 500 });
 
 /** Firmaets maler { sluttkontroll: {aktiv, punkter, felt, versjon}, befaring: … }. Hentes på nytt hvert 5. minutt. */
 let maler = null; let malerTid = 0;
 export async function hentMaler({ fersk = false } = {}) {
   if (fersk || !maler || Date.now() - malerTid > 300_000 || maler.firma !== F()) {
-    maler = { firma: F(), ...(await rpc('radon_sjekkmaler', { p_firma: F() })) };
+    maler = { firma: F(), ...(await rpc('sjekkmaler', { p_firma: F() })) };
     malerTid = Date.now();
   }
   return maler;
@@ -214,7 +232,7 @@ export const glemMaler = () => { maler = null; };
 /** Admin lagrer felt i malen (aktiv, punkter, felt). 409: hent fersk og send våre felt på nytt. */
 export async function lagreMal(slag, gammel, felt, forsok = 0) {
   try {
-    const rad = await rpc('radon_lagre_sjekkmal', { p_firma: F(), p_slag: slag, p_felt: felt, p_versjon: gammel?.versjon ?? null });
+    const rad = await rpc('lagre_sjekkmal', { p_firma: F(), p_slag: slag, p_felt: felt, p_versjon: gammel?.versjon ?? null });
     maler = null;
     return rad;
   } catch (e) {
@@ -226,7 +244,7 @@ export async function lagreMal(slag, gammel, felt, forsok = 0) {
   }
 }
 
-export const hentSjekklister = ({ avtale = null, kunde = null }) => rpc('radon_sjekklister', { p_firma: F(), p_avtale: avtale, p_kunde: kunde });
+export const hentSjekklister = ({ avtale = null, kunde = null }) => rpc('sjekklister', { p_firma: F(), p_avtale: avtale, p_kunde: kunde });
 
 /**
  * Lagrer bare det som er endret (kropp fra sjekklogikk.endringer). 409 (en annen har lagret samtidig): hent fersk,
@@ -234,7 +252,7 @@ export const hentSjekklister = ({ avtale = null, kunde = null }) => rpc('radon_s
  */
 export async function lagreSjekkliste(grunnlag, kropp, flett, forsok = 0) {
   try {
-    const [rad] = await rpc('radon_lagre_sjekkliste', { p_firma: F(), p_avtale: grunnlag.avtale_id, p_slag: grunnlag.slag, p_felt: kropp, p_versjon: grunnlag.versjon ?? null });
+    const [rad] = await rpc('lagre_sjekkliste', { p_firma: F(), p_avtale: grunnlag.avtale_id, p_slag: grunnlag.slag, p_felt: kropp, p_versjon: grunnlag.versjon ?? null });
     return { rad, flettet: forsok > 0 };
   } catch (e) {
     if (forsok < 2 && e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') {
@@ -248,44 +266,44 @@ export async function lagreSjekkliste(grunnlag, kropp, flett, forsok = 0) {
 
 /** Fullfør (begrunnelse null) eller hopp over med begrunnelse. Sluttkontroll: avtalen blir ferdig samtidig. */
 export async function fullforSjekkliste(avtaleId, slag, begrunnelse = null) {
-  const [rad] = await rpc('radon_fullfor_sjekkliste', { p_firma: F(), p_avtale: avtaleId, p_slag: slag, p_begrunnelse: begrunnelse });
+  const [rad] = await rpc('fullfor_sjekkliste', { p_firma: F(), p_avtale: avtaleId, p_slag: slag, p_begrunnelse: begrunnelse });
   return rad;
 }
 
-export const hentBilder = ({ kunde = null, avtale = null }) => rpc('radon_bilder', { p_firma: F(), p_kunde: kunde, p_avtale: avtale });
-export const skjulBilde = (id) => rpc('radon_skjul_bilde', { p_firma: F(), p_id: id });
+export const hentBilder = ({ kunde = null, avtale = null }) => rpc('bilder', { p_firma: F(), p_kunde: kunde, p_avtale: avtale });
+export const skjulBilde = (id) => rpc('skjul_bilde', { p_firma: F(), p_id: id });
 
 /** Nytt bilde: raden først, så fila, så «klar». blob = ferdig nedskalert JPEG uten EXIF. */
 export async function leggInnBilde({ kunde, avtale = null, blob, bredde, hoyde }) {
   const id = crypto.randomUUID();
-  const sti = await rpc('radon_nytt_bilde', { p_firma: F(), p_id: id, p_kunde: kunde, p_avtale: avtale, p_bredde: bredde, p_hoyde: hoyde, p_bytes: blob.size });
+  const sti = await rpc('nytt_bilde', { p_firma: F(), p_id: id, p_kunde: kunde, p_avtale: avtale, p_bredde: bredde, p_hoyde: hoyde, p_bytes: blob.size });
   // Dårlig dekning (kjeller): prøv opplasting og «klar» én gang til med samme id. Fila kan ha kommet fram selv om
   // svaret ble borte – da avvises ny opplasting (finnes), og «klar» avgjør.
   try { await lastOppFil(sti, blob); } catch (e) {
     try { await lastOppFil(sti, blob); } catch { /* finnes kanskje allerede: «klar» sjekker */ }
-    try { await rpc('radon_bilde_klar', { p_firma: F(), p_id: id }); return { id, sti }; } catch { throw e; }
+    try { await rpc('bilde_klar', { p_firma: F(), p_id: id }); return { id, sti }; } catch { throw e; }
   }
-  try { await rpc('radon_bilde_klar', { p_firma: F(), p_id: id }); } catch { await rpc('radon_bilde_klar', { p_firma: F(), p_id: id }); }
+  try { await rpc('bilde_klar', { p_firma: F(), p_id: id }); } catch { await rpc('bilde_klar', { p_firma: F(), p_id: id }); }
   return { id, sti };
 }
 
 // ---------------------------------------------------------------- oversikt (admin), avvik og eksport (etappe 4)
 
 const tidsrom_ = (fra, til) => ({ p_fra: fra.toISOString(), p_til: til.toISOString() });
-export const hentOversikt = (fra, til) => rpc('radon_oversikt', { p_firma: F(), ...tidsrom_(fra, til) });
-export const hentOversiktListe = (fra, til, del, type = null, status = null) => rpc('radon_oversikt_liste', {
+export const hentOversikt = (fra, til) => rpc('oversikt', { p_firma: F(), ...tidsrom_(fra, til) });
+export const hentOversiktListe = (fra, til, del, type = null, status = null) => rpc('oversikt_liste', {
   p_firma: F(), ...tidsrom_(fra, til), p_del: del, p_type: type, p_status: status,
 });
 
-export const hentAvvik = (status = null) => rpc('radon_avvik_liste', { p_firma: F(), p_status: status });
-export const lukkAvvik = (v, tiltak) => rpc('radon_lukk_avvik', { p_firma: F(), p_id: v.id, p_tiltak: tiltak, p_versjon: v.versjon }).then((r) => r[0]);
+export const hentAvvik = (status = null) => rpc('avvik_liste', { p_firma: F(), p_status: status });
+export const lukkAvvik = (v, tiltak) => rpc('lukk_avvik', { p_firma: F(), p_id: v.id, p_tiltak: tiltak, p_versjon: v.versjon }).then((r) => r[0]);
 
 /**
  * Meld avvik. forsok = { id } lages av den som kaller og brukes igjen ved nytt trykk (nettbrudd): samme id gir samme
  * avvik på serveren, og bare bildet prøves på nytt. bilde = { blob } (ferdig nedskalert JPEG uten EXIF) eller null.
  */
 export async function meldAvvik(forsok, { tekst, kunde = null, avtale = null, bilde = null }) {
-  const [v] = await rpc('radon_meld_avvik', {
+  const [v] = await rpc('meld_avvik', {
     p_firma: F(), p_id: forsok.id, p_tekst: tekst, p_kunde: kunde, p_avtale: avtale, p_bilde_bytes: bilde ? bilde.blob.size : null,
   });
   forsok.meldt = true;
@@ -294,9 +312,9 @@ export async function meldAvvik(forsok, { tekst, kunde = null, avtale = null, bi
     try { await lastOppFil(sti, bilde.blob); } catch (e) {
       if (e?.status !== 409) throw e; // finnes allerede (forrige forsøk kom fram): «klar» avgjør
     }
-    await rpc('radon_avvik_bilde_klar', { p_firma: F(), p_id: forsok.id });
+    await rpc('avvik_bilde_klar', { p_firma: F(), p_id: forsok.id });
   }
   return v;
 }
 
-export const hentEksport = () => rpc('radon_eksport', { p_firma: F() });
+export const hentEksport = () => rpc('eksport', { p_firma: F() });

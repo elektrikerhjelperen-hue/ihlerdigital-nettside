@@ -1,9 +1,10 @@
 // Tilbud: oversikt (sendt / åpnet / akseptert / utløper), nytt tilbud med ett trykk («Snakk inn» eller «+ Nytt tilbud»),
 // «Sett opp» for godtatte, og prislisten (bare admin).
 import { $, el, vis as melding, feiltekst, ikon, bekreft } from './ui.js';
-import { erAdmin, erPlanlegger, hentTilbudListe, eksempelPrisliste, lagrePrisvare, medlem, visningsnavn, farge } from './data.js';
+import { erLeder, erPlanlegger, hentTilbudListe, eksempelPrisliste, lagrePrisvare, medlem, visningsnavn, farge } from './data.js';
 import { kr, status, utloperSnart, STATUS, datoNorsk } from './tilbudlogikk.js';
 import { TYPER, TYPE_REKKE } from './tid.js';
+import { arbeidsType } from './typer.js';
 import { nyttTilbud, apneTilbud, lastVarer, prisliste, kanLytte } from './tilbudskjema.js';
 import { settOppTilbud } from './avtaledialog.js';
 
@@ -23,7 +24,7 @@ export const oppfrisk = () => last({ stille: true });
 async function lastVarerOgEksempel() {
   let v = await lastVarer();
   // Testbasen: tom prisliste får eksempelpriser (serveren gjør det bare på testbasen).
-  if (!v.length && erAdmin()) { if (await eksempelPrisliste().catch(() => 0)) v = await lastVarer(); }
+  if (!v.length && erLeder()) { if (await eksempelPrisliste().catch(() => 0)) v = await lastVarer(); }
   return v;
 }
 
@@ -38,7 +39,7 @@ function byggRamme() {
   T.rot.replaceChildren(
     el('div', { klasse: 'sidehode' },
       el('h1', { tekst: 'Tilbud' }),
-      erAdmin() ? el('button', { type: 'button', klasse: 'lenke', id: 'prisliste', tekst: 'Prisliste', onclick: () => prislisteDialog() }) : ''),
+      erLeder() ? el('button', { type: 'button', klasse: 'lenke', id: 'prisliste', tekst: 'Prisliste', onclick: () => prislisteDialog() }) : ''),
     el('div', { klasse: 'storknapper' },
       kanLytte() ? el('button', {
         type: 'button', klasse: 'knapp gul', id: 'tilbud-snakk',
@@ -142,7 +143,7 @@ function prislisteDialog() {
       ...f('v-pris', 'Pris inkl. mva (kr)', { inputmode: 'decimal', verdi: x.pris_ore != null ? String(x.pris_ore / 100).replace('.', ',') : '', autocomplete: 'off' }),
       x.slag === 'pakke' ? el('div', { klasse: 'to-felt' },
         el('div', {}, el('label', { for: 'v-type', tekst: 'Jobb i kalenderen' }),
-          el('select', { id: 'v-type' }, ...TYPE_REKKE.map((t) => el('option', { value: t, tekst: TYPER[t].navn, selected: (x.avtale_type ?? 'montering') === t })))),
+          el('select', { id: 'v-type' }, ...TYPE_REKKE.map((t) => el('option', { value: t, tekst: TYPER[t].navn, selected: (x.avtale_type ?? arbeidsType()) === t })))),
         el('div', {}, ...f('v-varighet', 'Minutter', { inputmode: 'numeric', verdi: String(x.varighet_min ?? 240) }))) : '',
       ...f('v-stikkord', 'Ord som kjennes igjen i tale', { maxlength: 200, verdi: x.stikkord ?? '', autocomplete: 'off' }),
       feil,

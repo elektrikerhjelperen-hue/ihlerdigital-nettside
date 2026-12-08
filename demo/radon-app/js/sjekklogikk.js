@@ -1,17 +1,19 @@
 // Rene funksjoner for sjekklistene (sluttkontroll, befaring): svar som felt-stier, endringer og fletting, sjekk av
 // tall og begrunnelse, og maler. Ingen DOM, ingen nett – testet i test/sjekkliste.test.mjs.
 import { brukEndringer, flettKonflikt, klone } from './flett.js';
+import { TYPER } from './typer.js';
 
+// Sjekklistene. Hvilken type som har hvilken liste, står på typen i firmaoppsettet (TYPER[t].sjekkliste).
 export const SLAG = {
-  sluttkontroll: { navn: 'Sluttkontroll', type: 'montering' },
-  befaring: { navn: 'Befaringssjekkliste', type: 'befaring' },
+  sluttkontroll: { navn: 'Sluttkontroll' },
+  befaring: { navn: 'Befaringssjekkliste' },
 };
 export const MIN_BEGRUNNELSE = 10;
 
 /** Hvilken sjekkliste hører til avtaletypen (når malen er på)? */
-export function slagFor(type, maler) {
-  for (const [slag, s] of Object.entries(SLAG)) if (s.type === type && maler?.[slag]?.aktiv) return slag;
-  return null;
+export function slagFor(type, maler, typer = TYPER) {
+  const slag = typer[type]?.sjekkliste;
+  return slag && SLAG[slag] && maler?.[slag]?.aktiv ? slag : null;
 }
 
 /** En liste som ikke er lagret ennå (fra malen). */
@@ -97,7 +99,7 @@ export function nyId(tekst, brukt) {
   for (let i = 2; ; i++) if (!har.has(`${base}-${i}`)) return `${base}-${i}`;
 }
 
-/** Sjekk av malen før lagring (samme regler som radon.gyldig_mal på serveren). Gir feiltekst eller ''. */
+/** Sjekk av malen før lagring (samme regler som gyldig_mal i firmaskjemaet på serveren). Gir feiltekst eller ''. */
 export function sjekkMal(mal) {
   if (!mal.punkter.length) return 'Malen må ha minst ett punkt.';
   if (mal.punkter.length > 40) return 'Høyst 40 punkter.';

@@ -179,7 +179,7 @@ async function visKunde(id, { stille = false } = {}) {
   const avtLinje = (a) => el('button', { type: 'button', klasse: 'linje', onclick: async () => { const r = await apneAvtale({ avtale: a }); if (r) await visKunde(id); } },
     el('div', {}, el('b', { tekst: `${datoKort(a.start)} ${klokke(a.start)}–${klokke(a.slutt)}` }),
       el('span', { klasse: 'muted' }, el('i', { klasse: 'fargeprikk', stil: { '--c': farge(a.montor_id) } }), `${visningsnavn(medlem(a.montor_id))}${a.ferdig_tid ? ' · ferdig' : ''}`)),
-    typeMerke(a.type, TYPER[a.type].navn));
+    typeMerke(a.type, TYPER[a.type]?.navn ?? a.type));
 
   T.rot.replaceChildren(
     el('button', { type: 'button', klasse: 'tilbake', tekst: '‹ Kunder', onclick: () => { location.hash = 'kunder'; } }),

@@ -2,7 +2,7 @@
 // miniatyrer. Bildene hentes med innlogging og vises fra minnet (blob:), aldri lagret i nettleserens lager.
 import { el, vis as melding, feiltekst, bekreft, ikon } from './ui.js';
 import { hentFil } from './api.js';
-import { S, hentBilder, leggInnBilde, skjulBilde, erPlanlegger, medlem, visningsnavn } from './data.js';
+import { S, kanSe, hentBilder, leggInnBilde, skjulBilde, erPlanlegger, medlem, visningsnavn } from './data.js';
 import { sjekkFil, nyStorrelse, FORSOK, MAKS_BYTES } from './bildelogikk.js';
 import { datoKort, klokke } from './tid.js';
 
@@ -106,6 +106,7 @@ const erMobil = () => matchMedia('(pointer: coarse)').matches;
  * Gir { knapper, apneKamera } – apneKamera() åpner kameraet direkte (Min dag).
  */
 export function bildeKnapper({ kunde, avtale = null, vedLagt, kompakt = false }) {
+  if (!kanSe('bilder')) return { knapper: '', apneKamera: () => {} }; // delen Bilder er av i firmaet
   const status = el('span', { klasse: 'muted liten bildestatus', role: 'status' });
   const lastOpp = async (filer) => {
     const liste = [...filer];
@@ -149,6 +150,7 @@ export function bildeKnapper({ kunde, avtale = null, vedLagt, kompakt = false })
  * Gir elementet; elementet.oppdater() henter på nytt.
  */
 export function bildeBoks({ kunde, avtale = null, kanLeggeInn = false, tittel = 'Bilder', vedEndring = null, skjulTom = false }) {
+  if (!kanSe('bilder')) return Object.assign(el('section', { klasse: 'bildeboks', hidden: true }), { oppdater: () => {} });
   const overskrift = el('h3', { klasse: 'bildetittel', tekst: tittel });
   const rute = el('div', { klasse: 'bilderute' });
   const boks = el('section', { klasse: 'bildeboks', 'data-bildeboks': avtale ?? kunde, hidden: skjulTom }, overskrift, rute);

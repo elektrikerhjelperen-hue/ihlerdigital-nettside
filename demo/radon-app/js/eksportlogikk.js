@@ -1,6 +1,7 @@
 // Rene funksjoner for eksporten: regneark (CSV for norsk Excel), kolonner per type, filnavn og perioder for oversikten.
 // Ingen DOM, ingen nett – testet i test/eksport.test.mjs.
 import { TYPER } from './tid.js';
+import { FIRMA } from './firma.js';
 
 const p2 = (n) => String(n).padStart(2, '0');
 
@@ -55,7 +56,7 @@ export function lesCsv(tekst) {
 }
 
 const navnPa = (liste, id) => liste.find((x) => x.id === id)?.navn ?? id;
-const typeNavn = (t) => TYPER[t]?.navn ?? t ?? '';
+const typeNavn = (t) => TYPER[t]?.navn ?? t ?? ''; // firmaets typer (typer.js), også skjulte
 
 /** Sjekkliste: «Vifta er startet: ja | Rørene …: nei». */
 export function punktTekst(s) {
@@ -71,7 +72,6 @@ export const bildeFil = (b) => `bilder/${b.id}.jpg`;
 export const avvikBildeFil = (v) => `avvik-bilder/${v.id}.jpg`;
 
 const STATUS_TILBUD = { utkast: 'Utkast', sendt: 'Sendt', akseptert: 'Godtatt' };
-const ROLLE = { admin: 'Admin', kontor: 'Kontor', montor: 'Montør' };
 
 /** Kolonnene i hvert regneark. verdi(rad) gir det som står i cella. */
 export const ARK = {
@@ -120,7 +120,7 @@ export const ARK = {
     { navn: 'Skjult', verdi: (r) => tidCsv(r.skjult) },
   ],
   ansatte: [
-    { navn: 'Navn', verdi: (r) => r.navn }, { navn: 'E-post', verdi: (r) => r.epost }, { navn: 'Rolle', verdi: (r) => ROLLE[r.rolle] ?? r.rolle },
+    { navn: 'Navn', verdi: (r) => r.navn }, { navn: 'E-post', verdi: (r) => r.epost }, { navn: 'Rolle', verdi: (r) => r.rolle_navn ?? r.rolle },
     { navn: 'Status', verdi: (r) => r.status }, { navn: 'Opprettet', verdi: (r) => tidCsv(r.opprettet) },
   ],
   prisliste: [
@@ -148,7 +148,7 @@ export function tekstfiler(data) {
   const ant = Object.keys(ARK).map((n) => `${n}: ${(data[n] ?? []).length}`).join('\r\n');
   filer.push({
     navn: 'LES-MEG.txt',
-    tekst: `Eksport fra Radoninspektøren\r\nFirma: ${data.firma?.navn ?? ''}\r\nLaget: ${tidCsv(data.eksportert)}\r\n\r\n`
+    tekst: `Eksport fra ${FIRMA.navn}\r\nFirma: ${data.firma?.navn ?? ''}\r\nLaget: ${tidCsv(data.eksportert)}\r\n\r\n`
       + 'Regnearkene (.csv) åpnes i Excel (semikolon, UTF-8). data.json har alt samlet. Bildene ligger i bilder/ og avvik-bilder/.\r\n'
       + 'Rader med «Slettet» er slettet i appen, men tatt med her.\r\n\r\n'
       + `Antall rader:\r\n${ant}\r\n`,
@@ -156,11 +156,11 @@ export function tekstfiler(data) {
   return filer;
 }
 
-/** «radon-eksport-firmanavn-2026-12-07.zip» (bare a–z, 0–9 og bindestrek). */
+/** «<FIRMA.filnavn>-eksport-firmanavn-2026-12-07.zip» (bare a–z, 0–9 og bindestrek). */
 export function zipNavn(firma, d = new Date()) {
   const slug = String(firma ?? '').toLowerCase().replaceAll('æ', 'ae').replaceAll('ø', 'o').replaceAll('å', 'a')
     .normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'firma';
-  return `radon-eksport-${slug}-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.zip`;
+  return `${FIRMA.filnavn}-eksport-${slug}-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.zip`;
 }
 
 export const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0).replace('.', ',')} MB`;

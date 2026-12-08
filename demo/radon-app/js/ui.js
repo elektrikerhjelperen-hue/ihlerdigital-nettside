@@ -1,4 +1,5 @@
 // Felles hjelpere for skjermen. All tekst fra data settes med textContent (aldri innerHTML).
+import { typeIkon } from './typer.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -30,7 +31,7 @@ const IKONER = {
   tlf: ['M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z'],
   naviger: ['M3 11l18-8-8 18-2-8z'],
   hake: ['M5 12l5 5L20 7'],
-  // Typene i kalenderen (samme navn som i tid.js TYPER)
+  // Ikoner for avtaletypene (firmaoppsettet velger ikon per type: typer.js)
   befaring: ['M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
   maling: ['M4 17a8 8 0 1 1 16 0', 'M12 17l4-5', 'M3 21h18'],
   montering: ['M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z'],
@@ -65,7 +66,7 @@ export function ikon(navn) {
 }
 
 /** Typen (befaring, montering …) som ikon + navn. */
-export const typeMerke = (type, navn) => el('span', { klasse: 'chip typemerke' }, ikon(type), navn);
+export const typeMerke = (type, navn) => el('span', { klasse: 'chip typemerke' }, ikon(typeIkon(type)), navn);
 
 // ---------------------------------------------------------------- melding (toast)
 

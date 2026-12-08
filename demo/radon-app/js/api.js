@@ -1,7 +1,8 @@
-// Kall mot Supabase (Auth og PostgREST-funksjonene radon_*) med fetch – ingen tredjepartsbibliotek.
+// Kall mot Supabase (Auth og PostgREST-funksjonene til firmaet, FIRMA.rpc + navn) med fetch – ingen tredjepartsbibliotek.
 // Innloggingen (tokens) ligger i localStorage, så appen på hjemskjermen ikke krever ny kode hver gang den åpnes.
 // Den varer en arbeidsdag (12 t, Valgt 7.12, kan endres). Aldri kundedata i nettleserens lager.
 import { SERVER } from './config.js';
+import { FIRMA } from './firma.js';
 
 const OKT_NOKKEL = 'ri-okt';
 export const MAKS_OKT_MS = 12 * 60 * 60 * 1000;
@@ -89,14 +90,16 @@ function settOkt(svar) {
   lagre();
 }
 
-export const erTestEpost = (e) => /^ri-[a-z0-9._+-]{1,60}@example\.com$/.test(e);
+// Testkontoer: «<FIRMA.testEpost>…@example.com» (f.eks. «ri-…»).
+const TEST_EPOST = new RegExp(`^${FIRMA.testEpost}[a-z0-9._+-]{1,60}@example\\.com$`); // testEpost er bare a–z, 0–9 og bindestrek
+export const erTestEpost = (e) => TEST_EPOST.test(e);
 
 export async function sendKode(epost) {
   const e = epost.trim().toLowerCase();
   if (SERVER.test) {
     // Testbasen: bare oppdiktede kontoer, fast kode 123456 uten e-post. Ekte adresser sendes aldri dit.
-    if (!erTestEpost(e)) throw new ApiFeil(400, 'test', 'Testen: bruk ri-…@example.com');
-    await raa('POST', '/rest/v1/rpc/radon_test_fast_kode', { kropp: { p_epost: e } });
+    if (!erTestEpost(e)) throw new ApiFeil(400, 'test', `Testen: bruk ${FIRMA.testEpost}…@example.com`);
+    await raa('POST', `/rest/v1/rpc/${FIRMA.rpc}test_fast_kode`, { kropp: { p_epost: e } });
     return;
   }
   // create_user: true – en invitert ansatt får konto første gang. Uten invitasjon slipper ingen inn i noe firma.
@@ -168,11 +171,14 @@ async function kall(metode, sti, kropp) {
   }
 }
 
-export const rpc = (navn, param = {}) => kall('POST', `/rest/v1/rpc/${navn}`, param);
+/** Firmaets serverfunksjon: rpc('kunder') kaller FIRMA.rpc + 'kunder'. */
+export const rpc = (navn, param = {}) => kall('POST', `/rest/v1/rpc/${FIRMA.rpc}${navn}`, param);
+/** Uten innlogging (bare offentlige funksjoner, f.eks. <rpc>utseende). */
+export const rpcUtenInnlogging = (navn, param = {}) => raa('POST', `/rest/v1/rpc/${FIRMA.rpc}${navn}`, { kropp: param });
 
-// ---------------------------------------------------------------- filer (Supabase Storage, bøtta radon)
+// ---------------------------------------------------------------- filer (Supabase Storage, firmaets bøtte, FIRMA.botte)
 
-const BOTTE = 'radon';
+const BOTTE = FIRMA.botte;
 const filSti = (sti) => sti.split('/').map(encodeURIComponent).join('/');
 
 async function filKall(metode, sti, kropp) {

@@ -1,21 +1,22 @@
 // Sluttkontroll (montering) og befaringssjekkliste: dialogen montøren fyller ut, «Ferdig» som krever kontrollen
 // (eller en begrunnelse), og PDF til kunden.
 import { $, el, vis as melding, feiltekst, bekreft, lastNedFil, ikon } from './ui.js';
-import { S, kanPlanlegge, medlem, visningsnavn, hentMaler, hentSjekklister, lagreSjekkliste, fullforSjekkliste, merkFerdig, hentKunde } from './data.js';
+import { kreverSluttkontroll } from './typer.js';
+import { S, kanSe, kanPlanlegge, medlem, visningsnavn, hentMaler, hentSjekklister, lagreSjekkliste, fullforSjekkliste, merkFerdig, hentKunde } from './data.js';
 import { SLAG, slagFor, tomListe, somStier, endringer, flett, ikkeKrysset, sjekkVerdier, gyldigBegrunnelse, MIN_BEGRUNNELSE, pdfData, status } from './sjekklogikk.js';
 import { sjekklistePdf } from './pdf.js';
 import { bildeBoks, kanTaBilde } from './bilder.js';
 import { datoKort, klokke, fullAdresse } from './tid.js';
 
-/** Kan jeg fylle ut lista på avtalen? (radon.kan_fylle) */
+/** Kan jeg fylle ut lista på avtalen? (kan_fylle i firmaskjemaet) */
 const kanFylle = (a) => a.montor_id === S.firma?.medlem_id || kanPlanlegge(a.montor_id);
 
 /**
- * «Ferdig» på en avtale (Min dag og avtaledialogen). Montering: åpner sluttkontrollen først (Ferdig der = avtalen
+ * «Ferdig» på en avtale (Min dag og avtaledialogen). Typer med sluttkontroll: åpner sluttkontrollen først (Ferdig der = avtalen
  * ferdig). Ellers rett til ferdig. Angre ferdig går alltid. Gir true når noe ble endret.
  */
 export async function ferdigKnappTrykket(a) {
-  if (!a.ferdig_tid && a.type === 'montering') {
+  if (!a.ferdig_tid && kreverSluttkontroll(a.type) && kanSe('sjekkliste')) {
     const r = await apneSjekkliste(a, 'sluttkontroll', { ferdig: true });
     return !!r?.ferdig; // bare Lagre = ikke ferdig ennå
   }
@@ -34,6 +35,7 @@ export async function ferdigKnappTrykket(a) {
 
 /** Hvilken sjekkliste (slag) hører til avtalen nå? null = ingen. */
 export async function slagForAvtale(a) {
+  if (!kanSe('sjekkliste')) return null; // delen Sjekkliste er av i firmaet
   return slagFor(a.type, await hentMaler());
 }
 
@@ -216,6 +218,7 @@ const slagNavnFil = (slag) => (slag === 'befaring' ? 'befaring' : 'sluttkontroll
  * Gir elementet; elementet.oppdater() henter på nytt.
  */
 export function sjekklisteBoks(kundeId, avtaler, vedEndring) {
+  if (!kanSe('sjekkliste')) return '';
   const innhold = el('div', { klasse: 'avtliste' });
   const boks = el('section', { klasse: 'sjekklisteboks' }, el('h3', { tekst: 'Sluttkontroller og sjekklister' }), innhold);
   const oppdater = async () => {

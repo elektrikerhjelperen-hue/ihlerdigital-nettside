@@ -1,15 +1,8 @@
 // Rene funksjoner for kalenderen: uker, tider, plassering av avtaler, dobbeltbooking og typer.
 // Ingen DOM, ingen nett – testet i test/tid.test.mjs. Alle datoer i lokal tid (nettleserens tidssone).
 
-// Farge i kalenderen = personen (etappe 2). Typen vises med ikon (ui.js har ikonene med samme navn som typen).
-export const TYPER = Object.freeze({
-  befaring: { navn: 'Befaring', min: 60 },
-  maling: { navn: 'Måling', min: 30 },
-  montering: { navn: 'Montering', min: 240 },
-  kontroll: { navn: 'Kontrollmåling', min: 30 },
-  service: { navn: 'Service', min: 60 },
-});
-export const TYPE_REKKE = ['befaring', 'maling', 'montering', 'kontroll', 'service'];
+// Farge i kalenderen = personen (etappe 2). Typen vises med ikon (typer.js: firmaets typer fra serveren).
+export { TYPER, TYPE_REKKE } from './typer.js';
 
 export const DAG = ['søn', 'man', 'tir', 'ons', 'tor', 'fre', 'lør'];
 export const DAG_LANG = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'];

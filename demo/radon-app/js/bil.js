@@ -3,7 +3,7 @@
 // tale i stedet for skriving, lyd/vibrasjon når noe er registrert, og stor bekreftelse før noe sendes.
 // Valget huskes på enheten (ri-bil i localStorage = bare et flagg, ingen kundedata).
 import { el, vis as melding, feiltekst, erIos, ikon } from './ui.js';
-import { S, hentAvtaler, hentKunder, lagreKunde, hentKunde, lagreTilbud, sendTilbud, kanTilbud, kanSkrive, meldAvvik } from './data.js';
+import { S, hentAvtaler, hentKunder, lagreKunde, hentKunde, lagreTilbud, sendTilbud, kanTilbud, kanSe, kanSkrive, meldAvvik } from './data.js';
 import { dagStart, pluss, klokke, fullAdresse, kartLenke } from './tid.js';
 import { kr, tolkTale, isoIdag, plussDager } from './tilbudlogikk.js';
 import { lastVarer, prisliste, kundeLenke } from './tilbudskjema.js';
@@ -67,6 +67,7 @@ function lyd(ok = true) {
 }
 function lesOpp(tekst) {
   try {
+    if (globalThis.navigator?.webdriver) return; // aldri opplesing under automatiske tester (1227)
     const s = globalThis.speechSynthesis; if (!s) return;
     s.cancel();
     const u = new SpeechSynthesisUtterance(tekst); u.lang = 'nb-NO'; u.rate = 1.05;
@@ -107,7 +108,7 @@ function tegnHjem() {
       : storKnapp({ disabled: true, id: 'bil-ring' }, 'tlf', 'Ring kunde', j ? 'Mangler telefon' : ''),
     kanTilbud() ? storKnapp({ id: 'bil-tilbud', onclick: () => lytt('tilbud') }, 'mikrofon', 'Nytt tilbud', 'Trykk og snakk') : '',
     kanSkrive('kunder') ? storKnapp({ id: 'bil-henvendelse', onclick: () => lytt('henvendelse') }, 'mikrofon', 'Ny henvendelse', 'Trykk og snakk') : '',
-    storKnapp({ id: 'bil-avvik', klasse: 'liten', onclick: () => lytt('avvik') }, 'avvik', 'Meld avvik', 'Trykk og snakk'),
+    kanSe('avvik') ? storKnapp({ id: 'bil-avvik', klasse: 'liten', onclick: () => lytt('avvik') }, 'avvik', 'Meld avvik', 'Trykk og snakk') : '',
     el('button', { type: 'button', klasse: 'bilvanlig', id: 'bil-av', tekst: 'Vanlig visning', onclick: () => { stopp(); settPa(false); B.vanlig?.(); } }));
 }
 

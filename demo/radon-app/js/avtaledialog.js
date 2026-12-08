@@ -1,9 +1,10 @@
 // Dialogen for ny avtale / endre avtale (kunde, type, dag, tid, varighet, montør, notat) med varsel om dobbeltbooking.
 import { $, el, vis, feiltekst, bekreft, erIos, debounce, ikon } from './ui.js';
+import { standardType, arbeidsType, typeIkon } from './typer.js';
 import { TYPER, TYPE_REKKE, isoDag, fraIsoDag, klokke, tilMin, vedMin, minutter, tidsrom, finnKonflikt, varighetTekst, kartLenke, fullAdresse, dagStart, pluss, datoKort, forsteLedige } from './tid.js';
 import { ferdigKnappTrykket, apneSjekkliste, slagForAvtale } from './sjekkliste.js';
 import { bildeBoks, kanTaBilde } from './bilder.js';
-import { S, kanSkrive, erPlanlegger, kanPlanlegge, planbare, medlem, visningsnavn, hentKunder, lagreKunde, hentAvtaler, lagreAvtale, slettAvtale, Dobbeltbooking, tilbudIKalender } from './data.js';
+import { S, erUtforer, kanSkrive, erPlanlegger, kanPlanlegge, planbare, medlem, visningsnavn, hentKunder, lagreKunde, hentAvtaler, lagreAvtale, slettAvtale, Dobbeltbooking, tilbudIKalender } from './data.js';
 
 const VARIGHETER = [15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480];
 
@@ -41,9 +42,9 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
     let resultat = null;
     let kunde = avtale ? { id: avtale.kunde_id, navn: avtale.kunde_navn, adresse: avtale.kunde_adresse, postnr: avtale.kunde_postnr, poststed: avtale.kunde_poststed, telefon: avtale.kunde_telefon } : (forslag.kunde ?? null);
     let nyKunde = null; // { navn } når en ny kunde lages i dialogen
-    let type = avtale?.type ?? forslag.type ?? 'befaring';
+    let type = avtale?.type ?? forslag.type ?? standardType();
     const start0 = avtale?.start ?? forslag.start ?? nesteHeleTime();
-    const varighet0 = avtale ? Math.round((avtale.slutt - avtale.start) / 60000) : (forslag.varighet ?? TYPER[type].min);
+    const varighet0 = avtale ? Math.round((avtale.slutt - avtale.start) / 60000) : (forslag.varighet ?? TYPER[type]?.min ?? 60);
     let varighetRort = !!avtale || !!forslag.varighet;
 
     // ---- felt
@@ -72,14 +73,15 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
     montor.replaceChildren(...liste.map((m) => el('option', { value: m.id, tekst: visningsnavn(m) + (m.status === 'fjernet' ? ' (fjernet)' : ''), selected: m.id === montorId0 })));
     if (!liste.length) montor.append(el('option', { value: '', tekst: 'Ingen å velge' }));
 
-    const tegnTyper = () => typeBoks.replaceChildren(...TYPE_REKKE.map((t) => el('button', {
-      type: 'button', 'aria-pressed': String(t === type), disabled: !skriv,
+    // Firmaets synlige typer; en avtale med en type som senere er skjult, viser sin egen type i tillegg.
+    const tegnTyper = () => typeBoks.replaceChildren(...(TYPE_REKKE.includes(type) || !TYPER[type] ? TYPE_REKKE : [...TYPE_REKKE, type]).map((t) => el('button', {
+      type: 'button', 'aria-pressed': String(t === type), disabled: !skriv, 'data-type': t,
       onclick: () => {
         type = t;
         if (!varighetRort) fyllVarighet(TYPER[t].min);
         tegnTyper(); sjekkKonflikt();
       },
-    }, ikon(t), TYPER[t].navn)));
+    }, ikon(typeIkon(t)), TYPER[t].navn)));
     tegnTyper();
 
     // ---- kunde
@@ -257,15 +259,15 @@ function nesteHeleTime() {
  */
 export async function settOppTilbud(t) {
   const pakke = t.linjer.find((l) => l.slag === 'pakke' && l.avtale_type) ?? t.linjer.find((l) => l.avtale_type) ?? null;
-  const type = pakke?.avtale_type ?? 'montering';
-  const varighet = pakke?.varighet_min ?? TYPER[type].min;
+  const type = pakke?.avtale_type && TYPER[pakke.avtale_type] && !TYPER[pakke.avtale_type].skjult ? pakke.avtale_type : arbeidsType();
+  const varighet = pakke?.varighet_min ?? TYPER[type]?.min ?? 60;
   const folk = planbare();
   const fra = new Date();
   let forslag = null;
   try {
     const avtaler = await hentAvtaler(dagStart(fra), pluss(dagStart(fra), 32));
-    // Montørene først (over alle dager), så de andre.
-    forslag = forsteLedige(avtaler, [folk.filter((m) => m.rolle === 'montor').map((m) => m.id), folk.filter((m) => m.rolle !== 'montor').map((m) => m.id)], varighet, fra);
+    // De som utfører jobbene (rollen planlegger ikke) først, over alle dager, så de andre.
+    forslag = forsteLedige(avtaler, [folk.filter((m) => erUtforer(m)).map((m) => m.id), folk.filter((m) => !erUtforer(m)).map((m) => m.id)], varighet, fra);
   } catch (e) { console.error(e); }
   const kunde = { id: t.kunde_id, navn: t.kunde_navn, adresse: t.kunde_adresse, postnr: t.kunde_postnr, poststed: t.kunde_poststed, telefon: t.kunde_telefon };
   const r = await apneAvtale({

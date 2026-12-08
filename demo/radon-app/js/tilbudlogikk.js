@@ -47,7 +47,7 @@ const STORE = (s) => s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Tolker det som er snakket inn, f.eks. «Kari Nordmann, Fjellveien 12, 1400 Ski, telefon 900 11 222, radonbrønn og to ekstra sugepunkt».
+ * Tolker det som er snakket inn, f.eks. «Kari Nordmann, Fjellveien 12, 1400 Ski, telefon 900 11 222, pakke A og to ekstra punkt».
  * varer = prislisten [{ id, slag, navn, stikkord }]. Gir { kunde: { navn, adresse, postnr, poststed, telefon, epost }, linjer: [{ vare_id, antall }] }
  * (bare det som ble funnet). Én pakke; tillegg så mange som nevnes.
  */

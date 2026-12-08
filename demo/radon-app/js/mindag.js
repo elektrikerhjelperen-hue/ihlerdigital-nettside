@@ -1,7 +1,7 @@
 // Min dag (montør på mobil): egne avtaler for dagen med adresse, Naviger, ring og ferdig-markering.
 import { el, vis as melding, feiltekst, erIos, ikon, gjor, typeMerke } from './ui.js';
 import { TYPER, dagStart, pluss, datoLang, tidsrom, fullAdresse, kartLenke } from './tid.js';
-import { S, hentAvtaler, medlem, visningsnavn, farge, hentMaler } from './data.js';
+import { S, kanSe, hentAvtaler, medlem, visningsnavn, farge, hentMaler } from './data.js';
 import { ferdigKnappTrykket, apneSjekkliste } from './sjekkliste.js';
 import { bildeKnapper, bildeBoks } from './bilder.js';
 import { slagFor } from './sjekklogikk.js';
@@ -54,14 +54,14 @@ function tegn() {
         el('button', { type: 'button', tekst: idag ? 'I dag' : 'Til i dag', onclick: () => { M.dato = dagStart(new Date()); gjor(last); } }),
         el('button', { type: 'button', 'aria-label': 'Neste dag', tekst: '›', onclick: () => bla(1) })),
         el('div', { klasse: 'rad' },
-          el('button', { type: 'button', klasse: 'knapp lys', id: 'mindag-avvik', onclick: () => tilAvvik?.({}) }, ikon('avvik'), 'Meld avvik'),
+          kanSe('avvik') ? el('button', { type: 'button', klasse: 'knapp lys', id: 'mindag-avvik', onclick: () => tilAvvik?.({}) }, ikon('avvik'), 'Meld avvik') : '',
           el('button', { type: 'button', klasse: 'knapp lys', id: 'bil-pa', onclick: () => tilBil?.() }, ikon('bil'), 'Bil-modus')))),
     ...M.avtaler.map(jobbKort));
 }
 
 function jobbKort(a) {
-  const t = TYPER[a.type];
-  const slag = slagFor(a.type, M.maler);
+  const t = TYPER[a.type] ?? { navn: a.type };
+  const slag = kanSe('sjekkliste') ? slagFor(a.type, M.maler) : null;
   // Bildene på jobben: miniatyrer + «Ta bilde» (kamera) rett på kortet.
   const bilder = bildeBoks({ kunde: a.kunde_id, avtale: a.id, tittel: 'Bilder', skjulTom: true });
   const bilde = bildeKnapper({ kunde: a.kunde_id, avtale: a.id, vedLagt: () => bilder.oppdater() });

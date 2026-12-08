@@ -1,17 +1,34 @@
-// Ansatte (bare admin): inviter, rolle, farge, tilgang (Kunder, Tilbud) og innsyn i kollegers kalender, fjern.
-// Innsynet håndheves på serveren (radon.ser i RLS); her velges det bare.
+// Ansatte (rollen har Ansatte = endre): inviter, rolle, farge, tilgang (valgfrie deler) og innsyn i kollegers kalender, fjern.
+// Rollene og hvilke deler som er valgfrie per ansatt, står i firmaoppsettet (serveren). Alt håndheves på serveren.
 import { $, el, vis as melding, feiltekst, bekreft } from './ui.js';
 import { gyldigEpost } from './tid.js';
-import { S, hentMedlemmer, inviter, endreMedlem, fjernMedlem, visningsnavn, hentOppsett } from './data.js';
+import { S, hentMedlemmer, inviter, endreMedlem, fjernMedlem, visningsnavn, hentOppsett, roller, rolle as finnRolle, rolleNavn } from './data.js';
 
-const ROLLER = [['admin', 'Admin'], ['kontor', 'Kontor'], ['montor', 'Montør']];
-const ROLLENAVN = Object.fromEntries(ROLLER);
+/** Navnene på delene (modulene) i kjernen. */
+export const DELNAVN = { kalender: 'Kalender', kunder: 'Kunder', tilbud: 'Tilbud', sjekkliste: 'Sjekklister', bilder: 'Bilder', avvik: 'Avvik', oversikt: 'Oversikt', ansatte: 'Ansatte' };
+const delPa = (d) => S.firma?.oppsett?.moduler?.[d] !== false;
+/** Delene som kan slås av/på per ansatt (valgfrie i minst én synlig rolle, og på i firmaet). */
+const valgbareDeler = () => [...new Set(roller().filter((r) => !r.skjult).flatMap((r) => r.valgfrie ?? []))].filter(delPa);
+/** Har en ansatt med rollen r og valgt tilgang `tilgang` delen d? */
+function harDel(r, d, tilgang) {
+  if (!r) return false;
+  if (r.leder) return true;
+  const n = r.rettigheter?.[d] ?? 'av';
+  if (n === 'av') return false;
+  return (r.valgfrie ?? []).includes(d) ? tilgang.includes(d) : true;
+}
+/** Kan delen velges for rollen (ellers står bryteren fast)? */
+const kanVelges = (r, d) => !!r && !r.leder && (r.valgfrie ?? []).includes(d) && (r.rettigheter?.[d] ?? 'av') !== 'av';
+const serAlleAlltid = (r) => !!r && (r.leder || r.innsyn === 'alle');
 /** Standard tilgang når rollen velges. kalender = ser alle kalendere. */
-const STANDARD = {
-  admin: { kalender: true, kunder: true, tilbud: true },
-  kontor: { kalender: true, kunder: true, tilbud: true },
-  montor: { kalender: false, kunder: false, tilbud: false },
-};
+function standardFor(nokkel) {
+  const st = finnRolle(nokkel)?.standard ?? {};
+  return { kalender: !!st.ser_alle, tilgang: [...(st.tilgang ?? [])] };
+}
+/** Rollen nye ansatte får: den siste synlige rollen som ikke er leder. */
+const standardRolle = () => roller().filter((r) => !r.skjult && !r.leder).at(-1)?.nokkel ?? roller().find((r) => !r.skjult)?.nokkel;
+const rolleValg = (valgt) => roller().filter((r) => !r.skjult || r.nokkel === valgt)
+  .map((r) => el('option', { value: r.nokkel, tekst: r.navn, selected: r.nokkel === valgt }));
 const FARGER = ['#2f5fd0', '#1f8a4c', '#d9601a', '#8a3fc2', '#0f8aa3', '#c2367a', '#a87b00', '#c93636', '#4a4fc9', '#5b8a12'];
 
 let rot = null;
@@ -34,7 +51,7 @@ const navnAv = (id) => visningsnavn(S.medlemmer.find((m) => m.id === id));
 
 /** «Alle» / «Seg selv» / «Seg selv + Jonas, Emilie» */
 export function innsynTekst(m) {
-  if (m.rolle === 'admin' || m.kalender) return 'Alle';
+  if (serAlleAlltid(finnRolle(m.rolle)) || m.kalender) return 'Alle';
   const andre = (m.ser ?? []).filter((id) => S.medlemmer.some((x) => x.id === id && x.status !== 'fjernet')).map(navnAv);
   return andre.length ? `Seg selv + ${andre.join(', ')}` : 'Seg selv';
 }
@@ -53,10 +70,9 @@ function tegn() {
 
 function rad(m) {
   const fjernet = m.status === 'fjernet';
-  const admin = m.rolle === 'admin';
-  const merker = [ROLLENAVN[m.rolle], `Ser: ${innsynTekst(m)}`];
-  if (admin || m.kunder) merker.push('Kunder');
-  if (admin || m.tilbud) merker.push('Tilbud');
+  const r = finnRolle(m.rolle);
+  const merker = [rolleNavn(m.rolle), `Ser: ${innsynTekst(m)}`];
+  for (const d of valgbareDeler()) if (harDel(r, d, m.tilgang ?? [])) merker.push(DELNAVN[d] ?? d);
   return el('div', { klasse: `ansatt${fjernet ? ' fjernet' : ''}`, 'data-epost': m.epost, stil: { '--c': m.farge } },
     el('i', { klasse: 'fargeflate' }),
     el('div', { klasse: 'hvem' },
@@ -79,9 +95,9 @@ function bryter(id, tekst, verdi, { disabled = false, onchange } = {}) {
 function endreDialog(m) {
   const d = $('dialog-skjema');
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
-  const v = { navn: m.navn, rolle: m.rolle, farge: m.farge, kalender: m.kalender, kunder: m.kunder, tilbud: m.tilbud, ser: [...(m.ser ?? [])] };
+  const v = { navn: m.navn, rolle: m.rolle, farge: m.farge, kalender: m.kalender, tilgang: [...(m.tilgang ?? [])], ser: [...(m.ser ?? [])] };
   const navn = el('input', { id: 'e-navn', maxlength: 80, autocomplete: 'off', verdi: m.navn });
-  const rolle = el('select', { id: 'e-rolle', disabled: m.eier }, ...ROLLER.map(([k, t]) => el('option', { value: k, tekst: t, selected: k === m.rolle })));
+  const rolle = el('select', { id: 'e-rolle', disabled: m.eier }, ...rolleValg(m.rolle));
   const fargeBoks = el('div', { klasse: 'fargevalg', role: 'group', 'aria-label': 'Farge' });
   const tilgangBoks = el('div', { klasse: 'tilgangvalg' });
   const innsynBoks = el('div', { klasse: 'tilgangvalg', id: 'e-innsyn' });
@@ -91,10 +107,11 @@ function endreDialog(m) {
     onclick: () => { v.farge = f; tegnFarger(); },
   })));
   const tegnTilgang = () => {
-    const a = v.rolle === 'admin';
-    tilgangBoks.replaceChildren(
-      bryter('e-kunder', 'Kunder', a || v.kunder, { disabled: a, onchange: (e) => { v.kunder = e.target.checked; } }),
-      bryter('e-tilbud', 'Tilbud', a || v.tilbud, { disabled: a, onchange: (e) => { v.tilbud = e.target.checked; } }));
+    const r = finnRolle(v.rolle);
+    const a = serAlleAlltid(r);
+    tilgangBoks.replaceChildren(...valgbareDeler().map((d) => bryter(`e-${d}`, DELNAVN[d] ?? d, harDel(r, d, v.tilgang), {
+      disabled: !kanVelges(r, d), onchange: (e) => { v.tilgang = e.target.checked ? [...v.tilgang, d] : v.tilgang.filter((x) => x !== d); },
+    })));
     const kolleger = S.medlemmer.filter((x) => x.id !== m.id && x.status !== 'fjernet');
     innsynBoks.replaceChildren(
       bryter('e-alle', 'Alle', a || v.kalender, { disabled: a, onchange: (e) => { v.kalender = e.target.checked; tegnTilgang(); } }),
@@ -102,7 +119,7 @@ function endreDialog(m) {
         onchange: (e) => { v.ser = e.target.checked ? [...v.ser, x.id] : v.ser.filter((id) => id !== x.id); },
       }))));
   };
-  rolle.addEventListener('change', (e) => { v.rolle = e.target.value; Object.assign(v, STANDARD[v.rolle]); tegnTilgang(); });
+  rolle.addEventListener('change', (e) => { v.rolle = e.target.value; Object.assign(v, standardFor(v.rolle)); tegnTilgang(); });
   tegnFarger(); tegnTilgang();
 
   const skjema = el('form', {
@@ -112,7 +129,11 @@ function endreDialog(m) {
       v.navn = navn.value.trim();
       if (!v.navn) { feil.textContent = 'Skriv navn.'; feil.hidden = false; return; }
       const endret = {};
-      for (const k of ['navn', 'rolle', 'farge', 'kalender', 'kunder', 'tilbud']) if (v[k] !== m[k]) endret[k] = v[k];
+      for (const k of ['navn', 'rolle', 'farge', 'kalender']) if (v[k] !== m[k]) endret[k] = v[k];
+      // Bare de valgfrie delene den nye rollen faktisk har; sendes alltid når rollen byttes (gamle valg skal ikke henge igjen).
+      const r = finnRolle(v.rolle);
+      const tilgang = [...new Set(v.tilgang)].filter((d) => kanVelges(r, d));
+      if (v.rolle !== m.rolle || tilgang.sort().join() !== (m.tilgang ?? []).filter((d) => kanVelges(r, d)).sort().join()) endret.tilgang = tilgang;
       if ([...v.ser].sort().join() !== [...(m.ser ?? [])].sort().join()) endret.ser = v.ser;
       const knapp = ev.submitter; knapp.disabled = true;
       try {
@@ -151,18 +172,20 @@ function endreDialog(m) {
 function inviterDialog(forrige = null) {
   const d = $('dialog-skjema');
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
-  let rolleV = forrige?.rolle ?? 'montor';
-  const v = forrige ? { kalender: forrige.kalender, kunder: forrige.kunder, tilbud: forrige.tilbud } : { ...STANDARD[rolleV] };
+  let rolleV = forrige && finnRolle(forrige.rolle) && !finnRolle(forrige.rolle).skjult ? forrige.rolle : standardRolle();
+  const v = forrige ? { kalender: forrige.kalender, tilgang: [...(forrige.tilgang ?? [])] } : standardFor(rolleV);
   const boks = el('div', { klasse: 'tilgangvalg' });
   const tegnBrytere = () => {
-    const a = rolleV === 'admin';
+    const r = finnRolle(rolleV);
+    const a = serAlleAlltid(r);
     boks.replaceChildren(
       bryter('i-kalender', 'Ser alle kalendere', a || v.kalender, { disabled: a, onchange: (e) => { v.kalender = e.target.checked; } }),
-      bryter('i-kunder', 'Kunder', a || v.kunder, { disabled: a, onchange: (e) => { v.kunder = e.target.checked; } }),
-      bryter('i-tilbud', 'Tilbud', a || v.tilbud, { disabled: a, onchange: (e) => { v.tilbud = e.target.checked; } }));
+      ...valgbareDeler().map((d) => bryter(`i-${d}`, DELNAVN[d] ?? d, harDel(r, d, v.tilgang), {
+        disabled: !kanVelges(r, d), onchange: (e) => { v.tilgang = e.target.checked ? [...v.tilgang, d] : v.tilgang.filter((x) => x !== d); },
+      })));
   };
-  const rolle = el('select', { id: 'i-rolle', onchange: (e) => { rolleV = e.target.value; Object.assign(v, STANDARD[rolleV]); tegnBrytere(); } },
-    ...ROLLER.map(([k, t]) => el('option', { value: k, tekst: t, selected: k === rolleV })));
+  const rolle = el('select', { id: 'i-rolle', onchange: (e) => { rolleV = e.target.value; Object.assign(v, standardFor(rolleV)); tegnBrytere(); } },
+    ...rolleValg(rolleV));
   tegnBrytere();
   const skjema = el('form', {
     novalidate: true,
@@ -174,7 +197,8 @@ function inviterDialog(forrige = null) {
       if (!gyldigEpost(epost)) { feil.textContent = 'Sjekk e-posten.'; feil.hidden = false; return; }
       const knapp = ev.submitter; knapp.disabled = true;
       try {
-        await inviter({ epost, navn, rolle: rolleV, ...v });
+        const r = finnRolle(rolleV);
+        await inviter({ epost, navn, rolle: rolleV, kalender: !!v.kalender, tilgang: [...new Set(v.tilgang)].filter((d) => kanVelges(r, d)) });
         d.close();
         melding(`${navn} er invitert.`, { ms: 9000 });
         await hentMedlemmer(); tegn();
