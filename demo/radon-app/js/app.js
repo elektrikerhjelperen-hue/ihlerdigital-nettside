@@ -140,6 +140,8 @@ function byggMeny() {
   const liste = S.oppsett.medlemskap;
   $('meny-maler').hidden = !VISNINGER.maler.synlig();
   $('meny-avvik').hidden = !kanSe('avvik');
+  const bk = document.getElementById('bil-knapp');
+  if (bk) bk.hidden = !VISNINGER.mindag.synlig();
   const mr = document.getElementById('meny-regnskap'); // Tripletex: bare når delen er på (G4)
   if (mr) mr.hidden = !S.regnskap?.pa;
   $('meny-firma').hidden = liste.length < 2;
@@ -158,6 +160,8 @@ function kobleMeny() {
   document.addEventListener('click', (e) => { if (!$('meny').contains(e.target)) lukkMeny(); });
   $('logg-ut').addEventListener('click', () => { lukkMeny(); loggUt(); });
   $('meny-bil').addEventListener('click', () => { lukkMeny(); bilModus(true); });
+  const bk = document.getElementById('bil-knapp'); // fast Bil-knapp i toppen (mobil, de som har Min dag)
+  if (bk) { bk.append(ikon('bil'), el('span', { tekst: 'Bil' })); bk.addEventListener('click', () => bilModus(true)); }
   $('meny-maler').addEventListener('click', () => { lukkMeny(); location.hash = 'maler'; });
   document.getElementById('meny-regnskap')?.addEventListener('click', () => { lukkMeny(); gjor(regnskapDialog); });
   $('meny-avvik').addEventListener('click', async () => { lukkMeny(); if (await avvik.meldAvvikDialog() && aktiv === 'avvik') await oppfrisk(); });

@@ -41,8 +41,12 @@ a{color:inherit}
 .faner button:hover{color:#fff}
 .testmerke{background:var(--gul);color:var(--gul-tekst);font-weight:800;font-size:.75rem;padding:5px 10px;border-radius:999px;white-space:nowrap}
 .topp .testmerke{margin-left:auto}
+.topp-bil{display:none;align-items:center;gap:6px;min-height:48px;min-width:48px;padding:0 12px;border:0;border-radius:10px;background:var(--gul);color:var(--gul-tekst);font-weight:800;font-size:.95rem;margin-left:auto}
+.topp-bil .ikon{width:24px;height:24px}
+.topp-bil:not([hidden])~.brukermeny{margin-left:0}
+.testmerke:not([hidden])+.topp-bil{margin-left:0}
 .brukermeny{position:relative;margin-left:auto}
-.testmerke:not([hidden])+.brukermeny{margin-left:0}
+.testmerke:not([hidden])~.brukermeny{margin-left:0}
 .menyknapp{background:#2a2a2a;border:0;color:#fff;border-radius:10px;width:42px;height:42px;display:grid;place-items:center}
 .meny{position:absolute;right:0;top:48px;background:var(--kortflate);color:var(--tekst);border:1px solid var(--linje);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.2);min-width:230px;padding:6px;display:grid;gap:2px;z-index:60}
 .meny button,.meny select{text-align:left;background:none;border:0;padding:11px 12px;border-radius:8px;font-weight:600}
@@ -228,6 +232,10 @@ button.linje:hover{border-color:var(--gra)}
 }
 @media (max-width:760px){
   .faner{display:none}
+  .topp-bil:not([hidden]){display:flex}
+  .topp .merke .logo-under{display:none}
+  .topp .menyknapp{width:48px;height:48px}
+  .topp .testmerke{padding:4px 7px;font-size:.7rem}
   .topp{padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}
   main{padding:12px 12px calc(96px + env(safe-area-inset-bottom))}
   h1{font-size:1.35rem}
