@@ -7,6 +7,7 @@ import { kr, tolkTale, isoIdag, plussDager, status as tilbudStatus, STATUS } fro
 import { fullAdresse } from './tid.js';
 import { tilbudArk, arkData, pdfKnapp } from './tilbudvis.js';
 
+import { stillhetsvakt } from './talestopp.js';
 const SR = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null;
 export const kanLytte = () => !!SR;
 
@@ -76,21 +77,24 @@ function skjema(d, t, { kunde = null, lytt = false }) {
   // ---- tale
   const tale = el('textarea', { id: 't-tale', rows: 2, maxlength: 1000, placeholder: 'Kunde, adresse, telefon, pakke …', 'aria-label': 'Snakk inn eller skriv' });
   const mik = el('button', { type: 'button', klasse: 'knapp gul mik', id: 't-mik' }, ikon('mikrofon'), el('span', { tekst: 'Snakk inn' }));
-  const settMik = (pa) => { mik.classList.toggle('lytter', pa); mik.querySelector('span').textContent = pa ? 'Lytter … trykk for å stoppe' : 'Snakk inn'; };
+  const settMik = (pa) => { mik.classList.toggle('lytter', pa); mik.querySelector('span').textContent = pa ? 'Ferdig – trykk her' : 'Snakk inn'; };
+  const sjekk = el('p', { klasse: 'sjekktale', id: 't-sjekk', role: 'status', hidden: true, tekst: 'Sjekk at dette stemmer' });
   const startLytting = () => {
     if (!SR) { tale.focus(); return; } // ingen talegjenkjenning: tastaturets mikrofon (diktering) i feltet
     if (lytter) { stoppLytting(); settMik(false); return; }
     const r = new SR();
     r.lang = 'nb-NO'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
     const for_ = tale.value.trim();
+    const vakt = stillhetsvakt(r);
     r.onresult = (e) => {
+      vakt.puls();
       let fast = ''; let midl = '';
       for (const res of e.results) (res.isFinal ? (fast += res[0].transcript) : (midl += res[0].transcript));
       tale.value = [for_, fast, midl].filter((s) => s.trim()).join(' ').replace(/\s+/g, ' ');
       if (fast) brukTale(tale.value);
     };
     r.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') melding(e.error === 'not-allowed' ? 'Mikrofonen er ikke tillatt.' : 'Fikk ikke tak i talen.', { feil: true }); };
-    r.onend = () => { if (lytter === r) lytter = null; settMik(false); brukTale(tale.value); };
+    r.onend = () => { vakt.slutt(); if (lytter === r) lytter = null; settMik(false); brukTale(tale.value); if (tale.value.trim()) sjekk.hidden = false; };
     try { r.start(); lytter = r; settMik(true); } catch (e) { console.error(e); tale.focus(); }
   };
   mik.addEventListener('click', startLytting);
@@ -222,6 +226,7 @@ function skjema(d, t, { kunde = null, lytt = false }) {
     el('h2', { tekst: t ? `Tilbud ${t.nummer}` : 'Nytt tilbud' }),
     SERVER.test ? el('span', { klasse: 'testmerke', tekst: 'Test' }) : '',
     el('div', { klasse: 'talefelt' }, mik, tale),
+    sjekk,
     kundeBoks,
     pakker.length ? el('label', { tekst: 'Pakke' }) : '', pakkeBoks,
     tillegg.length ? el('label', { tekst: 'Tillegg' }) : '', tilleggBoks,

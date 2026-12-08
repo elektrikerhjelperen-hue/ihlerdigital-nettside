@@ -1,8 +1,10 @@
-// Bilder per kunde/avtale: ta bilde (mobil) eller last opp (PC), nedskalert og uten posisjon/kamerainfo, vist som
+// Bilder per kunde/avtale/skjema: ta bilde (mobil) eller last opp (PC). G4: originalen lagres uten posisjon/kamerainfo
+// (bildefil.js), med fingeravtrykk (samme bilde to ganger = én fil), store bilder i deler. HEIC o.l. gjøres om til JPEG. Vist som
 // miniatyrer. Bildene hentes med innlogging og vises fra minnet (blob:), aldri lagret i nettleserens lager.
 import { el, vis as melding, feiltekst, bekreft, ikon } from './ui.js';
 import { hentFil } from './api.js';
-import { S, kanSe, hentBilder, leggInnBilde, skjulBilde, erPlanlegger, medlem, visningsnavn } from './data.js';
+import { S, kanSe, hentBilder, hentFotoer, leggInnFoto, skjulFoto, erPlanlegger, medlem, visningsnavn } from './data.js';
+import { filtype } from './bildefil.js';
 import { sjekkFil, nyStorrelse, FORSOK, MAKS_BYTES } from './bildelogikk.js';
 import { datoKort, klokke } from './tid.js';
 
@@ -21,6 +23,16 @@ async function lesBilde(fil) {
   } catch {
     throw new Error('Kunne ikke lese bildet. Ta bildet på nytt, eller bruk JPG eller PNG.');
   } finally { URL.revokeObjectURL(url); }
+}
+
+/** Bytene som skal lagres: originalen (JPEG/PNG, metadata fjernes i leggInnFoto), ellers (HEIC o.l.) en JPEG fra lerretet. */
+export async function lesOriginal(fil) {
+  const feil = sjekkFil(fil);
+  if (feil) throw new Error(feil);
+  const bytes = new Uint8Array(await fil.arrayBuffer());
+  if (filtype(bytes)) return bytes;
+  const { blob } = await nedskaler(fil);
+  return new Uint8Array(await blob.arrayBuffer());
 }
 
 /** Gir { blob (JPEG < 1 MB, uten EXIF), bredde, hoyde }. */
@@ -90,7 +102,7 @@ async function visStort(b, vedEndring) {
         type: 'button', klasse: 'knapp lys', id: 'skjul-bilde', tekst: 'Skjul bildet',
         onclick: async () => {
           if (!await bekreft('Skjule bildet?', 'Bildet forsvinner for alle i firmaet.', 'Skjul', 'Avbryt', { fare: true })) return;
-          try { await skjulBilde(b.id); d.close(); melding('Bildet er skjult.'); vedEndring?.(); } catch (e) { melding(feiltekst(e), { feil: true }); }
+          try { await skjulFoto(b.id); d.close(); melding('Bildet er skjult.'); vedEndring?.(); } catch (e) { melding(feiltekst(e), { feil: true }); }
         },
       }) : '',
       el('button', { type: 'button', klasse: 'knapp gul', tekst: 'Lukk', onclick: () => d.close() })));
@@ -105,7 +117,7 @@ const erMobil = () => matchMedia('(pointer: coarse)').matches;
  * Knappene «Ta bilde» (mobil: kamera) og «Last opp» (flere). Laster opp ett og ett og kaller vedLagt etterpå.
  * Gir { knapper, apneKamera } – apneKamera() åpner kameraet direkte (Min dag).
  */
-export function bildeKnapper({ kunde, avtale = null, vedLagt, kompakt = false }) {
+export function bildeKnapper({ kunde, avtale = null, skjema = null, punkt = null, vedLagt, kompakt = false }) {
   if (!kanSe('bilder')) return { knapper: '', apneKamera: () => {} }; // delen Bilder er av i firmaet
   const status = el('span', { klasse: 'muted liten bildestatus', role: 'status' });
   const lastOpp = async (filer) => {
@@ -116,8 +128,9 @@ export function bildeKnapper({ kunde, avtale = null, vedLagt, kompakt = false })
     for (const [i, fil] of liste.entries()) {
       status.textContent = liste.length > 1 ? `Laster opp ${i + 1} av ${liste.length} …` : 'Laster opp …';
       try {
-        const { blob, bredde, hoyde } = await nedskaler(fil);
-        await leggInnBilde({ kunde, avtale, blob, bredde, hoyde });
+        const bytes = await lesOriginal(fil);
+        await leggInnFoto({ kunde, avtale, skjema, punkt, bytes,
+          vedFramdrift: (a) => { status.textContent = `Laster opp ${liste.length > 1 ? `${i + 1} av ${liste.length} ` : ''}… ${Math.round(a * 100)} %`; } });
         ok++;
       } catch (e) {
         feil.push(e?.status != null ? feiltekst(e) : (e?.message || 'Kunne ikke lagre bildet.'));
@@ -149,23 +162,23 @@ export function bildeKnapper({ kunde, avtale = null, vedLagt, kompakt = false })
  * Boks med «Bilder (n)», miniatyrer og evt. knapper for å legge inn. Henter selv. kanLeggeInn = vis knappene.
  * Gir elementet; elementet.oppdater() henter på nytt.
  */
-export function bildeBoks({ kunde, avtale = null, kanLeggeInn = false, tittel = 'Bilder', vedEndring = null, skjulTom = false }) {
+export function bildeBoks({ kunde, avtale = null, skjema = null, punkt = null, kanLeggeInn = false, tittel = 'Bilder', vedEndring = null, skjulTom = false }) {
   if (!kanSe('bilder')) return Object.assign(el('section', { klasse: 'bildeboks', hidden: true }), { oppdater: () => {} });
   const overskrift = el('h3', { klasse: 'bildetittel', tekst: tittel });
   const rute = el('div', { klasse: 'bilderute' });
-  const boks = el('section', { klasse: 'bildeboks', 'data-bildeboks': avtale ?? kunde, hidden: skjulTom }, overskrift, rute);
+  const boks = el('section', { klasse: 'bildeboks', 'data-bildeboks': skjema ? `${skjema}${punkt ? `/${punkt}` : ''}` : avtale ?? kunde, hidden: skjulTom }, overskrift, rute);
   let nr = 0;
   const oppdater = async () => {
     const mitt = ++nr;
     let rader;
-    try { rader = await hentBilder(avtale ? { avtale } : { kunde }); } catch (e) { rute.replaceChildren(el('p', { klasse: 'muted', tekst: feiltekst(e) })); return; }
+    try { rader = skjema ? (await hentFotoer({ skjema })).filter((b) => (b.punkt_id ?? null) === punkt) : await hentBilder(avtale ? { avtale } : { kunde }); } catch (e) { rute.replaceChildren(el('p', { klasse: 'muted', tekst: feiltekst(e) })); return; }
     if (mitt !== nr) return;
     overskrift.textContent = rader.length ? `${tittel} (${rader.length})` : tittel;
     boks.hidden = skjulTom && !rader.length;
     rute.replaceChildren(...(rader.length ? rader.map((b) => miniatyr(b, (x) => visStort(x, () => { oppdater(); vedEndring?.(); })))
       : [el('p', { klasse: 'muted liten', tekst: 'Ingen bilder ennå.' })]));
   };
-  if (kanLeggeInn) boks.append(bildeKnapper({ kunde, avtale, vedLagt: () => { oppdater(); vedEndring?.(); } }).knapper);
+  if (kanLeggeInn) boks.append(bildeKnapper({ kunde, avtale, skjema, punkt, kompakt: !!punkt, vedLagt: () => { oppdater(); vedEndring?.(); } }).knapper);
   boks.oppdater = oppdater;
   oppdater();
   return boks;

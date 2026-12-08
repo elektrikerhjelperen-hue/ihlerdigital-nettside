@@ -607,3 +607,27 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 :root[data-overskrift=serif] body.bilmodus :is(h1,h2){font-family:inherit;font-weight:900}
 :root[data-tema=mork] :is(.knapp.gul,.bryter button.aktiv,.mfilter button.aktiv,.bunnmeny button.aktiv .ikon,.testmerke){background:var(--paa-sort);border-color:var(--paa-sort);color:#111}
 :root[data-tema=mork] :is(input,select,textarea):focus{outline-color:var(--paa-sort)}
+/* G4: skjema på avtalen, malbygger, Tripletex */
+.skjemaboks{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.skjemaboks h3{margin:0 0 2px;font-size:1rem}
+.skjemaboks select{max-width:280px}
+.skjemarad{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:var(--kortflate);border:1px solid var(--linje);border-radius:10px;padding:10px 12px;min-height:48px;font:inherit;color:inherit;cursor:pointer}
+.skjemarad .navn{flex:1;font-weight:700}
+.skjemarad .ikon{width:18px;height:18px}
+.chip.status-utkast{background:var(--dempet)}
+.chip.status-levert{background:var(--gul-lys,var(--dempet));color:var(--tekst)}
+.chip.status-godkjent{background:var(--gronn-lys);color:var(--gronn)}
+.chip.mangler{background:var(--rod-lys);color:var(--rod)}
+.skjemapunkt{border-bottom:1px solid var(--linje);padding:6px 0}
+.skjemapunkt .bildeboks{margin:4px 0 6px 34px}
+.skjemapunkt .bildeboks .bildetittel{display:none}
+.godkjenning{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.godkjenning h2{margin:0 0 4px}
+.bildevalg{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.skjult-mal{opacity:.6}
+.tripletexboks{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.sjekktale{margin:6px 0;font-weight:700;color:var(--rod)}
+.mik.lytter span{font-size:1.35rem;font-weight:800}
+.bildevalg input{width:22px;height:22px}
+.bildevalg{min-height:44px;font-size:.9rem}
+.skjemapunkt.mangler-bilde{outline:3px solid var(--rod);outline-offset:4px;border-radius:8px}

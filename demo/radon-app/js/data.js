@@ -1,5 +1,7 @@
 // Data fra serveren (firmaets funksjoner i public, FIRMA.rpc + navn; tabellene i firmaets skjema). Bare i minnet.
-import { rpc, ApiFeil, lastOppFil } from './api.js';
+import { rpc, ApiFeil, lastOppFil, lastOppIDelerTil, funksjon } from './api.js';
+import { klargjor, DEL_GRENSE } from './bildefil.js';
+import { FIRMA } from './firma.js';
 import { flettKonflikt, brukEndringer } from './flett.js';
 import { medDatoer } from './tid.js';
 import { settTyper } from './typer.js';
@@ -318,3 +320,61 @@ export async function meldAvvik(forsok, { tekst, kunde = null, avtale = null, bi
 }
 
 export const hentEksport = () => rpc('eksport', { p_firma: F() });
+
+// ---------------------------------------------------------------- bilder (G4): originalen uten metadata, sha256, deler
+/**
+ * Legger inn et bilde (bytes = JPEG/PNG; HEIC o.l. er gjort om i bilder.js). Samme bilde på samme sted to ganger gir samme
+ * rad, og en fil som alt finnes lastes ikke opp på nytt. Gir { id, sti }.
+ */
+export async function leggInnFoto({ kunde, avtale = null, skjema = null, punkt = null, bytes, tekst = '', vedFramdrift }) {
+  const k = await klargjor(bytes);
+  const r = await rpc('ny_foto', { p_firma: F(), p_id: crypto.randomUUID(), p_kunde: kunde, p_avtale: avtale, p_skjema: skjema, p_punkt: punkt,
+    p_sha256: k.sha256, p_type: k.type, p_bredde: k.bredde, p_hoyde: k.hoyde, p_bytes: k.bytes.length, p_tekst: tekst });
+  if (r.klar) return r;
+  const klar = () => rpc('foto_klar', { p_firma: F(), p_id: r.id });
+  try {
+    if (k.bytes.length > DEL_GRENSE) await lastOppIDelerTil(r.sti, k.bytes, k.type, vedFramdrift);
+    else await lastOppFil(r.sti, new Blob([k.bytes], { type: k.type }));
+  } catch (e) {
+    // Fila kan ha kommet fram selv om svaret ble borte (eller lå der fra før): «klar» sjekker størrelsen.
+    try { await klar(); return r; } catch { throw e; }
+  }
+  try { await klar(); } catch { await klar(); }
+  return r;
+}
+export const hentFotoer = ({ kunde = null, avtale = null, skjema = null }) => rpc('fotoer', { p_firma: F(), p_kunde: kunde, p_avtale: avtale, p_skjema: skjema });
+export const skjulFoto = (id) => rpc('skjul_foto', { p_firma: F(), p_id: id });
+
+// ---------------------------------------------------------------- skjema (G4): maler, utfylling, levert, godkjent
+export const hentSkjemamaler = ({ alle = false } = {}) => rpc('skjemamaler', { p_firma: F(), p_alle: alle });
+export const lagreSkjemamal = (gammel, felt) => rpc('lagre_skjemamal', { p_firma: F(), p_id: gammel?.id ?? crypto.randomUUID(), p_felt: felt, p_versjon: gammel?.versjon ?? null });
+export const hentSkjemaer = ({ avtale = null, kunde = null, status = null }) => rpc('skjemaer', { p_firma: F(), p_avtale: avtale, p_kunde: kunde, p_status: status });
+export const hentSkjema = (id) => rpc('skjema', { p_firma: F(), p_id: id });
+export const nyttSkjema = (avtale, mal) => rpc('nytt_skjema', { p_firma: F(), p_id: crypto.randomUUID(), p_avtale: avtale, p_mal: mal });
+/** Lagrer svarene (bare nøklene som sendes). Endret av en annen samtidig: hent fersk og send de samme endringene igjen. */
+export async function lagreSkjema(s, felt) {
+  try {
+    return await rpc('lagre_skjema', { p_firma: F(), p_id: s.id, p_felt: felt, p_versjon: s.versjon });
+  } catch (e) {
+    if (e?.kode !== 'PT409') throw e;
+    const fersk = await hentSkjema(s.id);
+    return rpc('lagre_skjema', { p_firma: F(), p_id: s.id, p_felt: felt, p_versjon: fersk.versjon });
+  }
+}
+export const leverSkjema = (id) => rpc('lever_skjema', { p_firma: F(), p_id: id });
+export const godkjennSkjema = (id) => rpc('godkjenn_skjema', { p_firma: F(), p_id: id });
+export const sendTilbakeSkjema = (id, grunn) => rpc('send_tilbake_skjema', { p_firma: F(), p_id: id, p_grunn: grunn });
+
+// ---------------------------------------------------------------- regnskap (G4): Tripletex, bare når delen er på
+const ttFunksjon = () => `${FIRMA.rpc.replace(/_$/, '')}-tripletex`;
+/** { pa, kan_koble, kan_sende, koblet, selskap } – { pa: false } når delen er av (eller firmaet ikke har den). */
+export async function hentRegnskap() {
+  // Firma uten delen på serveren (eget skjema uten regnskap) eller uten tilgang: ikke spør (ingen 404 i konsollen).
+  if (!(niva('regnskap') >= 1)) { S.regnskap = { pa: false }; return S.regnskap; }
+  try { S.regnskap = (await rpc('regnskap_status', { p_firma: F() })) ?? { pa: false }; } catch { S.regnskap = { pa: false }; }
+  return S.regnskap;
+}
+export const regnskapSendinger = (avtale) => rpc('regnskap_sendinger', { p_firma: F(), p_avtale: avtale });
+export const kobleTilTripletex = () => funksjon(ttFunksjon(), 'start', { firma: F() });
+export const kobleFraTripletex = () => rpc('regnskap_koble_fra', { p_firma: F() });
+export const sendTilTripletex = (avtale) => funksjon(ttFunksjon(), 'send', { firma: F(), avtale });

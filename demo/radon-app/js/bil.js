@@ -13,6 +13,7 @@ const NOKKEL = 'ri-bil';
 export const erPa = () => { try { return localStorage.getItem(NOKKEL) === '1'; } catch { return false; } };
 export function settPa(pa) { try { if (pa) localStorage.setItem(NOKKEL, '1'); else localStorage.removeItem(NOKKEL); } catch { /* */ } }
 
+import { stillhetsvakt } from './talestopp.js';
 const SR = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null;
 const B = { rot: null, steg: 'hjem', jobb: null, nokkel: '', vanlig: null, gang: 0 };
 /** Er brukeren fortsatt på samme sted som da et kall startet? (Avbryt/Vanlig visning/utlogging øker B.gang.) */
@@ -136,12 +137,13 @@ function lytt(hva) {
     el('div', { klasse: 'billytt' }, ikon('mikrofon'), el('h1', { tekst: { tilbud: 'Si tilbudet', henvendelse: 'Si henvendelsen', avvik: 'Si hva som skjedde' }[hva] })),
     el('p', { klasse: 'muted bilhint', tekst: { tilbud: 'Kunde, pakke og tillegg', henvendelse: 'Navn, telefon, adresse og hva det gjelder', avvik: 'Hva skjedde, og hvor' }[hva] }),
     SR ? tekst : felt,
-    storKnapp({ klasse: 'gul', id: 'bil-ferdig', onclick: bruk }, 'hake', 'Ferdig'),
+    storKnapp({ klasse: 'gul', id: 'bil-ferdig', onclick: bruk }, 'hake', SR ? 'Ferdig – trykk her' : 'Ferdig'),
     el('button', { type: 'button', klasse: 'bilvanlig', id: 'bil-avbryt', tekst: 'Avbryt', onclick: avbryt }));
   if (!SR) { felt.focus(); return; }
   const r = new SR();
   r.lang = 'nb-NO'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
-  r.onresult = (e) => { let s = ''; for (const x of e.results) s += x[0].transcript; tekst.textContent = s.replace(/\s+/g, ' ').trim(); };
+  const vakt = stillhetsvakt(r);
+  r.onresult = (e) => { vakt.puls(); let s = ''; for (const x of e.results) s += x[0].transcript; tekst.textContent = s.replace(/\s+/g, ' ').trim(); };
   // Mikrofonen stengt eller talegjenkjenningen virker ikke (f.eks. i hjemskjerm-appen): bytt til feltet (tastaturets diktering).
   const tilFelt = () => { if (medFelt || ferdig) return; medFelt = true; felt.value = tekst.textContent; tekst.replaceWith(felt); felt.focus(); };
   r.onerror = (e) => {
@@ -151,6 +153,7 @@ function lytt(hva) {
     }
   };
   r.onend = () => {
+    vakt.slutt();
     if (lytter !== r) return;
     lytter = null;
     if (ferdig || medFelt) return;
@@ -206,8 +209,9 @@ function oppsummer(kunde, tolket, linjer, tale) {
   const adr = kunde ? fullAdresse(kunde) : fullAdresse(tolket);
   lyd(true);
   skjerm(
-    el('p', { klasse: 'bilover', tekst: kunde ? 'Tilbud til' : 'Tilbud til ny kunde' }),
+    el('p', { klasse: 'bilover', tekst: 'Sjekk at dette stemmer' }),
     el('h1', { klasse: 'biltittel', id: 'bil-kunde', tekst: navn }),
+    kunde ? '' : el('p', { klasse: 'bilunder bilny', tekst: 'Ny kunde' }),
     adr ? el('p', { klasse: 'bilunder', tekst: adr }) : '',
     el('ul', { klasse: 'billinjer', id: 'bil-linjer' }, ...linjer.map((l) => el('li', {}, el('span', { tekst: `${l.antall > 1 ? `${l.antall} × ` : ''}${l.vare.navn}` }), el('b', { tekst: kr(l.antall * l.vare.pris_ore) })))),
     el('p', { klasse: 'bilsum', id: 'bil-sum', tekst: kr(sum) }),
@@ -290,8 +294,9 @@ function henvendelse(kunde, tolket, tale) {
   const navn = kunde?.navn ?? tolket.navn ?? tolket.telefon;
   lyd(true);
   skjerm(
-    el('p', { klasse: 'bilover', tekst: kunde ? 'Henvendelse fra kunde' : 'Henvendelse fra ny kunde' }),
+    el('p', { klasse: 'bilover', tekst: 'Sjekk at dette stemmer' }),
     el('h1', { klasse: 'biltittel', id: 'bil-kunde', tekst: navn }),
+    kunde ? '' : el('p', { klasse: 'bilunder bilny', tekst: 'Ny kunde' }),
     el('p', { klasse: 'bilunder', tekst: kunde ? fullAdresse(kunde) : fullAdresse(tolket) }),
     el('p', { klasse: 'bilunder', tekst: kunde?.telefon || tolket.telefon || '' }),
     el('p', { klasse: 'bilsitat', id: 'bil-sitat', tekst: tale }),
@@ -338,7 +343,7 @@ function visAvvik(tale) {
   const forsok = { id: crypto.randomUUID(), meldt: false };
   lyd(true);
   skjerm(
-    el('p', { klasse: 'bilover', tekst: 'Avvik' }),
+    el('p', { klasse: 'bilover', tekst: 'Sjekk at dette stemmer' }),
     el('p', { klasse: 'bilsitat', id: 'bil-sitat', tekst: tale }),
     storKnapp({ klasse: 'gul', id: 'bil-avvik-send', onclick: (ev) => sendAvvik(ev.currentTarget, forsok, tale) }, 'send', 'Send'),
     storKnapp({ id: 'bil-igjen', onclick: () => lytt('avvik') }, 'mikrofon', 'Si det på nytt'),

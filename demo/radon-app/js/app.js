@@ -3,7 +3,8 @@ import { SERVER } from './config.js';
 import { FIRMA } from './firma.js';
 import { hentOkt, sendKode, bekreftKode, loggUtServer, vedUtlogget, ApiFeil, rpcUtenInnlogging } from './api.js';
 import { brukTema, merke } from './tema.js';
-import { S, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanSkrive, kanTilbud, erLeder, erMontor, visningsnavn, medlem } from './data.js';
+import { regnskapDialog, visTilbakemelding } from './regnskap.js';
+import { S, hentRegnskap, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanSkrive, kanTilbud, erLeder, erMontor, visningsnavn, medlem } from './data.js';
 import { $, el, ikon, vis, feiltekst, gjor } from './ui.js';
 import * as kalender from './kalender.js';
 import * as kunder from './kunder.js';
@@ -139,6 +140,8 @@ function byggMeny() {
   const liste = S.oppsett.medlemskap;
   $('meny-maler').hidden = !VISNINGER.maler.synlig();
   $('meny-avvik').hidden = !kanSe('avvik');
+  const mr = document.getElementById('meny-regnskap'); // Tripletex: bare når delen er på (G4)
+  if (mr) mr.hidden = !S.regnskap?.pa;
   $('meny-firma').hidden = liste.length < 2;
   $('meny-firma').replaceChildren(...liste.map((m) => el('option', { value: m.firma_id, tekst: m.firma_navn, selected: m.firma_id === S.firma.firma_id })));
 }
@@ -156,6 +159,7 @@ function kobleMeny() {
   $('logg-ut').addEventListener('click', () => { lukkMeny(); loggUt(); });
   $('meny-bil').addEventListener('click', () => { lukkMeny(); bilModus(true); });
   $('meny-maler').addEventListener('click', () => { lukkMeny(); location.hash = 'maler'; });
+  document.getElementById('meny-regnskap')?.addEventListener('click', () => { lukkMeny(); gjor(regnskapDialog); });
   $('meny-avvik').addEventListener('click', async () => { lukkMeny(); if (await avvik.meldAvvikDialog() && aktiv === 'avvik') await oppfrisk(); });
   for (const b of document.querySelectorAll('[data-tema-knapp]')) b.addEventListener('click', () => { byttTema(); lukkMeny(); });
   $('meny-firma').addEventListener('change', async (e) => {
@@ -163,7 +167,7 @@ function kobleMeny() {
     lukkMeny();
     for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
     glemBilder(); glemMaler();
-    await gjor(async () => { await hentMedlemmer(); byggMeny(); aktiv = null; await visRute(); });
+    await gjor(async () => { await hentMedlemmer(); await hentRegnskap(); byggMeny(); aktiv = null; await visRute(); });
   });
 }
 
@@ -262,7 +266,7 @@ async function sjekkTilgang() {
     visIngenTilgang();
     return;
   }
-  if (JSON.stringify(S.firma) !== for_) { await hentMedlemmer(); byggMeny(); aktiv = null; await visRute(); }
+  if (JSON.stringify(S.firma) !== for_) { await hentMedlemmer(); await hentRegnskap(); byggMeny(); aktiv = null; await visRute(); }
 }
 
 // ---------------------------------------------------------------- start
@@ -287,6 +291,8 @@ async function start() {
   }
   $('topp').hidden = false;
   await hentMedlemmer();
+  await hentRegnskap();
+  visTilbakemelding(); // tilbake fra Tripletex-innloggingen (#regnskap=…)
   byggMeny();
   aktiv = null;
   await visRute();

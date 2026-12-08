@@ -3,6 +3,7 @@ import { el, vis as melding, feiltekst, erIos, ikon, gjor, typeMerke } from './u
 import { TYPER, dagStart, pluss, datoLang, tidsrom, fullAdresse, kartLenke } from './tid.js';
 import { S, kanSe, hentAvtaler, medlem, visningsnavn, farge, hentMaler } from './data.js';
 import { ferdigKnappTrykket, apneSjekkliste } from './sjekkliste.js';
+import { skjemaBoks } from './skjema.js';
 import { bildeKnapper, bildeBoks } from './bilder.js';
 import { slagFor } from './sjekklogikk.js';
 
@@ -94,6 +95,7 @@ function jobbKort(a) {
         type: 'button', klasse: 'knapp lys hel', 'data-sjekk': a.id,
         onclick: async () => { const r = await apneSjekkliste(a, slag); if (r) await gjor(last); },
       }, ikon('sjekk'), `${a.ferdig_tid ? 'Vis ' : ''}${slag === 'sluttkontroll' ? (a.ferdig_tid ? 'sluttkontroll' : 'Sluttkontroll') : (a.ferdig_tid ? 'sjekkliste' : 'Sjekkliste')}`) : ''),
+    skjemaBoks(a), // G4: skjemaene på jobben (+ Skjema, Lever)
     bilder,
     a.ferdig_tid ? el('div', { klasse: 'angre' }, ferdigKnapp) : '');
 }

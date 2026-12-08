@@ -9,6 +9,7 @@ import { dagStart, pluss, datoKort, klokke } from './tid.js';
 /** Ser alle avvik og lukker dem (Avvik = endre i rollen); ellers bare sine egne. */
 const alleAvvik = () => niva('avvik') === 2;
 
+import { stillhetsvakt } from './talestopp.js';
 const SR = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null;
 let lytter = null;
 function stoppLytting() { try { lytter?.stop(); } catch { /* */ } lytter = null; }
@@ -56,20 +57,21 @@ export async function meldAvvikDialog({ kunde = null, kundeNavn = '', avtale = n
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
   const send = el('button', { type: 'submit', klasse: 'knapp gul', id: 'avvik-send' }, ikon('send'), 'Send');
   const mik = SR ? el('button', { type: 'button', klasse: 'knapp lys mik', id: 'avvik-mik', 'aria-label': 'Snakk inn' }, ikon('mikrofon'), el('span', { tekst: 'Snakk' })) : '';
-  const settMik = (pa) => { if (!mik) return; mik.classList.toggle('lytter', pa); mik.querySelector('span').textContent = pa ? 'Stopp' : 'Snakk'; };
+  const settMik = (pa) => { if (!mik) return; mik.classList.toggle('lytter', pa); mik.querySelector('span').textContent = pa ? 'Ferdig – trykk her' : 'Snakk'; };
   if (mik) {
     mik.addEventListener('click', () => {
       if (lytter) { stoppLytting(); settMik(false); return; }
       const r = new SR();
       r.lang = 'nb-NO'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
       const for_ = tekst.value.trim();
-      r.onresult = (e) => { let s = ''; for (const x of e.results) s += x[0].transcript; tekst.value = [for_, s].filter((x) => x.trim()).join(' ').replace(/\s+/g, ' '); };
+      const vakt = stillhetsvakt(r);
+      r.onresult = (e) => { vakt.puls(); let s = ''; for (const x of e.results) s += x[0].transcript; tekst.value = [for_, s].filter((x) => x.trim()).join(' ').replace(/\s+/g, ' '); };
       r.onerror = (e) => {
         if (e.error === 'no-speech' || e.error === 'aborted') return;
         melding(e.error === 'not-allowed' ? 'Mikrofonen er ikke tillatt. Skriv i feltet.' : 'Fikk ikke tak i talen. Skriv i feltet.', { feil: true });
         tekst.focus();
       };
-      r.onend = () => { if (lytter === r) lytter = null; settMik(false); };
+      r.onend = () => { vakt.slutt(); if (lytter === r) lytter = null; settMik(false); };
       try { r.start(); lytter = r; settMik(true); } catch { tekst.focus(); }
     });
   }

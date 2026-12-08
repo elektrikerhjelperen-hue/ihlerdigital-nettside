@@ -227,3 +227,29 @@ async function filKall(metode, sti, kropp) {
 export const lastOppFil = (sti, blob) => filKall('POST', sti, blob);
 /** Henter fila som Blob (bare med innlogging). */
 export async function hentFil(sti) { return (await filKall('GET', sti)).blob(); }
+
+/** Stort bilde (over 5 MB) i deler (TUS): tåler brudd og fortsetter der det stoppet. Gir { finnes } når fila alt lå der. */
+export async function lastOppIDelerTil(sti, bytes, type, vedFramdrift) {
+  const { lastOppIDeler } = await import('./tus.js');
+  return lastOppIDeler({ url: SERVER.url, apikey: SERVER.key, token: await gyldigToken(), botte: BOTTE, sti, bytes, type, vedFramdrift });
+}
+
+/** POST til firmaets serverfunksjon (Edge Function), f.eks. funksjon('grunnmur-tripletex', 'send', {…}). */
+export async function funksjon(navn, sti, kropp) {
+  if (!/^[a-z0-9-]+$/.test(navn) || !/^[a-z]+$/.test(sti)) throw new ApiFeil(400, 'ugyldig', 'Ugyldig kall');
+  const token = await gyldigToken();
+  let r;
+  try {
+    r = await fetch(`${SERVER.url}/functions/v1/${navn}/${sti}`, {
+      method: 'POST',
+      headers: { apikey: SERVER.key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(kropp), credentials: 'omit', cache: 'no-store',
+    });
+  } catch {
+    throw new ApiFeil(0, 'nett', 'Får ikke kontakt med serveren. Sjekk nettet.');
+  }
+  let d = {};
+  try { d = await r.json(); } catch { /* */ }
+  if (!r.ok) throw new ApiFeil(r.status, d.feil ?? null, d.melding ?? `Serveren svarte ${r.status}`);
+  return d;
+}

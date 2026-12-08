@@ -4,6 +4,8 @@ import { standardType, arbeidsType, typeIkon } from './typer.js';
 import { TYPER, TYPE_REKKE, isoDag, fraIsoDag, klokke, tilMin, vedMin, minutter, tidsrom, finnKonflikt, varighetTekst, kartLenke, fullAdresse, dagStart, pluss, datoKort, forslagForTilbud } from './tid.js';
 import { ferdigKnappTrykket, apneSjekkliste, slagForAvtale } from './sjekkliste.js';
 import { bildeBoks, kanTaBilde } from './bilder.js';
+import { skjemaBoks } from './skjema.js';
+import { tripletexKnapp } from './regnskap.js';
 import { S, erUtforer, kanSkrive, erPlanlegger, kanPlanlegge, planbare, medlem, visningsnavn, hentKunder, lagreKunde, hentAvtaler, lagreAvtale, slettAvtale, Dobbeltbooking, tilbudIKalender } from './data.js';
 
 const VARIGHETER = [15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480];
@@ -164,7 +166,8 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
     }
     // Bilder og sjekkliste på avtalen (etappe 3).
     const dokumentasjon = avtale ? el('div', { klasse: 'avtaledok' },
-      bildeBoks({ kunde: avtale.kunde_id, avtale: avtale.id, kanLeggeInn: kanTaBilde(avtale, kanPlanlegge) })) : '';
+      bildeBoks({ kunde: avtale.kunde_id, avtale: avtale.id, kanLeggeInn: kanTaBilde(avtale, kanPlanlegge) }),
+      skjemaBoks(avtale), tripletexKnapp(avtale)) : '';
     if (avtale) {
       slagForAvtale(avtale).then((slag) => {
         if (!slag || !dokumentasjon.isConnected) return;

@@ -1,7 +1,9 @@
 // Sjekklister (admin): firmaets mal for sluttkontrollen og befaringssjekklisten. Punkter (avkrysning) og felt (tall/tekst).
+// G4: «Til godkjenning» (leverte skjema) og «Egne skjemaer» – firmaets egne maler med ja/nei, tall, tekst og «bilde påkrevd».
 // Endringer gjelder nye lister; utfylte kontroller beholder punktene de ble fylt ut med.
 import { el, vis as melding, feiltekst, bekreft } from './ui.js';
-import { hentMaler, lagreMal } from './data.js';
+import { hentMaler, lagreMal, hentSkjemamaler, lagreSkjemamal } from './data.js';
+import { tilGodkjenning } from './skjema.js';
 import { SLAG, nyId, sjekkMal } from './sjekklogikk.js';
 import { klone, lik } from './flett.js';
 
@@ -12,9 +14,87 @@ export async function vis(rot) {
   M.rot = rot;
   const maler = await hentMaler({ fersk: true });
   if (!M.rot) return;
+  let egne = null;
+  try { egne = (await hentSkjemamaler({ alle: true })).filter((m) => !m.slag); } catch { /* firmaet har ikke skjema-delen på serveren ennå */ }
+  const godkjenning = egne ? await tilGodkjenning(() => vis(M.rot)) : '';
+  if (!M.rot) return;
   rot.replaceChildren(
     el('div', { klasse: 'sidehode' }, el('h1', { tekst: 'Sjekklister' })),
-    el('div', { klasse: 'malgrid' }, ...Object.keys(SLAG).map((slag) => malKort(slag, maler[slag]))));
+    godkjenning,
+    el('div', { klasse: 'malgrid' }, ...Object.keys(SLAG).map((slag) => malKort(slag, maler[slag]))),
+    egne ? el('div', { klasse: 'sidehode' }, el('h2', { tekst: 'Egne skjemaer' }),
+      el('button', { type: 'button', klasse: 'knapp gul', 'data-nytt-skjema': '', tekst: '+ Nytt skjema',
+        onclick: (ev) => { const k = skjemaKort(null); ev.currentTarget.closest('.sidehode').after(k); k.querySelector('input')?.focus(); } })) : '',
+    egne ? el('div', { klasse: 'malgrid' }, ...egne.map((m) => skjemaKort(m))) : '');
+}
+
+/** Ett eget skjema (mal): navn, spørsmål (ja/nei, «bilde påkrevd»), felt (tall/tekst), på/av og skjul. */
+function skjemaKort(grunnlag) {
+  const mal = klone(grunnlag ?? { navn: '', aktiv: true, punkter: [{ id: 'punkt-1', tekst: '' }], felt: [] });
+  const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+  const punktListe = el('div', { klasse: 'malliste' });
+  const feltListe = el('div', { klasse: 'malliste' });
+  const kort = el('form', { klasse: `kort malkort${grunnlag?.skjult ? ' skjult-mal' : ''}`, 'data-skjemamal': grunnlag?.id ?? 'ny', novalidate: true });
+  const tegnPunkter = () => punktListe.replaceChildren(...mal.punkter.map((p, i) => el('div', { klasse: 'malrad' },
+    el('input', { verdi: p.tekst, maxlength: 200, 'aria-label': `Spørsmål ${i + 1}`, 'data-malpunkt': i, oninput: (e) => { p.tekst = e.target.value; } }),
+    el('label', { klasse: 'liten bildevalg' },
+      el('input', { type: 'checkbox', 'data-bilde-pakrevd': i, checked: p.bilde === true, onchange: (e) => { if (e.target.checked) p.bilde = true; else delete p.bilde; } }),
+      ' Bilde påkrevd'),
+    el('button', { type: 'button', klasse: 'knapp lys liten-knapp', 'aria-label': 'Flytt opp', tekst: '↑', disabled: i === 0, onclick: () => { [mal.punkter[i - 1], mal.punkter[i]] = [mal.punkter[i], mal.punkter[i - 1]]; tegnPunkter(); } }),
+    el('button', { type: 'button', klasse: 'knapp lys liten-knapp', 'aria-label': 'Fjern spørsmålet', tekst: '×', onclick: () => { mal.punkter.splice(i, 1); tegnPunkter(); } }))));
+  const tegnFelt = () => feltListe.replaceChildren(...mal.felt.map((f, i) => el('div', { klasse: 'malrad feltrad' },
+    el('input', { verdi: f.navn, maxlength: 60, 'aria-label': `Felt ${i + 1}`, 'data-malfelt': i, oninput: (e) => { f.navn = e.target.value; } }),
+    el('input', { verdi: f.enhet ?? '', maxlength: 12, klasse: 'enhet', placeholder: 'Enhet', 'aria-label': 'Enhet', oninput: (e) => { f.enhet = e.target.value; } }),
+    el('select', { 'aria-label': 'Type', onchange: (e) => { f.type = e.target.value; } },
+      el('option', { value: 'tall', tekst: 'Tall', selected: f.type === 'tall' }), el('option', { value: 'tekst', tekst: 'Tekst', selected: f.type === 'tekst' })),
+    el('button', { type: 'button', klasse: 'knapp lys liten-knapp', 'aria-label': 'Fjern feltet', tekst: '×', onclick: () => { mal.felt.splice(i, 1); tegnFelt(); } }))));
+  tegnPunkter(); tegnFelt();
+  const navn = el('input', { verdi: mal.navn, maxlength: 60, id: `sm-navn-${grunnlag?.id ?? 'ny'}`, 'data-skjemanavn': '', placeholder: 'F.eks. Kontroll av anlegg', oninput: (e) => { mal.navn = e.target.value; } });
+  const aktiv = el('input', { type: 'checkbox', id: `sm-aktiv-${grunnlag?.id ?? 'ny'}`, checked: mal.aktiv !== false, onchange: (e) => { mal.aktiv = e.target.checked; } });
+  const lagre = async (felt, melding_) => {
+    const ny = await lagreSkjemamal(grunnlag, felt);
+    melding(melding_);
+    if (grunnlag) Object.assign(grunnlag, ny);
+    await vis(M.rot);
+  };
+  kort.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    feil.hidden = true;
+    mal.navn = mal.navn.trim();
+    for (const p of mal.punkter) p.tekst = p.tekst.trim();
+    for (const f of mal.felt) { f.navn = f.navn.trim(); f.enhet = (f.enhet ?? '').trim(); }
+    const m = !mal.navn ? 'Skriv et navn på skjemaet.' : sjekkMal(mal);
+    if (m) { feil.textContent = m; feil.hidden = false; return; }
+    const felt = grunnlag ? Object.fromEntries(['navn', 'aktiv', 'punkter', 'felt'].filter((k) => !lik(mal[k], grunnlag[k])).map((k) => [k, mal[k]]))
+      : { navn: mal.navn, aktiv: mal.aktiv !== false, punkter: mal.punkter, felt: mal.felt };
+    if (!Object.keys(felt).length) { melding('Ingen endringer.'); return; }
+    const k = ev.submitter; k.disabled = true;
+    try { await lagre(felt, grunnlag ? 'Lagret. Gjelder nye skjema – de som er fylt ut, er uendret.' : 'Skjemaet er laget.'); } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { k.disabled = false; }
+  });
+  kort.append(
+    el('label', { for: navn.id, tekst: 'Navn' }), navn,
+    el('label', { klasse: 'sjekkpunkt', for: aktiv.id }, aktiv, el('span', { tekst: 'I bruk (kan velges på avtaler)' })),
+    el('h3', { tekst: 'Spørsmål (ja/nei)' }), punktListe,
+    el('button', {
+      type: 'button', klasse: 'knapp lys', 'data-nytt-sporsmal': '', tekst: '+ Spørsmål',
+      onclick: () => { mal.punkter.push({ id: nyId(`punkt-${mal.punkter.length + 1}`, mal.punkter.map((p) => p.id)), tekst: '' }); tegnPunkter(); punktListe.querySelector('.malrad:last-child input')?.focus(); },
+    }),
+    el('h3', { tekst: 'Felt (tall og tekst)' }), feltListe,
+    el('button', {
+      type: 'button', klasse: 'knapp lys', tekst: '+ Felt',
+      onclick: () => { mal.felt.push({ id: nyId(`felt-${mal.felt.length + 1}`, mal.felt.map((f) => f.id)), navn: '', enhet: '', type: 'tall' }); tegnFelt(); feltListe.querySelector('.malrad:last-child input')?.focus(); },
+    }),
+    feil,
+    el('div', { klasse: 'handlinger' },
+      el('button', { type: 'submit', klasse: 'knapp gul', 'data-lagre-skjemamal': grunnlag?.id ?? 'ny', tekst: 'Lagre' }),
+      grunnlag ? el('button', {
+        type: 'button', klasse: 'knapp lys', tekst: grunnlag.skjult ? 'Vis igjen' : 'Skjul',
+        onclick: async () => {
+          if (!grunnlag.skjult && !await bekreft('Skjule skjemaet?', 'Det kan ikke velges på nye avtaler. Skjema som er fylt ut, blir stående.', 'Skjul', 'Avbryt')) return;
+          try { await lagre({ skjult: !grunnlag.skjult }, grunnlag.skjult ? 'Skjemaet vises igjen.' : 'Skjemaet er skjult.'); } catch (e) { melding(feiltekst(e), { feil: true }); }
+        },
+      }) : el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Avbryt', onclick: () => kort.remove() })));
+  return kort;
 }
 
 function malKort(slag, grunnlag) {

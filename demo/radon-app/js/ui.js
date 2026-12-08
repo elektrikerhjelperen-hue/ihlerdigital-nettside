@@ -90,7 +90,8 @@ export function feiltekst(e) {
   if (e?.kode === 'PT409' && e?.message === 'dobbeltbooking') return 'Montøren er opptatt da.';
   if (e?.kode === 'P0002') return 'Finnes ikke lenger (slettet av en annen?).';
   if (e?.kode === '23505') return 'Finnes allerede.';
-  if (e?.kode === '23514') return 'Sjekk feltene.';
+  // Våre egne meldinger (norske) vises; Postgres sine egne (engelske) blir «Sjekk feltene».
+  if (e?.kode === '23514') return !e?.message || /violates|new row|check constraint/i.test(e.message) ? 'Sjekk feltene.' : e.message + (/[.!?»]$/.test(e.message) ? '' : '.');
   const t = e?.message || 'Noe gikk galt.';
   return t[0].toUpperCase() + t.slice(1);
 }
