@@ -13,8 +13,7 @@ h2{font-size:1.3rem;margin:2.2em 0 .7em}
 .liste{padding-left:1.2em;max-width:52em}.liste li{margin:.45em 0}
 .galleri{display:grid;gap:18px}
 .galleri.pc{grid-template-columns:1fr}
-@media (min-width:900px){.galleri.pc{grid-template-columns:1fr 1fr}}
-.galleri.mobil{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.galleri.mobil{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 figure{margin:0;background:var(--kort);border:1px solid var(--linje);border-radius:14px;overflow:hidden}
 figure img{width:100%;height:auto;display:block}
 figcaption{padding:10px 12px;font-size:.92rem;color:var(--dempet)}
