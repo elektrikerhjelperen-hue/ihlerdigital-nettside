@@ -52,6 +52,7 @@ p{margin:0 0 1em}
   linear-gradient(var(--s3) 0 0) calc(var(--p)*2) 0/var(--b) 100% no-repeat,
   linear-gradient(var(--s4) 0 0) calc(var(--p)*3) 0/var(--b) 100% no-repeat,
   linear-gradient(var(--s5a) 50%,var(--s5b) 0) calc(var(--p)*4) var(--fase,0px)/var(--b) calc(var(--d)*2) repeat-y}
+.f>.led::before,.f>.led::after{top:-1px}
 /* Uten strøm: svak. Med strøm: full farge ned til --ulyst fra bunnen (settes av skript.js; uten skript er alt tent). */
 .led::before,.f-klemme::before{opacity:.22}
 .led::after,.f-klemme::after{clip-path:inset(0 0 var(--ulyst,0px) 0)}
@@ -120,7 +121,7 @@ p{margin:0 0 1em}
 /* Fargede bånd går helt ut til kantene, mens innholdet holder seg i arket */
 .f-skredder,.f-mork,.f-gul{background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(-1px -100vmax)}
 
-.f>.f-helt{padding-block:clamp(36px,7vw,96px) var(--luft);display:flex;flex-direction:column;gap:clamp(20px,2.4vw,32px)}
+.f>.f-helt{padding-block:clamp(36px,7vw,96px) calc(var(--luft)*.4);display:flex;flex-direction:column;gap:clamp(20px,2.4vw,32px)}
 .f-helt h1{font:800 15.5vw/.9 var(--stor);letter-spacing:.005em;text-transform:uppercase;text-wrap:wrap}
 .f-helt h1 span{display:block}
 @media (min-width:560px){.f-helt h1{font-size:min(11vw,9.75rem);text-wrap:balance}.f-helt h1 span{display:inline}}
@@ -203,14 +204,14 @@ p{margin:0 0 1em}
 .nb{white-space:nowrap}
 .f-punkter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:20px 32px}
 .f-punkter li{position:relative;padding-left:28px}
-.f-punkter li::before{content:"";position:absolute;left:0;top:.28em;width:15px;height:15px;border:2px solid var(--blekk);border-radius:2px;transition:background-color .3s,border-color .3s}
+.f-punkter li::before{content:"";position:absolute;left:2px;top:.42em;width:11px;height:11px;background:var(--l3);border-radius:1px;transition:background-color .3s,transform .3s}
 .f-punkter h3{font-size:1.0625rem;line-height:1.4}
 .f-punkter p{color:var(--vent2)}
 /* Punktet fylles når besøkeren har prøvd det i miniutgaven (v-… settes av skript.js så det blir stående) */
 .f-skredder:has(.bytt input:not(#f-std):checked) :is(.p-utseende,.p-skjema,.p-ord,.p-egen)::before,
 .f-skredder:has(#r-larling:checked) .p-rolle::before,
 .f-skredder:has(#m-ai:checked,#m-pos:checked,#m-kal:not(:checked),#m-kun:not(:checked),#m-til:not(:checked),#m-skj:not(:checked)) .p-deler::before,
-.v-utseende .p-utseende::before,.v-skjema .p-skjema::before,.v-ord .p-ord::before,.v-egen .p-egen::before,.v-rolle .p-rolle::before,.v-deler .p-deler::before{background:var(--pe-gronn);border-color:var(--pe-gronn)}
+.v-utseende .p-utseende::before,.v-skjema .p-skjema::before,.v-ord .p-ord::before,.v-egen .p-egen::before,.v-rolle .p-rolle::before,.v-deler .p-deler::before{background:var(--pe-gronn);transform:scale(1.25)}
 @media (min-width:1120px){
   .f>.f-skredder{display:grid;grid-template-columns:minmax(0,1fr) min(33.75rem,52%);column-gap:56px;grid-template-areas:"hode felt" "bytt felt" "punkter felt";grid-template-rows:auto auto 1fr;align-items:start}
   .f-skredder .f-hode{grid-area:hode}.bytt{grid-area:bytt}.f .f-punkter{grid-area:punkter;margin-top:40px}
@@ -250,7 +251,7 @@ p{margin:0 0 1em}
 
 /* 06: kontakt. Alle fem ledere svinger inn i knappen. */
 .f>.f-kontakt{position:relative;clip-path:inset(0 -100vmax);display:flex;flex-direction:column;gap:16px;align-items:flex-start}
-.f-kontakt-tekst{max-width:34em;font-size:1.0625rem}
+.f-kontakt-tekst{max-width:34em;font-size:clamp(1.0625rem,1.5vw,1.3125rem)}
 @media (min-width:820px){.f .f-kontakt h2{font-size:min(8.6vw,7rem);line-height:.92}}
 .f-klemme{position:relative;display:flex;margin-top:24px!important;--sm:calc(var(--sr) + var(--p)*2)}
 .f-klemme::before,.f-klemme::after{left:calc(var(--x) - var(--inn));top:auto;bottom:calc(50% + var(--sm));height:400vh}

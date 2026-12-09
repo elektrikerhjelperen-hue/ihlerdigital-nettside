@@ -123,7 +123,7 @@ const SVING = sving('sving-liten', { x: 16, b: 3, p: 5, inn: 54, r: 6 }) + sving
 
 const forside = HODE({ tittel: 'Ihler Digital – prosjekteringsverktøy for håndverksbedrifter', beskrivelse: 'Kalender, kunder, tilbud og skjema i én app og én nettside, satt opp med firmaets logo, skjemaer og måte å jobbe på. Ihler Digital, Ål i Hallingdal.', klasse: 'hjem', stil: MINI_CSS }) + `<main id="innhold" class="f ark">
 <section class="f-helt led" aria-labelledby="h1">
-<p class="etikett">Prosjekteringsverktøy · app og nett</p>
+<p class="etikett">Prosjekteringsverktøy <span class="nb">· app og nett</span></p>
 <h1 id="h1"><span>Verktøyet</span> <span>firmaet ditt</span> <span>mangler</span></h1>
 <div class="f-helt-rad">
 <p class="f-ingress">Kalender, kunder, tilbud og skjema i én app og én nettside. Vi setter det opp med deres logo, deres skjemaer og deres måte å jobbe på.</p>
