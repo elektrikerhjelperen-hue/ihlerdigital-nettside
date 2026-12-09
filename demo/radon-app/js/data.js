@@ -117,6 +117,15 @@ export async function lagreKunde(grunnlag, verdier) {
 
 export const slettKunde = (id) => rpc('slett_kunde', { p_firma: F(), p_id: id });
 
+// ---------------------------------------------------------------- kundenotater (jobb 1285)
+/** Notatene til kunden, nyeste først: { id, tekst, navn (hvem), opprettet, versjon, egen, kan_endre }. */
+export const hentKundenotater = (kunde) => rpc('kundenotater', { p_firma: F(), p_kunde: kunde });
+/** Nytt notat (versjon null; samme id to ganger gir ett notat) eller retting. tid = når det ble sagt (kø uten nett). */
+export const lagreKundenotat = ({ id = crypto.randomUUID(), kunde, tekst, versjon = null, tid = null }) => rpc('lagre_kundenotat', {
+  p_firma: F(), p_id: id, p_kunde: kunde, p_tekst: tekst, p_versjon: versjon, p_tid: tid,
+});
+export const slettKundenotat = (id) => rpc('slett_kundenotat', { p_firma: F(), p_id: id });
+
 // ---------------------------------------------------------------- avtaler
 
 export async function hentAvtaler(fra, til, { kunde = null, bareMine = false } = {}) {
@@ -319,7 +328,12 @@ export async function meldAvvik(forsok, { tekst, kunde = null, avtale = null, bi
   return v;
 }
 
-export const hentEksport = () => rpc('eksport', { p_firma: F() });
+export async function hentEksport() {
+  const data = await rpc('eksport', { p_firma: F() });
+  // Kundenotater (jobb 1285): egen funksjon, så en server uten den (eldre utlegg) fortsatt gir en eksport.
+  data.kundenotater = await rpc('eksport_kundenotater', { p_firma: F() }).catch(() => []);
+  return data;
+}
 
 // ---------------------------------------------------------------- bilder (G4): originalen uten metadata, sha256, deler
 /**

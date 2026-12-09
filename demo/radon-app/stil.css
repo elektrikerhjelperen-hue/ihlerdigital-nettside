@@ -666,3 +666,23 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 .claude-under{margin-top:18px}
 .claude-kobling{justify-content:space-between;border-bottom:1px solid var(--linje);padding:6px 0}
 .claude-adresse{font-size:.78rem;word-break:break-all;background:var(--dempet);border-radius:8px;padding:6px 8px;flex:1}
+
+/* Kundenotater (jobb 1285) */
+.notatkort{margin-top:14px}
+.notatboks h2{margin:0 0 10px}
+.notatpanel{display:grid;gap:8px;margin:10px 0}
+.notatpanel textarea{min-height:110px;font-size:1.05rem}
+.notatliste{display:grid;gap:8px;margin-top:12px}
+.notat{background:var(--kortflate);border:1px solid var(--linje);border-radius:12px;padding:12px 14px;display:grid;gap:6px}
+.notathode{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.notattekst{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.02rem}
+.notathandling{display:flex;gap:8px}
+.notathandling .knapp{min-height:44px}
+
+/* Notat + Meld avvik side om side (jobb 1285): de store knappene over beholder høyden */
+.bilrad{display:flex;gap:12px;flex:0 0 auto}
+.bilrad .bilknapp{flex:1 1 0;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;min-height:92px;padding:10px 16px}
+.bilrad .bilknapp .ikon{width:34px;height:34px}
+.bilrad .bilknapp b{font-size:1.4rem}
+.bilrad .bilknapp small{font-size:.95rem;-webkit-line-clamp:1}
+@media (max-height:760px){.bilrad .bilknapp{flex-direction:row;align-items:center;min-height:64px;padding:8px 12px;gap:10px}.bilrad .bilknapp small{display:none}.bilrad .bilknapp b{font-size:1.25rem}.bilrad .bilknapp .ikon{width:30px;height:30px}}

@@ -7,6 +7,7 @@ import { S, hentAvtaler, hentKunder, lagreKunde, hentKunde, lagreTilbud, sendTil
 import { dagStart, pluss, klokke, fullAdresse, kartLenke } from './tid.js';
 import { kr, tolkTale, isoIdag, plussDager } from './tilbudlogikk.js';
 import { lastVarer, prisliste, kundeLenke } from './tilbudskjema.js';
+import { lagreNytt } from './notat.js';
 import { nesteJobb, finnKunde, smsLenke, smsTekst, henvendelseNotat, tilbudOpplesning } from './billogikk.js';
 
 const NOKKEL = 'ri-bil';
@@ -15,7 +16,7 @@ export function settPa(pa) { try { if (pa) localStorage.setItem(NOKKEL, '1'); el
 
 import { stillhetsvakt } from './talestopp.js';
 const SR = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null;
-const B = { rot: null, steg: 'hjem', jobb: null, nokkel: '', vanlig: null, gang: 0 };
+const B = { rot: null, steg: 'hjem', jobb: null, notatKunde: null, nokkel: '', vanlig: null, gang: 0 };
 /** Er brukeren fortsatt på samme sted som da et kall startet? (Avbryt/Vanlig visning/utlogging øker B.gang.) */
 const gjeldende = (g) => g === B.gang && !!B.rot;
 
@@ -111,7 +112,11 @@ function tegnHjem() {
       : storKnapp({ disabled: true, id: 'bil-ring' }, 'tlf', 'Ring kunde', j ? 'Mangler telefon' : ''),
     kanTilbud() ? storKnapp({ id: 'bil-tilbud', klasse: hovedTale === 'tilbud' ? 'gul' : '', onclick: () => lytt('tilbud') }, 'mikrofon', 'Nytt tilbud', 'Trykk og snakk') : '',
     kanSkrive('kunder') ? storKnapp({ id: 'bil-henvendelse', klasse: hovedTale === 'henvendelse' ? 'gul' : '', onclick: () => lytt('henvendelse') }, 'mikrofon', 'Ny henvendelse', 'Trykk og snakk') : '',
-    kanSe('avvik') ? storKnapp({ id: 'bil-avvik', klasse: 'liten', onclick: () => lytt('avvik') }, 'avvik', 'Meld avvik', 'Trykk og snakk') : '',
+    // Notat (jobb 1285) og Meld avvik side om side: de fire store knappene beholder høyden på små skjermer.
+    el('div', { klasse: 'bilrad' },
+      j?.kunde_id ? storKnapp({ id: 'bil-notat', klasse: 'liten', onclick: () => { B.notatKunde = { id: j.kunde_id, navn: j.kunde_navn ?? '' }; lytt('notat'); } }, 'mikrofon', 'Notat', j.kunde_navn ?? '')
+        : storKnapp({ disabled: true, id: 'bil-notat', klasse: 'liten' }, 'mikrofon', 'Notat', 'Ingen jobb i dag'),
+      kanSe('avvik') ? storKnapp({ id: 'bil-avvik', klasse: 'liten', onclick: () => lytt('avvik') }, 'avvik', 'Meld avvik', 'Trykk og snakk') : ''),
     el('button', { type: 'button', klasse: 'bilvanlig', id: 'bil-av', tekst: 'Vanlig visning', onclick: () => { stopp(); settPa(false); B.vanlig?.(); } }));
 }
 
@@ -132,12 +137,12 @@ function lytt(hva) {
     try { r?.stop(); } catch { /* */ }
     const t = (medFelt ? felt.value : tekst.textContent).trim();
     if (!t) { lyd(false); avbryt(); return; }
-    ({ tilbud: visTilbud, henvendelse: visHenvendelse, avvik: visAvvik })[hva](t);
+    ({ tilbud: visTilbud, henvendelse: visHenvendelse, avvik: visAvvik, notat: visNotat })[hva](t);
   };
   const avbryt = () => { ferdig = true; stopp(); B.steg = 'hjem'; tegnHjem(); lastJobb().catch(() => {}); };
   skjerm(
-    el('div', { klasse: 'billytt' }, ikon('mikrofon'), el('h1', { tekst: { tilbud: 'Si tilbudet', henvendelse: 'Si henvendelsen', avvik: 'Si hva som skjedde' }[hva] })),
-    el('p', { klasse: 'muted bilhint', tekst: { tilbud: 'Kunde, pakke og tillegg', henvendelse: 'Navn, telefon, adresse og hva det gjelder', avvik: 'Hva skjedde, og hvor' }[hva] }),
+    el('div', { klasse: 'billytt' }, ikon('mikrofon'), el('h1', { tekst: { tilbud: 'Si tilbudet', henvendelse: 'Si henvendelsen', avvik: 'Si hva som skjedde', notat: 'Si notatet' }[hva] })),
+    el('p', { klasse: 'muted bilhint', tekst: { tilbud: 'Kunde, pakke og tillegg', henvendelse: 'Navn, telefon, adresse og hva det gjelder', avvik: 'Hva skjedde, og hvor', notat: B.notatKunde?.navn ?? '' }[hva] }),
     SR ? tekst : felt,
     storKnapp({ klasse: 'gul', id: 'bil-ferdig', onclick: bruk }, 'hake', SR ? 'Ferdig – trykk her' : 'Ferdig'),
     el('button', { type: 'button', klasse: 'bilvanlig', id: 'bil-avbryt', tekst: 'Avbryt', onclick: avbryt }));
@@ -337,6 +342,41 @@ async function lagreHenvendelse(knapp, forsok, tolket, tale, navn) {
     el('div', { klasse: 'bilok', id: 'bil-ok' }, ikon('hake'), el('h1', { tekst: 'Lagret' }), el('p', { tekst: `${navn} ligger under Kunder.` })),
     storKnapp({ klasse: 'gul', id: 'bil-hjem', onclick: tilHjem }, null, 'Ferdig'));
   lesOpp('Lagret.');
+}
+
+// ---------------------------------------------------------------- notat (jobb 1285)
+
+/** Notatet slik det ble sagt: stor tekst, «Lagre» (ett trykk), «Si det på nytt». Lagres på kunden til neste jobb. */
+function visNotat(tale) {
+  B.steg = 'notat';
+  const kunde = B.notatKunde;
+  if (!kunde) return tilHjem();
+  const forsok = { id: crypto.randomUUID() };
+  lyd(true);
+  skjerm(
+    el('p', { klasse: 'bilover', tekst: 'Sjekk at dette stemmer' }),
+    el('h1', { klasse: 'biltittel', id: 'bil-kunde', tekst: kunde.navn }),
+    el('p', { klasse: 'bilsitat', id: 'bil-sitat', tekst: tale }),
+    storKnapp({ klasse: 'gul', id: 'bil-notat-lagre', onclick: (ev) => lagreNotat(ev.currentTarget, forsok, kunde, tale) }, 'hake', 'Lagre notat'),
+    storKnapp({ id: 'bil-igjen', onclick: () => lytt('notat') }, 'mikrofon', 'Si det på nytt'),
+    el('button', { type: 'button', klasse: 'bilvanlig', id: 'bil-avbryt', tekst: 'Avbryt', onclick: tilHjem }));
+  lesOpp('Notat. Trykk Lagre.');
+}
+
+async function lagreNotat(knapp, forsok, kunde, tale) {
+  if (knapp.disabled) return;
+  knapp.disabled = true;
+  const g = B.gang;
+  let r;
+  try { r = await lagreNytt({ kunde: kunde.id, tekst: tale, id: forsok.id }); } catch (e) { knapp.disabled = false; lyd(false); melding(feiltekst(e), { feil: true }); return; }
+  if (!gjeldende(g)) return;
+  B.steg = 'lagret';
+  lyd(true);
+  skjerm(
+    el('div', { klasse: 'bilok', id: 'bil-ok' }, ikon('hake'), el('h1', { tekst: r.venter ? 'Venter på nett' : 'Notatet er lagret' }),
+      el('p', { tekst: r.venter ? 'Sendes av seg selv når nettet er tilbake. Ikke lukk siden.' : `Ligger på ${kunde.navn}.` })),
+    storKnapp({ klasse: 'gul', id: 'bil-hjem', onclick: tilHjem }, null, 'Ferdig'));
+  lesOpp(r.venter ? 'Notatet sendes når nettet er tilbake.' : 'Notatet er lagret.');
 }
 
 // ---------------------------------------------------------------- avvik

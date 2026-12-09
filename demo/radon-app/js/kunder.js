@@ -6,10 +6,11 @@ import { apneAvtale } from './avtaledialog.js';
 import { nyttTilbud } from './tilbudskjema.js';
 import { bildeBoks } from './bilder.js';
 import { sjekklisteBoks } from './sjekkliste.js';
+import { notatBoks, lastNedKundekort, glemNotater } from './notat.js';
 
 const T = { rot: null, sok: '', ferdige: false, kunde: null, liste: [] };
 
-export function nullstill() { T.rot = null; T.sok = ''; T.ferdige = false; T.kunde = null; T.liste = []; }
+export function nullstill() { glemNotater(); T.rot = null; T.sok = ''; T.ferdige = false; T.kunde = null; T.liste = []; }
 
 export async function vis(rot, { param = [] } = {}) {
   T.rot = rot;
@@ -195,7 +196,9 @@ async function visKunde(id, { stille = false } = {}) {
       }) : '',
       k.telefon ? el('a', { klasse: 'knapp lys', href: `tel:${k.telefon.replace(/[^\d+]/g, '')}` }, ikon('tlf'), 'Ring') : '',
       k.epost ? el('a', { klasse: 'knapp lys', href: `mailto:${k.epost}` }, 'E-post') : '',
+      el('button', { type: 'button', klasse: 'knapp lys', id: 'kunde-pdf', tekst: 'Kundekort (PDF)', onclick: () => lastNedKundekort(k) }),
       adr ? el('a', { klasse: 'knapp lys', href: kartLenke(adr, erIos()), target: '_blank', rel: 'noopener' }, ikon('naviger'), 'Naviger') : ''),
+    el('div', { klasse: 'kort notatkort' }, notatBoks(k)),
     el('div', { klasse: 'kundegrid' },
       skjema,
       el('div', { klasse: 'kort' },

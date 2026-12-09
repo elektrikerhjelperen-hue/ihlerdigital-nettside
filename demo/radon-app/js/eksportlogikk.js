@@ -119,6 +119,11 @@ export const ARK = {
     { navn: 'Bredde', verdi: (r) => r.bredde }, { navn: 'Høyde', verdi: (r) => r.hoyde }, { navn: 'Bytes', verdi: (r) => r.bytes },
     { navn: 'Skjult', verdi: (r) => tidCsv(r.skjult) },
   ],
+  kundenotater: [
+    { navn: 'Id', verdi: (r) => r.id }, { navn: 'Kunde-id', verdi: (r) => r.kunde_id }, { navn: 'Kunde', verdi: (r) => r.kunde },
+    { navn: 'Notat', verdi: (r) => r.tekst }, { navn: 'Skrevet av', verdi: (r) => r.skrevet_av },
+    { navn: 'Skrevet', verdi: (r) => tidCsv(r.opprettet) }, { navn: 'Endret', verdi: (r) => tidCsv(r.endret) }, { navn: 'Slettet', verdi: (r) => tidCsv(r.slettet) },
+  ],
   ansatte: [
     { navn: 'Navn', verdi: (r) => r.navn }, { navn: 'E-post', verdi: (r) => r.epost }, { navn: 'Rolle', verdi: (r) => r.rolle_navn ?? r.rolle },
     { navn: 'Status', verdi: (r) => r.status }, { navn: 'Opprettet', verdi: (r) => tidCsv(r.opprettet) },

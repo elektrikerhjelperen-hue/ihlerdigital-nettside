@@ -275,3 +275,45 @@ export function sjekklistePdf(d, utseende = {}) {
   }
   return pdf.bytes();
 }
+
+/**
+ * Kundekortet som PDF (jobb 1285): kontaktopplysninger, kundens faste notat og notatene (nyeste øverst, med hvem og når).
+ * d = notatlogikk.kundekortData(...).
+ */
+export function kundekortPdf(d, utseende = {}) {
+  const pdf = new Pdf();
+  const V = 56; const H = A4[0] - 56; const BUNN = A4[1] - 70;
+  const farge = rgb(utseende.hoved);
+  const gra = [0.4, 0.4, 0.4];
+  let y = 0;
+  const topp = (forste) => {
+    sidetopp(pdf, V, H, { farge, logo: utseende.logo, navn: d.firma_navn || '', tittel: 'Kundekort' });
+    y = 80;
+    if (!forste) return;
+    pdf.tekst(H, 70, `Dato: ${datoNorsk(d.dato)}`, { str: 10, hoyre: true, farge: gra });
+    y = 104;
+    pdf.tekst(V, y, d.kunde_navn ?? '', { str: 15, fet: true }); y += 20;
+    const adr = [d.kunde_adresse, [d.kunde_postnr, d.kunde_poststed].filter(Boolean).join(' ')].filter(Boolean);
+    for (const l of [...adr, d.kunde_telefon && `Telefon: ${d.kunde_telefon}`, d.kunde_epost && `E-post: ${d.kunde_epost}`].filter(Boolean)) { pdf.tekst(V, y, l, { str: 10.5 }); y += 14; }
+    y += 14;
+  };
+  const plass = (h) => { if (y + h > BUNN) { pdf.ny(); topp(false); } };
+  topp(true);
+  if (d.kunde_notat) {
+    plass(30);
+    pdf.tekst(V, y, 'Notat på kunden', { str: 12, fet: true }); y += 18;
+    for (const l of bryt(d.kunde_notat, 10.5, H - V)) { plass(14); pdf.tekst(V, y, l, { str: 10.5 }); y += 14; }
+    y += 14;
+  }
+  plass(30);
+  pdf.tekst(V, y, `Notater (${d.notater?.length ?? 0})`, { str: 12, fet: true }); y += 20;
+  if (!d.notater?.length) { pdf.tekst(V, y, 'Ingen notater.', { str: 10.5, farge: gra }); y += 14; }
+  for (const n of d.notater ?? []) {
+    const linjer = bryt(n.tekst, 10.5, H - V);
+    plass(18 + Math.min(linjer.length, 3) * 14);
+    pdf.tekst(V, y, [n.tid, n.navn].filter(Boolean).join(' – '), { str: 9.5, fet: true, farge: gra }); y += 15;
+    for (const l of linjer) { plass(14); pdf.tekst(V, y, l, { str: 10.5 }); y += 14; }
+    y += 6; pdf.strek(V - 6, y, H + 6, y); y += 14;
+  }
+  return pdf.bytes();
+}
