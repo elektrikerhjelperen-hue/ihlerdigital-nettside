@@ -16,7 +16,7 @@ Fellesnevner for de særegne: ett eget *system* hentet fra det de faktisk driver
 
 - **Femlederen** er kjennetegnet: fem loddrette streker i fast rekkefølge sort, brun, grå, blå, gul/grønn. Den står som en tynn linje øverst på alle sider og som stor figur i forsidens hode. Logoene ligger i `bilder/merke/`.
 - **Forsiden** selger prosjekteringsverktøy til firmaer: 01 Dette kan vi tilby, 02 Skreddersydd, 03 Slik går det til, 04 Trygghet, 05 Elektrikerhjelpen (gult bånd), 06 Kontakt. Alle «Be om demo» er `mailto:support@ihlerdigital.no?subject=Demo`. Ingen priser på siden.
-- **Topp og bunn** er felles for alle sider bygget av `_bygg/bygg.mjs`: femlederlinje, logo, meny (Dette kan vi tilby, Slik går det til, Elektrikerhjelpen, Be om demo) og mørk bunn med «Alle apper og personvern».
+- **Topp og bunn** er felles for alle sider bygget av `_bygg/bygg.mjs`: femlederlinje, logo, meny (Dette kan vi tilby, Slik går det til, Elektrikerhjelpen, Be om demo; på telefon under 560 px: logo over menyen, korte navn Tilbud, Slik, Elektriker, Demo på én linje, uten skript) og mørk bunn med «Alle apper og personvern».
 - **Undersidene** (appsider, /apper/, personvern, 404) beholder foreløpig innholdet og tegnespråket fra arbeidstegningen (akser og bobler). `demo/` og `kontor/` er egne sider og bygges ikke herfra.
 
 ### Tidligere retning: Arbeidstegningen (26.11–9.12.2026, jobb 660)
@@ -55,7 +55,7 @@ Profilen tegnes ved lasting (CSS, ingen JS), høydekurvene toner inn etter. Tele
 ## Bygg
 `_bygg/bygg.mjs` lager alle HTML-filene av `_bygg/data.mjs`, tegningene ligger i `_bygg/tegninger.mjs`. `node _bygg/bygg.mjs`.
 
-Tester: `node _bygg/test-lenker.mjs` (alle gamle adresser, app-ads.txt og nedlastingslenkene mot `_bygg/lenker-grunnlinje.json`) og `node _bygg/test-sider.mjs [mappe]` (Chrome via playwright-core: vannrett rulling, alt-tekst, ødelagte bilder, kontrast, valgfritt skjermbilder). Teksten i personvern-artiklene leses fra den publiserte HTML-en og endres aldri av bygget.
+Tester: `node _bygg/test-forside.mjs` (fast prøve for forsiden: ingen skript, plassholdere, personnavn eller «KI», mailto med emne Demo), `node _bygg/test-lenker.mjs` (alle gamle adresser, app-ads.txt og nedlastingslenkene mot `_bygg/lenker-grunnlinje.json`) og `node _bygg/test-sider.mjs [mappe]` (Chrome via playwright-core: vannrett rulling, alt-tekst, ødelagte bilder, kontrast, valgfritt skjermbilder). Teksten i personvern-artiklene leses fra den publiserte HTML-en og endres aldri av bygget.
 
 ## Ikke gjør
 Lilla/blå gradienter, glass-kort, Inter/systemfont, emoji-ikoner, like kort i rutenett, krem + serif + terrakotta, falske tall, falske kundesitater.
