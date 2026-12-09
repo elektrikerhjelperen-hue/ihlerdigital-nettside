@@ -20,7 +20,13 @@
 .p-navn{max-width:100%;padding:.03em .14em .07em;margin-left:-.05em;background:var(--f);color:var(--fp);overflow-wrap:anywhere;transition:background-color .35s,color .35s}
 .p-helt .f-ingress{flex:none}
 .p-oppsett{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:20px 28px;align-items:start;margin-top:8px}
-@media (min-width:900px){.p-oppsett{grid-template-columns:1.2fr 1.4fr 1fr;max-width:62rem}}
+/* PC: tittelen til venstre og oppsettet til høyre, så toppen av skjermene under er synlig mens man skriver. */
+@media (min-width:1000px){
+  .f>.p-helt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,25rem);grid-template-areas:"etikett oppsett" "tittel oppsett" "ingress oppsett";grid-template-rows:auto auto 1fr;column-gap:56px;row-gap:16px;padding-block:32px 44px;align-items:start}
+  .p-helt>.etikett{grid-area:etikett}.p-helt h1{grid-area:tittel;font-size:clamp(3.5rem,calc((100vw - 632px)/6.2),6.5rem)}.p-helt .f-ingress{grid-area:ingress;max-width:30em}
+  .p-oppsett{grid-area:oppsett;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:0}
+  .p-helt noscript{grid-column:1/-1}
+}
 .p-felt{display:flex;flex-direction:column;gap:6px}
 .p-felt input{width:100%;min-height:3rem;padding:10px 12px;border:2px solid var(--blekk);border-radius:2px;background:var(--flate);color:var(--blekk);font:600 1.0625rem/1.3 var(--tekst)}
 .p-felt input::placeholder{color:var(--vent2);font-weight:400;opacity:1}
@@ -303,3 +309,4 @@ button.kort{cursor:grab;user-select:none;-webkit-user-select:none}
 .p-brev{position:relative;align-self:stretch;max-width:46rem;margin:8px 0 0;padding:18px 20px;border:1px solid var(--strek);background:var(--flate);color:var(--blekk);font:500 .8125rem/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;
   background-image:linear-gradient(var(--blekk) 0 0),linear-gradient(var(--blekk) 0 0),linear-gradient(var(--blekk) 0 0),linear-gradient(var(--blekk) 0 0);background-repeat:no-repeat;background-size:11px 2px,2px 11px,11px 2px,2px 11px;background-position:0 0,0 0,100% 100%,100% 100%}
 .p-til{text-transform:none}
+.p-scene .marg{top:clamp(32px,4vw,48px)}
