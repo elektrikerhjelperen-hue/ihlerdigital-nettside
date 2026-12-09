@@ -34,5 +34,11 @@ for (const m of tekst.match(/\[[A-ZÆØÅ_ ]{2,}\]|\b(TODO|FIXME|XXX|lorem ipsum
 for (const n of ['Kristian', 'Marius', 'Marcus', 'Espegard', 'Ihler,', 'Radoninspekt']) if (tekst.includes(n)) feil.push('personnavn/kundenavn i tekst: ' + n);
 if (/(^|[^A-Za-zÆØÅæøå])KI([^A-Za-zÆØÅæøå]|$)/.test(tekst)) feil.push('«KI» står i teksten (skal være «AI»)');
 if (/\bkr\b|,-|\d\s*kroner/i.test(tekst)) feil.push('pris står i teksten (skal bare være «Pris får dere på e-post»)');
+// Jobb 1477: ingen løfter vi ikke kan holde, ingen fargekoder eller oppdiktede «ekte» firmanavn i teksten, og menyen med hele navn.
+for (const [navn, re] of [['«gjennomprøvd»', /gjennompr[øo]v/i], ['«ingen binding»', /ingen binding/i], ['«uten dekning»', /uten dekning/i], ['fargekode', /#[0-9a-f]{3,8}\b/i], ['gammelt firmanavn', /Muffe|Vinkel &|Lunt &|Ditt Firma/]]) if (re.test(tekst)) feil.push(navn + ' står i teksten');
+const meny = html.match(/<nav aria-label="Hovedmeny">([\s\S]*?)<\/nav>/)?.[1] ?? '';
+const menyNavn = [...meny.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+if (menyNavn.join(' · ') !== 'Tjenester · Slik jobber vi · Elektrikerhjelpen · Be om demo') feil.push('menyen skal være «Tjenester · Slik jobber vi · Elektrikerhjelpen · Be om demo» uten forkortelser, er: ' + menyNavn.join(' · '));
+if (/n-kort/.test(html + css)) feil.push('forkortede menynavn (n-kort) er tilbake');
 if (feil.length) { console.error(feil.length + ' FEIL på forsiden:\n- ' + feil.join('\n- ')); process.exit(1); }
 console.log('OK: forsiden har bare det lokale skriptet, laster ingenting utenfra, kan leses uten skript, og har mailto med emne Demo.');

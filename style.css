@@ -88,11 +88,12 @@ body::before{content:"";display:block;height:3px;background:
 .topp nav a:hover{color:var(--merke)}
 .topp nav a.knapp-merke{color:var(--paa-merke);padding:12px 24px}
 .topp nav a.knapp-merke:hover{color:var(--papir)}
-.n-kort{display:none}
-/* Under 900 px: logoen over menyen. På telefon korte navn på én linje. */
+/* Under 900 px: logoen over menyen. På telefon hele navn (aldri forkortet, jobb 1477): Elektrikerhjelpen
+   tas ut av menyen (den har egen del på forsiden), og skriften blir litt mindre på de smaleste skjermene. */
 @media (max-width:899px){.topp{padding-block:14px 6px}.topp nav{width:100%;gap:0 24px}.topp nav a{white-space:nowrap}.topp nav a.knapp-merke{margin-left:auto}}
 @media (max-width:640px){.topp nav{justify-content:space-between;gap:0 8px;font-size:.9375rem}
-.topp nav a{padding-block:12px}.topp nav a.knapp-merke{padding:10px 14px;margin-left:0}.n-lang{display:none}.n-kort{display:inline}}
+.topp nav a{padding-block:12px}.topp nav a.knapp-merke{padding:10px 14px;margin-left:0}.topp nav .n-eh{display:none}}
+@media (max-width:359px){.topp nav{font-size:.875rem}.topp nav a.knapp-merke{padding:10px 10px}}
 
 /* Bunn */
 .fot{background:#101214;color:#9aa0a6}
@@ -213,7 +214,7 @@ body::before{content:"";display:block;height:3px;background:
 .bryter input:checked~span{color:var(--blekk)}
 .bryter input:focus-visible+i{outline:3px solid var(--merke);outline-offset:3px}
 @media (hover:hover){.bryter:hover{background:var(--flate)}}
-/* Oppsettet bak: det samme som vises i miniutgaven, skrevet ut som data. Følger valgene over. */
+/* «Dette endrer seg»: det samme som vises i miniutgaven, skrevet ut i en liste. Følger valgene over. */
 .oppsett{flex:1 1 100%;min-width:0;margin:0 -14px -16px;padding:12px 14px 14px;border-top:1px solid var(--strek);background:var(--papir)}
 .vt-styring legend{background:var(--papir);box-shadow:0 0 0 4px var(--papir)}
 .oppsett dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 16px;font:500 .75rem/1.5 var(--mono);letter-spacing:.01em}

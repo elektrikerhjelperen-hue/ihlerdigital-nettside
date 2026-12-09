@@ -1,10 +1,11 @@
 // Miniutgaven av verktøyet på forsiden (jobb 1463; lerret, nøytrale brytere og oppsett-felt fra jobb 1471). Virker uten skript: radioknapper, avkrysningsbokser og :has() i CSS.
-// Firmaene er oppdiktet (sjekket mot Enhetsregisteret 9.12.2026: ingen med akkurat disse navnene).
+// Firmaene er oppdiktet og heter «Eksempel …» (jobb 1477), så ingen kan tro det er ekte kunder.
+// fargenavn vises i «Dette endrer seg» (ingen fargekoder i teksten).
 export const FIRMA = [
-  { id: 'std', farge: '#2c5d9e', navn: 'Standard', fag: 'startpakken', vis: 'Ditt Firma', ord: 'Jobb', flere: 'jobber', jobb: 'Montering', skjema: 'Sjekk&shy;liste', egen: '' },
-  { id: 'ror', farge: '#0b6b74', navn: 'Muffe &amp; Bend', fag: 'rørlegger', vis: 'Muffe &amp; Bend', ord: 'Oppdrag', flere: 'oppdrag', jobb: 'Bytte bereder', skjema: 'Trykk&shy;prøving', egen: 'Vaktliste' },
-  { id: 'tre', farge: '#2e6a3b', navn: 'Vinkel &amp; Vater', fag: 'tømrer', vis: 'Vinkel &amp; Vater', ord: 'Prosjekt', flere: 'prosjekter', jobb: 'Ny terrasse', skjema: 'Våtroms&shy;kontroll', egen: 'Kappliste' },
-  { id: 'luft', farge: '#74c4f2', navn: 'Lunt &amp; Luftig', fag: 'ventilasjon', vis: 'Lunt &amp; Luftig', ord: 'Serviceordre', flere: 'serviceordrer', jobb: 'Årsservice varmepumpe', skjema: 'Service&shy;rapport', egen: 'Service&shy;avtaler' },
+  { id: 'std', farge: '#2c5d9e', fargenavn: 'Blå', navn: 'Standard', fag: 'startpakken', vis: 'Deres firma', ord: 'Jobb', flere: 'jobber', jobb: 'Montering', skjema: 'Sjekk&shy;liste', egen: '' },
+  { id: 'ror', farge: '#0b6b74', fargenavn: 'Blågrønn', navn: 'Eksempel Rør', fag: 'rørlegger', vis: 'Eksempel Rør', ord: 'Oppdrag', flere: 'oppdrag', jobb: 'Bytte bereder', skjema: 'Trykk&shy;prøving', egen: 'Vaktliste' },
+  { id: 'tre', farge: '#2e6a3b', fargenavn: 'Grønn', navn: 'Eksempel Bygg', fag: 'tømrer', vis: 'Eksempel Bygg', ord: 'Prosjekt', flere: 'prosjekter', jobb: 'Ny terrasse', skjema: 'Våtroms&shy;kontroll', egen: 'Kappliste' },
+  { id: 'luft', farge: '#74c4f2', fargenavn: 'Lyseblå', navn: 'Eksempel Ventilasjon', fag: 'ventilasjon', vis: 'Eksempel Ventilasjon', ord: 'Serviceordre', flere: 'serviceordrer', jobb: 'Årsservice varmepumpe', skjema: 'Service&shy;rapport', egen: 'Service&shy;avtaler' },
 ];
 export const MODULER = [['kal', 'Kalender'], ['kun', 'Kunder'], ['til', 'Tilbud'], ['skj', 'Skjema'], ['ai', 'AI'], ['pos', 'E-post']];
 const PAA = ['kal', 'kun', 'til', 'skj'];
@@ -41,7 +42,7 @@ ${flis('skj', 'skj', 'Skjema', hver('skjema'))}
 ${flis('til', 'til', 'Tilbud', 'Godtatt')}
 ${flis('ai', 'ai', 'AI', 'Snakk inn notat')}
 ${flis('pos', 'pos', 'Forespørsler', '2 nye')}
-${flis('egen', 'egen', 'Egen', hver('egen'))}
+${flis('egen', 'egen', 'Egen funksjon', hver('egen'))}
 </div>
 <p class="vt-tom">Alt er slått av.</p>
 </div>
@@ -57,14 +58,14 @@ ${MODULER.map(([id, navn]) => `<label class="bryter"><input type="checkbox" role
 </div></fieldset>
 </div>
 <div class="oppsett">
-<p class="etikett">Oppsettet bak</p>
+<p class="etikett">Dette endrer seg</p>
 <dl>
-<div><dt>firma</dt><dd>${hver('vis')}</dd></div>
-<div><dt>farge</dt><dd><i aria-hidden="true"></i>${hver('farge')}</dd></div>
-<div><dt>ord</dt><dd>${hver('ord', (s) => s.toLowerCase())}</dd></div>
-<div><dt>skjema</dt><dd>${hver('skjema', (s) => s.replace(/&shy;/g, '').toLowerCase())}</dd></div>
-<div><dt>deler</dt><dd>${MODULER.map(([id, navn]) => `<span class="d d-${id}">${navn.toLowerCase()}</span>`).join('')}<span class="d d-egen">${hver('egen', (s) => s.replace(/&shy;/g, '').toLowerCase())}</span><span class="d d-ingen">ingen</span></dd></div>
-<div><dt>rolle</dt><dd><span data-r="leder">leder</span><span data-r="larling">lærling</span></dd></div>
+<div><dt>Firma</dt><dd>${hver('vis')}</dd></div>
+<div><dt>Farge</dt><dd><i aria-hidden="true"></i>${hver('fargenavn')}</dd></div>
+<div><dt>Ord</dt><dd>${hver('ord')}</dd></div>
+<div><dt>Skjema</dt><dd>${hver('skjema', (s) => s.replace(/&shy;/g, ''))}</dd></div>
+<div><dt>Deler</dt><dd>${MODULER.map(([id, navn]) => `<span class="d d-${id}">${navn}</span>`).join('')}<span class="d d-egen">${hver('egen', (s) => s.replace(/&shy;/g, ''))}</span><span class="d d-ingen">Ingen</span></dd></div>
+<div><dt>Rolle</dt><dd><span data-r="leder">Leder</span><span data-r="larling">Lærling</span></dd></div>
 </dl>
 <p class="etikett vt-merknad">Eksempel. Firmaene er oppdiktet.</p>
 </div>
