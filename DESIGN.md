@@ -11,13 +11,30 @@ Skjermbilder og tekst fra Panic, Teenage Engineering, Playdate, Lux (Halide) og 
 
 Fellesnevner for de særegne: ett eget *system* hentet fra det de faktisk driver med, ikke en stil.
 
-## Retning: designpakken (fra 9.12.2026, jobb 1381)
-**Arbeidstegningen er erstattet av designpakken** i `~/Apper-filer/Grunnmur/ihler-digital-design/` (README.md, tokens.json, logoer). Fasit for forsiden er `forside-utkast.dc.html` der.
+## Retning: marg og merker (fra 9.12.2026, jobb 1471)
+Bygger på designpakken i `~/Apper-filer/Grunnmur/ihler-digital-design/` (README.md, tokens.json, logoer) og forsiden fra jobb 1381 og 1463. Innhold, typografi og oppsett er som i 1463. Ryggraden (fem ledere i venstre marg) er tatt bort: den ga for mye elektriker-preg. **Femlederen er logo og én liten detalj, ikke bærende motiv.**
 
-- **Femlederen** er kjennetegnet: fem loddrette streker i fast rekkefølge sort, brun, grå, blå, gul/grønn. Den står som en tynn linje øverst på alle sider og som stor figur i forsidens hode. Logoene ligger i `bilder/merke/`.
-- **Forsiden** selger prosjekteringsverktøy til firmaer: 01 Dette kan vi tilby, 02 Skreddersydd, 03 Slik går det til, 04 Trygghet, 05 Elektrikerhjelpen (gult bånd), 06 Kontakt. Alle «Be om demo» er `mailto:support@ihlerdigital.no?subject=Demo`. Ingen priser på siden.
-- **Topp og bunn** er felles for alle sider bygget av `_bygg/bygg.mjs`: femlederlinje, logo, meny (Dette kan vi tilby, Slik går det til, Elektrikerhjelpen, Be om demo) og mørk bunn med «Alle apper og personvern».
-- **Undersidene** (appsider, /apper/, personvern, 404) beholder foreløpig innholdet og tegnespråket fra arbeidstegningen (akser og bobler). `demo/` og `kontor/` er egne sider og bygges ikke herfra.
+Den bærende ideen nå er hentet fra data og utvikling: **siden er satt opp som et ark i et tegneprogram.**
+
+- **Nummer i margen.** Hver del har et mono-nummer, 01 til 06. På PC står det i venstre marg og følger med ned gjennom delen (CSS `position:sticky`, klassen `.marg`), så man alltid ser hvor man er. På telefon står det i merket over overskriften («01 / 06»).
+- **Merker.** Over hver del går en tynn linje med små hjørnemerker i endene, så nummer og navn (`.merke`). Linja tegnes fra venstre når delen kommer til syne.
+- **Rutenett.** Svakt rutenett på 24 px bak hodet, tonet ut oppe og nede.
+- **Miniutgaven på lerret** (02 Skreddersydd) er sidens midtpunkt. Den ligger på et prikket felt med hjørnemerker og en fane med firmanavn og firmafarge. Besøkeren bytter mellom Standard og tre oppdiktede firmaer (Muffe & Bend, Vinkel & Vater, Lunt & Luftig), slår deler av og på, og ser som leder eller lærling. Under står **«Oppsettet bak»**: firma, farge, ord, skjema, deler og rolle skrevet ut som data, og det følger valgene. Det viser poenget uten å forklare det: verktøyet er det samme, oppsettet er firmaets. De seks punktene ved siden av krysses av etter hvert som de er prøvd. Alt virker uten skript (radioknapper, avkrysningsbokser og `:has()`); data, tekster og firmafarger ligger i `_bygg/mini.mjs`. Firmanavnene er sjekket mot Enhetsregisteret og merket som oppdiktet. Ingen kundenavn, ingen personnavn, ingen tall som kan leses som løfter.
+- **Brytere** er vanlige av/på-brytere med rette kanter (ikke sikringer).
+- **Femlederen** finnes i logoen og som en tynn stripe helt øverst på siden (3 px, logoens rekkefølge). Ikke andre steder.
+- **Typografi som bygning.** Tittelen fyller bredden (Big Shoulders 800), 01 er en liste A–F, 03 har store tall, 04 er en spesifikasjon med mono-etiketter.
+- **Forsiden** har samme deler og budskap som før: 01 Dette kan vi tilby, 02 Skreddersydd, 03 Slik går det til, 04 Trygghet, 05 Elektrikerhjelpen (gult bånd), 06 Kontakt. Alle «Be om demo» er `mailto:support@ihlerdigital.no?subject=Demo`. Ingen priser på siden.
+- **Topp og bunn** er felles for alle sider: logo, meny (på telefon: logo over menyen, korte navn Tilbud, Slik, Elektriker, Demo på én linje) og mørk bunn med «Alle apper og personvern».
+- **Undersidene** (appsider, /apper/, personvern, 404) har samme marg. På PC står et nummer i margen ved hver hovedoverskrift (`.akse`). Innholdet er urørt. `demo/` og `kontor/` er egne sider og bygges ikke herfra.
+
+### Skript
+`/skript.js` er eget, lokalt og uten rammeverk (ca. 3 kB). Det gjør tre ting: lar deler tre rolig fram ved rulling, lar bryterne følge firmaet i miniutgaven, og tar én rolig runde gjennom firmaene første gang miniutgaven kommer til syne (stopper ved første trykk). Ingen sporing, ingen informasjonskapsler, ingen lagring, ingen nettverkskall. Dette sjekkes av `test-forside.mjs`, som også stopper bygget hvis ryggraden kommer tilbake. Det er ingen innebygde skript i HTML-en. Innfasingen skjuler bare det som ligger under skjermkanten når skriptet starter (klassen `venter`), så uten skript står alt synlig. Uten `:has()` (eldre nettlesere) viser miniutgaven Standard fast.
+
+### Forrige utgave: ryggraden (9.12.2026, jobb 1463)
+De fem lederne gikk fra logoen ned gjennom hele siden, med avgrening til hver del, og svingte inn i demoknappen. Kristian likte resten av siden, men ledningene ble for mye elektro. Tatt bort samme dag.
+
+### Forrige utgave: designpakken (9.12.2026, jobb 1381 og 1457)
+Samme innhold, men som en ryddig standardside: femlederen som tynn linje øverst og som stor figur i hodet, seks kort i rutenett, og ingen skript.
 
 ### Tidligere retning: Arbeidstegningen (26.11–9.12.2026, jobb 660)
 Forrige retning var et elektroskjema (fem ledere og samleskinne). Nå er siden tegnet som en **byggtegning** som passer alle fag: elektriker, tømrer, rørlegger og byggeplass. Elektro kan skimtes (det gule båndet til Elektrikerhjelpen, el-symboler i plantegningen), men dominerer ikke.
@@ -50,12 +67,12 @@ Papir er kaldt tegnegrått, blekk nesten svart. Én merkefarge, oppmerkingsorans
 Elektrikerhjelpen har det signalgule båndet (`#FFC800`, svart tekst). Gult brukes bare som flate med svart tekst.
 
 ## Bevegelse
-Profilen tegnes ved lasting (CSS, ingen JS), høydekurvene toner inn etter. Telefoner og plandetaljer glir inn med `animation-timeline: view()` der det støttes. Ved `prefers-reduced-motion` står alt ferdig. Ingen JavaScript på siden.
+Rolig og med mening: tittelen stiger ved lasting, merkelinjene tegnes og radene trer fram ved rulling, og miniutgaven bytter farger mykt. Ingenting blinker, og ingen tekst venter på en animasjon. Ved `prefers-reduced-motion` står alt ferdig og skriptet skjuler ingenting.
 
 ## Bygg
 `_bygg/bygg.mjs` lager alle HTML-filene av `_bygg/data.mjs`, tegningene ligger i `_bygg/tegninger.mjs`. `node _bygg/bygg.mjs`.
 
-Tester: `node _bygg/test-lenker.mjs` (alle gamle adresser, app-ads.txt og nedlastingslenkene mot `_bygg/lenker-grunnlinje.json`) og `node _bygg/test-sider.mjs [mappe]` (Chrome via playwright-core: vannrett rulling, alt-tekst, ødelagte bilder, kontrast, valgfritt skjermbilder). Teksten i personvern-artiklene leses fra den publiserte HTML-en og endres aldri av bygget.
+Tester: `node _bygg/test-forside.mjs` (fast prøve for forsiden: bare det lokale skriptet, ingen innebygde skript, ingen ryggrad, ingenting lastes utenfra, teksten står i HTML-en, ingen plassholdere, personnavn, pris eller «KI», mailto med emne Demo), `node _bygg/test-lenker.mjs` (alle gamle adresser, app-ads.txt og nedlastingslenkene mot `_bygg/lenker-grunnlinje.json`) og `node _bygg/test-sider.mjs [mappe]` (Chrome via playwright-core: vannrett rulling, alt-tekst, ødelagte bilder, kontrast, valgfritt skjermbilder). `node _bygg/skjermbilder.mjs <mappe>` tar skjermbilder i ekte Chrome (bredder, lys/mørk, uten skript, stor tekst). Teksten i personvern-artiklene leses fra den publiserte HTML-en og endres aldri av bygget.
 
 ## Ikke gjør
-Lilla/blå gradienter, glass-kort, Inter/systemfont, emoji-ikoner, like kort i rutenett, krem + serif + terrakotta, falske tall, falske kundesitater.
+Bruke femlederen som gjennomgående motiv (ledninger nedover siden, avgreninger, «strøm»): den er logo og en tynn stripe øverst. Skrive L1, L2, L3, N eller PE på siden eller bytte rekkefølgen på fargene. Brytere som ser ut som sikringer, og elektroord utenfor Elektrikerhjelpen-delen. Lilla/blå gradienter, glass-kort, Inter/systemfont, emoji-ikoner, like kort i rutenett, krem + serif + terrakotta, falske tall, falske kundesitater.

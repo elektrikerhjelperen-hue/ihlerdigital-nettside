@@ -1,0 +1,64 @@
+<!doctype html><html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Skisse B – Omkobleren</title>
+<link rel="stylesheet" href="felles.css">
+<style>
+/* Hele siden tar firmaets farge når besøkeren bytter firma (uten skript: radioknapper og :has()) */
+body{--f:#2c5d9e;--f-paa:#fff;--skjerm:#f2f2ee;--topp:#14161a;transition:background .4s}
+body:has(#b-ror:checked){--f:#0f6e78;--papir:#e3ebea}
+body:has(#b-tre:checked){--f:#2f6b3a;--papir:#e9e8dc}
+body:has(#b-luft:checked){--f:#5b3fa0;--papir:#e8e6ee}
+@media (prefers-color-scheme:dark){body:has(#b-ror:checked){--papir:#0d1516}body:has(#b-tre:checked){--papir:#11140f}body:has(#b-luft:checked){--papir:#131118}}
+header{padding:20px 24px;display:flex;justify-content:space-between;align-items:center;max-width:1280px;margin:auto}
+.helt{max-width:1280px;margin:auto;padding:24px 24px 72px;display:grid;gap:32px;align-items:center}
+@media (min-width:900px){.helt{grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:64px;padding-top:56px}}
+.helt>div{display:grid;gap:20px;justify-items:start}
+h1{font-size:clamp(3.25rem,8.5vw,7rem)}
+h1 em{font-style:normal;color:var(--f);transition:color .4s}
+.skap{display:grid;gap:14px}
+.bytt{display:grid;grid-template-columns:repeat(2,1fr);gap:0;border:2px solid var(--blekk);border-radius:2px}
+@media (min-width:520px){.bytt{grid-template-columns:repeat(4,1fr)}}
+.bytt input{position:absolute;opacity:0}
+.bytt label{padding:13px 8px;text-align:center;font:600 .9375rem/1.2 var(--tekst);cursor:pointer;min-height:44px;display:grid;place-items:center}
+.bytt input:checked+label{background:var(--blekk);color:var(--papir)}
+.bytt input:focus-visible+label{outline:3px solid var(--merke);outline-offset:2px}
+.tlf{border:2px solid var(--blekk);border-radius:22px;background:var(--skjerm);color:#14161a;overflow:hidden;max-width:340px;width:100%;justify-self:center}
+.tlf .t{background:var(--topp);color:#fff;padding:12px 14px;display:flex;gap:10px;align-items:center;font-weight:700}
+.tlf .t i{width:28px;height:28px;border-radius:6px;background:var(--f);display:grid;place-items:center;font:700 .6875rem var(--mono);font-style:normal;transition:background .4s}
+.tlf .k{padding:14px;display:grid;gap:10px}
+.tlf .j{background:#fff;border-radius:8px;border:1px solid #14161a22;padding:12px;border-left:5px solid var(--f);display:grid;gap:4px;transition:border-color .4s}
+.tlf .j small{font:500 .6875rem var(--mono);color:#5a5f64;text-transform:uppercase}
+.tlf .j b{font-size:1rem}
+.tlf .kn{background:var(--f);color:#fff;border-radius:6px;padding:10px;text-align:center;font-weight:700;transition:background .4s}
+.tlf nav{display:flex;border-top:1px solid #14161a22;background:#fff;font:600 .6875rem var(--tekst)}
+.tlf nav span{flex:1;text-align:center;padding:10px 2px}
+[data-f]{display:none}
+body:has(#b-std:checked) [data-f~=std],body:has(#b-ror:checked) [data-f~=ror],body:has(#b-tre:checked) [data-f~=tre],body:has(#b-luft:checked) [data-f~=luft]{display:revert}
+</style>
+<header><a class="logo" href="#"><picture><source srcset="/bilder/merke/logo-mork.svg" media="(prefers-color-scheme: dark)"><img src="/bilder/merke/logo-lys.svg" alt="Ihler Digital"></picture></a><a class="knapp" href="#">Demo</a></header>
+<div class="helt">
+<div>
+<p class="et">Prosjekteringsverktøy · app og nett</p>
+<h1>Verktøyet <em><span data-f="std">firmaet ditt</span><span data-f="ror">rørleggeren</span><span data-f="tre">tømreren</span><span data-f="luft">montøren</span></em> mangler</h1>
+<p class="ingress">Kalender, kunder, tilbud og skjema i én app og én nettside. Vi setter det opp med deres logo, deres skjemaer og deres måte å jobbe på.</p>
+<a class="knapp" href="#">Be om demo på e-post</a>
+</div>
+<div class="skap">
+<p class="et">Bytt firma og se verktøyet endre seg</p>
+<div class="bytt" role="radiogroup" aria-label="Velg firma">
+<input type="radio" name="b" id="b-std" checked><label for="b-std">Standard</label>
+<input type="radio" name="b" id="b-ror"><label for="b-ror">Muffe &amp; Bend</label>
+<input type="radio" name="b" id="b-tre"><label for="b-tre">Vinkel &amp; Vater</label>
+<input type="radio" name="b" id="b-luft"><label for="b-luft">Lunt &amp; Luftig</label>
+</div>
+<div class="tlf">
+<div class="t"><i><span data-f="std">DF</span><span data-f="ror">MB</span><span data-f="tre">VV</span><span data-f="luft">LL</span></i><span data-f="std">Ditt Firma</span><span data-f="ror">Muffe &amp; Bend</span><span data-f="tre">Vinkel &amp; Vater</span><span data-f="luft">Lunt &amp; Luftig</span></div>
+<div class="k">
+<div class="j"><small>08:30 · <span data-f="std">Jobb</span><span data-f="ror">Oppdrag</span><span data-f="tre">Prosjekt</span><span data-f="luft">Serviceordre</span></small><b><span data-f="std">Montering</span><span data-f="ror">Bytte bereder</span><span data-f="tre">Ny terrasse</span><span data-f="luft">Årsservice varmepumpe</span></b></div>
+<div class="j"><small>Skjema</small><b><span data-f="std">Sjekkliste</span><span data-f="ror">Trykkprøving</span><span data-f="tre">Våtromskontroll</span><span data-f="luft">Servicerapport</span></b></div>
+<div class="kn">Ferdig</div>
+</div>
+<nav><span>Min dag</span><span>Kalender</span><span>Tilbud</span><span>Kunder</span></nav>
+</div>
+<p class="et">Firmaene er oppdiktet</p>
+</div>
+</div>
+<p class="merk">B · Omkobleren</p>
