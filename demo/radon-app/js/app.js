@@ -1,7 +1,8 @@
 // Appen: innlogging, firma, meny og visningene. Ren JavaScript, ingen rammeverk.
 import { SERVER } from './config.js';
 import { FIRMA } from './firma.js';
-import { hentOkt, sendKode, bekreftKode, loggUtServer, vedUtlogget, ApiFeil, rpcUtenInnlogging } from './api.js';
+import { hentOkt, oktInfo, utloptGrunn, sendKode, bekreftKode, loggUtServer, vedUtlogget, ApiFeil, rpcUtenInnlogging } from './api.js';
+import { varsel as oktVarsel, sammeBruker, LAAS_MAKS_MS } from './oktlogikk.js';
 import { brukTema, merke } from './tema.js';
 import { regnskapDialog, visTilbakemelding } from './regnskap.js';
 import { claudeDialog, visForesporsel, claudePa, antallVenter, vedEndring as claudeVedEndring } from './claude.js';
@@ -18,7 +19,8 @@ import * as oversikt from './oversikt.js';
 import * as avvik from './avvik.js';
 import { glemBilder } from './bilder.js';
 import { glemMaler } from './data.js';
-import { glemUtboks } from './utboks.js';
+import { glemUtboks, antallVentende as antallLagringer } from './utboks.js';
+import { antallVentende as antallNotater } from './notat.js';
 import { glemSjekklister } from './sjekkliste.js';
 import { glemBildeko, antallUsendte, antallAvvist, settEier } from './bildeko.js';
 
@@ -107,41 +109,194 @@ function kobleInnlogging() {
     knapp.disabled = true;
     $('inn-feil').hidden = true;
     try {
+      if (laast) laast.verifiserer = true;
       await bekreftKode(innEpost, $('kode').value);
+      if (laast) { await igjenInnlogget(); return; }
       await start();
     } catch (e) {
       innFeil(e instanceof ApiFeil && (e.status === 400 || e.status === 403) ? new Error('Feil eller utløpt kode.') : e);
-    } finally { knapp.disabled = false; }
+    } finally { if (laast) laast.verifiserer = false; knapp.disabled = false; }
   });
-  $('ny-epost').addEventListener('click', () => visInnlogging());
+  $('ny-epost').addEventListener('click', () => { if (laast) loggUtKnapp(); else visInnlogging(); });
 }
 
-/** Bilder som ikke er sendt (jobb 1335): spør før de forkastes. Gir true = gå videre. */
+/** Det som venter på å bli sendt (bilder, lagringer, notater): spør før det forkastes (Logg ut, bytt firma). Gir true = gå videre. */
 async function slippUsendte(hva) {
   const n = antallUsendte();
-  if (!n) return true;
-  const avvist = antallAvvist();
+  const lagringer = antallLagringer() + antallNotater();
+  if (!n && !lagringer) return true;
   const naa = hva === 'Logge ut' ? 'Logger du ut nå' : 'Bytter du firma nå';
-  const forklaring = avvist === n ? `Serveren tok ikke imot bildene. Blir du på siden, kan du prøve igjen. ${naa}, går de tapt.`
-    : `Blir du på siden, sendes bildene når du får nett. ${naa}, går de tapt.`;
+  if (!n) {
+    return bekreft(`${lagringer === 1 ? '1 lagring er' : `${lagringer} lagringer er`} ikke sendt. ${hva} likevel?`,
+      `Blir du på siden, sendes ${lagringer === 1 ? 'den' : 'de'} når du får nett. ${naa}, går ${lagringer === 1 ? 'den' : 'de'} tapt.`, hva, 'Avbryt', { fare: true });
+  }
+  const avvist = antallAvvist();
+  const forklaring = lagringer ? `Blir du på siden, sendes det når du får nett. ${naa}, går det tapt (også ${lagringer === 1 ? '1 lagring' : `${lagringer} lagringer`}).`
+    : avvist === n ? `Serveren tok ikke imot bildene. Blir du på siden, kan du prøve igjen. ${naa}, går de tapt.`
+      : `Blir du på siden, sendes bildene når du får nett. ${naa}, går de tapt.`;
   return bekreft(`${n === 1 ? '1 bilde er' : `${n} bilder er`} ikke sendt. ${hva} likevel?`, forklaring, hva, 'Avbryt', { fare: true });
 }
 /** Logg ut-knappene: spør først hvis noe ikke er sendt. */
 async function loggUtKnapp() { if (await slippUsendte('Logge ut')) await loggUt('', { valgt: true }); }
 
-/** valgt = brukeren trykket Logg ut (og har svart på spørsmålet om bilder). Ellers (12 timer, 401): bildene som ikke er sendt,
+/** valgt = brukeren trykket Logg ut (og har svart på spørsmålet om bilder). Ellers (401 utenfor appen): bildene som ikke er sendt,
  * blir liggende i minnet og sendes når samme bruker logger inn igjen (bildeko.settEier). */
 async function loggUt(melding = '', { valgt = false } = {}) {
-  await loggUtServer();
+  const server = loggUtServer(); // tømmer økta med en gang; svaret fra serveren kan ta tid (uten nett) og skal ikke holde igjen skjermbildet
   const igjen = valgt ? 0 : antallUsendte();
   if (igjen) melding = `${melding ? `${melding} ` : ''}${igjen === 1 ? '1 bilde er' : `${igjen} bilder er`} ikke sendt – logg inn igjen, så sendes ${igjen === 1 ? 'det' : 'de'}. Ikke lukk siden.`;
+  rivLaas();
+  tomTilstand({ behold: !valgt && igjen > 0 });
+  visInnlogging(melding);
+  await server;
+}
+
+/** Alt som ligger i minnet etter en bruker: firma, visninger, køer og åpne dialoger. */
+function tomTilstand({ behold = false } = {}) {
   S.firma = null; S.oppsett = null; S.medlemmer = [];
   aktiv = null;
+  stoppTimere();
+  skjulVarsel();
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
   document.body.classList.remove('bilmodus');
   bil.settPa(false); // neste som logger inn på samme telefon starter i vanlig visning
-  glemBilder(); glemMaler(); glemUtboks(); glemSjekklister(); if (valgt || !igjen) glemBildeko();
+  glemBilder(); glemMaler(); glemUtboks(); glemSjekklister(); if (!behold) glemBildeko();
   for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
-  visInnlogging(melding);
+  for (const sek of document.querySelectorAll('main .visning')) sek.replaceChildren(); // ingen kundedata igjen i siden (heller ikke skjult)
+  $('faner').replaceChildren(); $('meny-hvem').replaceChildren();
+}
+
+// ---------------------------------------------------------------- økta går ut (jobb 1338)
+// Går økta ut (tid eller nektet fornying), kastes ikke arbeidet: innloggingen vises oppå (et eget modalt vindu som dekker alt og
+// holder resten av siden stengt), med e-posten ferdig utfylt. Samme bruker logger inn igjen → alt ligger der (åpne dialoger, utboks,
+// køer) og det som ventet sendes. En annen bruker, «Logg ut» eller 15 minutter uten innlogging → alt tømmes som før.
+// Det som ligger bak, er bare i minnet (ingenting i nettleserens lager) og dekkes helt av innloggingsvinduet.
+let laast = null; // { bruker: { start, bruker, epost }, timer, vindu, hjem, neste }
+
+function laas(grunn) {
+  if (laast) return;
+  if (!S.firma || !S.oppsett) { // ikke inne i appen ennå: ingenting å ta vare på
+    loggUt(grunn === 'tid' ? 'Du er logget ut.' : 'Logg inn igjen.');
+    return;
+  }
+  const info = oktInfo() ?? {};
+  const bruker = { ...info, epost: info.epost ?? S.oppsett.epost };
+  const sek = $('innlogging');
+  const vindu = el('dialog', { klasse: 'laas-dialog', 'aria-label': 'Logg inn igjen' });
+  vindu.addEventListener('cancel', (ev) => ev.preventDefault()); // Esc skal ikke slippe løs det som ligger bak
+  // Chrome kan lukke en dialog på Esc nummer to uansett: åpnes den igjen med en gang.
+  vindu.addEventListener('close', () => { if (laast?.vindu === vindu && !laast.heverer) vindu.showModal(); });
+  // En annen dialog som åpnes mens låsen står (sen lagring, forespørsel) skal ikke ligge over den: løft låsen øverst igjen.
+  const vakt = new MutationObserver((rader) => {
+    // «Logge ut likevel?» (dialog-bekreft) skal ligge over låsen, de andre under.
+    if (!laast || laast.heverer || !rader.some((r) => r.target !== vindu && r.target.id !== 'dialog-bekreft' && r.target.open)) return;
+    laast.heverer = true; vindu.close(); vindu.showModal(); laast.heverer = false;
+  });
+  vakt.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  const tomMaks = () => {
+    if (!laast) return;
+    if (laast.verifiserer) { laast.timer = setTimeout(tomMaks, 30_000); return; } // koden sjekkes nå: ikke tøm midt i det
+    loggUt('Du ble logget ut etter 15 minutter uten innlogging.');
+  };
+  laast = { bruker, timer: setTimeout(tomMaks, LAAS_MAKS_MS), vakt, vindu, hjem: sek.parentNode, neste: sek.nextSibling };
+  stoppTimere();
+  skjulVarsel();
+  document.body.append(vindu);
+  vindu.append(sek);
+  vindu.showModal();
+  sek.classList.add('laas');
+  sek.hidden = false;
+  $('testmerke').hidden = !SERVER.test;
+  $('ut-melding').textContent = grunn === 'tid' ? 'Logg inn igjen for å fortsette. Det du holder på med, ligger klart.'
+    : 'Du er logget ut. Logg inn igjen for å fortsette – det du holder på med, ligger klart.';
+  $('ut-melding').hidden = false;
+  $('skjema-epost').hidden = false;
+  $('skjema-kode').hidden = true;
+  $('inn-feil').hidden = true;
+  $('epost').value = bruker.epost ?? '';
+  $('ny-epost').textContent = 'Annen bruker (logger ut)';
+  let ut = $('laas-logg-ut');
+  if (!ut) { ut = el('button', { type: 'button', id: 'laas-logg-ut', klasse: 'lenke', tekst: 'Logg ut og forkast det som ikke er lagret', onclick: () => loggUtKnapp() }); $('inn-feil').after(ut); }
+  ut.hidden = false;
+  $('epost').focus();
+}
+
+/** Setter innloggingsseksjonen tilbake på plass og lukker låsevinduet. */
+function rivLaas() {
+  if (!laast) return;
+  const { timer, vakt, vindu, hjem, neste } = laast;
+  laast = null;
+  clearTimeout(timer);
+  vakt.disconnect();
+  const sek = $('innlogging');
+  sek.classList.remove('laas');
+  hjem.insertBefore(sek, neste && neste.parentNode === hjem ? neste : null);
+  if (vindu.open) vindu.close();
+  vindu.remove();
+  $('ny-epost').textContent = 'Annen e-post';
+  const ut = $('laas-logg-ut'); if (ut) ut.hidden = true;
+  $('ut-melding').hidden = true;
+  sek.hidden = true;
+}
+
+/** Koden stemte mens økta var ute. Samme bruker: fortsett der det var. Annen bruker: tøm alt og start på nytt som den personen. */
+async function igjenInnlogget() {
+  const samme = sammeBruker(laast.bruker, oktInfo());
+  rivLaas();
+  if (!samme) { // en annen enn den som jobbet: ingenting av det forrige blir med (utboks, køer, dialoger, bilder)
+    tomTilstand();
+    await start();
+    return;
+  }
+  startTimere();
+  globalThis.dispatchEvent(new Event('online')); // utboks, notatkø og bildekø prøver det som ventet med en gang
+  await sjekkTilgang();
+}
+
+// Varsel før utlogging: fra 30 min før grensen står en linje øverst med knapp som sender ny kode uten å forlate skjermen.
+let vaktTimer = null;
+function skjulVarsel() { document.getElementById('okt-varsel')?.remove(); }
+function vaktOkt() {
+  if (laast || !S.firma) return;
+  if (!oktInfo()) return;
+  if (utloptGrunn()) { laas('tid'); return; }
+  const v = oktVarsel(oktInfo(), Date.now(), FIRMA.oktTimer);
+  if (!v) { skjulVarsel(); return; }
+  let rad = document.getElementById('okt-varsel');
+  if (!rad) {
+    const tekst = el('span', { id: 'okt-varsel-tekst' });
+    const feil = el('span', { klasse: 'feiltekst', id: 'okt-varsel-feil', hidden: true, role: 'alert' });
+    const send = el('button', { type: 'button', id: 'okt-send-kode', klasse: 'knapp gul', tekst: 'Send ny kode' });
+    const kode = el('input', { id: 'okt-kode', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 10, 'aria-label': 'Kode fra e-posten', placeholder: 'Kode fra e-posten' });
+    const inn = el('button', { type: 'submit', id: 'okt-logg-inn', klasse: 'knapp gul', tekst: 'Logg inn' });
+    const skjema = el('form', { klasse: 'okt-kode', hidden: true }, kode, inn);
+    skjema.addEventListener('submit', async (ev) => {
+      ev.preventDefault(); inn.disabled = true; feil.hidden = true;
+      try {
+        await bekreftKode(oktInfo()?.epost ?? S.oppsett.epost, kode.value);
+        skjulVarsel();
+        if (!sammeBruker({ epost: S.oppsett.epost }, oktInfo())) await loggUt('Logg inn igjen.');
+      } catch (e) {
+        feil.textContent = e instanceof ApiFeil && (e.status === 400 || e.status === 403) ? 'Feil eller utløpt kode.' : feiltekst(e); feil.hidden = false;
+      } finally { inn.disabled = false; }
+    });
+    send.addEventListener('click', async () => {
+      send.disabled = true; feil.hidden = true;
+      try { await sendKode(oktInfo()?.epost ?? S.oppsett.epost); skjema.hidden = false; send.hidden = true; kode.value = ''; kode.focus(); } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { send.disabled = false; }
+    });
+    rad = el('div', { id: 'okt-varsel', klasse: 'okt-varsel', role: 'status' }, tekst, send, skjema, feil);
+    rad.style.setProperty('top', `${$('topp').offsetHeight}px`); // under den faste toppen, så linja ikke scroller bort
+    $('hoved').before(rad);
+  }
+  $('okt-varsel-tekst').textContent = `Du logges ut kl. ${v.kl} – logg inn på nytt når det passer`;
+}
+
+function startTimere() {
+  stoppTimere();
+  pollTimer = setInterval(oppfrisk, 15_000);
+  oppsettTimer = setInterval(sjekkTilgang, 60_000);
+  vaktTimer = setInterval(vaktOkt, 20_000);
+  vaktOkt();
 }
 
 // ---------------------------------------------------------------- meny
@@ -280,8 +435,8 @@ function visFirmaskjema() {
 // ---------------------------------------------------------------- oppfrisking
 
 function stoppTimere() {
-  clearInterval(pollTimer); clearInterval(oppsettTimer);
-  pollTimer = null; oppsettTimer = null;
+  clearInterval(pollTimer); clearInterval(oppsettTimer); clearInterval(vaktTimer);
+  pollTimer = null; oppsettTimer = null; vaktTimer = null;
 }
 
 /** Ny henting av det som vises (andres endringer) hvert 15. sekund og når appen kommer fram igjen. */
@@ -339,9 +494,7 @@ async function start() {
   aktiv = null;
   await visRute();
   if (claudeSpor) await gjor(() => visForesporsel(claudeSpor));
-  stoppTimere();
-  pollTimer = setInterval(oppfrisk, 15_000);
-  oppsettTimer = setInterval(sjekkTilgang, 60_000);
+  startTimere();
 }
 
 function init() {
@@ -354,7 +507,7 @@ function init() {
   bil.vedVanlig(() => bilModus(false));
   mindag.vedBil(() => bilModus(true));
   mindag.vedAvvik((v) => avvik.meldAvvikDialog(v));
-  vedUtlogget((grunn) => loggUt(grunn === 'tid' ? 'Du er logget ut etter 12 timer.' : 'Logg inn igjen.'));
+  vedUtlogget((grunn) => laas(grunn));
   addEventListener('hashchange', () => { if (S.firma) visRute(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.firma) oppfrisk(); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

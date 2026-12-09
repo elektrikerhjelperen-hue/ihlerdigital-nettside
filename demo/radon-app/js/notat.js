@@ -7,6 +7,7 @@ import { el, vis as melding, feiltekst, bekreft, ikon, lastNedFil } from './ui.j
 import { S, hentKundenotater, lagreKundenotat, slettKundenotat, hentKunde } from './data.js';
 import { ApiFeil } from './api.js';
 import { stillhetsvakt } from './talestopp.js';
+import { venterPaInnlogging } from './oktlogikk.js';
 import { rensTekst, sjekkNotat, medVentende, erNettfeil, notatTid, kundekortData, MAKS_TEKST } from './notatlogikk.js';
 import { kundekortPdf } from './pdf.js';
 import { pdfUtseende } from './tema.js';
@@ -30,7 +31,7 @@ async function tomKo() {
     for (const v of [...ventende]) {
       if (v.firma !== S.firma?.firma_id || v.avvist) continue;
       try { await lagreKundenotat({ id: v.id, kunde: v.kunde, tekst: v.tekst, tid: v.tid }); } catch (e) {
-        if (erNettfeil(e)) return;
+        if (erNettfeil(e) || venterPaInnlogging(e)) return; // 401: venter på ny innlogging (samme bruker)
         v.avvist = feiltekst(e); // serveren sa nei: notatet blir stående i lista med grunn og «Forkast», ikke borte
         continue;
       }
@@ -65,7 +66,7 @@ export async function lagreNytt({ kunde, tekst, id = crypto.randomUUID() }) {
   try {
     return { rad: await lagreKundenotat({ id, kunde, tekst: t, tid }) };
   } catch (e) {
-    if (!erNettfeil(e)) throw e;
+    if (!erNettfeil(e) && !venterPaInnlogging(e)) throw e;
     if (!ventende.some((v) => v.id === id)) ventende.push({ id, kunde, tekst: t, tid, navn: S.firma?.navn ?? '', firma: S.firma?.firma_id });
     startProving();
     return { venter: true, id };

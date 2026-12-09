@@ -1,11 +1,13 @@
 // Kall mot Supabase (Auth og PostgREST-funksjonene til firmaet, FIRMA.rpc + navn) med fetch – ingen tredjepartsbibliotek.
 // Innloggingen (tokens) ligger i localStorage, så appen på hjemskjermen ikke krever ny kode hver gang den åpnes.
-// Den varer en arbeidsdag (12 t, Valgt 7.12, kan endres). Aldri kundedata i nettleserens lager.
+// Den varer en arbeidsdag (standard 12 t, Valgt 7.12; firmaets `okt_timer` i firma.json). Går den ut, blir arbeidet i minnet liggende
+// og innloggingen vises oppå (app.js, jobb 1338). Aldri kundedata i nettleserens lager.
 import { SERVER } from './config.js';
 import { FIRMA } from './firma.js';
+import { oktMs, utloptGrunn as utloptGrunnFor } from './oktlogikk.js';
 
 const OKT_NOKKEL = 'ri-okt';
-export const MAKS_OKT_MS = 12 * 60 * 60 * 1000;
+export const MAKS_OKT_MS = oktMs(FIRMA.oktTimer);
 
 let okt = null; // { access_token, refresh_token, expires_at (s), start (ms), bruker, epost }
 let fornyer = null;
@@ -38,11 +40,11 @@ export function hentOkt() {
   return okt;
 }
 
-/** 'tid' når økta er eldre enn 12 t, ellers null. */
-export function utloptGrunn(naa = Date.now()) {
-  if (!okt) return null;
-  return naa - okt.start >= MAKS_OKT_MS ? 'tid' : null;
-}
+/** 'tid' når økta har nådd firmaets øktlengde (standard 12 t), ellers null. */
+export function utloptGrunn(naa = Date.now()) { return utloptGrunnFor(okt, naa, FIRMA.oktTimer); }
+
+/** Den som er logget inn nå (start, konto-id, e-post) – uten tokens. Null uten økt. */
+export function oktInfo() { return okt ? { start: okt.start, bruker: okt.bruker, epost: okt.epost } : null; }
 
 async function raa(metode, sti, { kropp, token } = {}) {
   let r;
@@ -107,11 +109,12 @@ export async function sendKode(epost) {
 }
 
 export async function bekreftKode(epost, kode) {
-  okt = null;
-  generasjon++;
   const svar = await raa('POST', '/auth/v1/verify', {
     kropp: { type: 'email', email: epost.trim().toLowerCase(), token: kode.trim() },
   });
+  // Først når koden stemte: feil kode skal ikke ta fra brukeren økta som fortsatt virker (varsellinjen før utlogging).
+  okt = null; // ny økt: 12-timersgrensen (okt_timer) starter på nytt
+  generasjon++;
   settOkt(svar);
 }
 
@@ -140,7 +143,8 @@ async function gyldigToken() {
   if (!okt) throw new ApiFeil(401, 'ingen_okt', 'Ikke innlogget');
   if (utloptGrunn()) { utlogget('tid'); throw new ApiFeil(401, 'utlopt', 'Økta er utløpt'); }
   if (okt.expires_at - 60 < Date.now() / 1000) {
-    try { await forny(); } catch (e) { if (fornyingNektet(e)) utlogget(); throw e; }
+    const gen = generasjon; // en fornying fra før en ny innlogging skal ikke låse den nye økta
+    try { await forny(); } catch (e) { if (fornyingNektet(e) && gen === generasjon) utlogget(); throw e; }
   }
   return okt.access_token;
 }
@@ -160,14 +164,15 @@ export async function loggUtServer() {
 
 async function kall(metode, sti, kropp) {
   let token = await gyldigToken();
+  const gen = generasjon;
   try {
     return await raa(metode, sti, { kropp, token });
   } catch (e) {
     if (e.status !== 401) throw e;
-    try { await forny(); } catch (f) { if (fornyingNektet(f)) utlogget(); throw f; }
+    try { await forny(); } catch (f) { if (fornyingNektet(f) && gen === generasjon) utlogget(); throw f; }
     if (!okt) throw new ApiFeil(401, 'ingen_okt', 'Ikke innlogget');
     token = okt.access_token;
-    try { return await raa(metode, sti, { kropp, token }); } catch (g) { if (g.status === 401) utlogget(); throw g; }
+    try { return await raa(metode, sti, { kropp, token }); } catch (g) { if (g.status === 401 && gen === generasjon) utlogget(); throw g; }
   }
 }
 
@@ -212,11 +217,12 @@ async function filKall(metode, sti, kropp) {
     throw new ApiFeil(status, d.error ?? null, d.message ?? `Serveren svarte ${status}`);
   };
   let token = await gyldigToken();
+  const gen = generasjon;
   try {
     return await send(token);
   } catch (e) {
     if (e.status !== 401) throw e;
-    try { await forny(); } catch (f) { if (fornyingNektet(f)) utlogget(); throw f; }
+    try { await forny(); } catch (f) { if (fornyingNektet(f) && gen === generasjon) utlogget(); throw f; }
     if (!okt) throw new ApiFeil(401, 'ingen_okt', 'Ikke innlogget');
     token = okt.access_token;
     return send(token);

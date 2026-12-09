@@ -1,9 +1,10 @@
 // Utboks (jobb 1312): lagring som feiler fordi nettet er borte, prøves på nytt av seg selv når nettet er tilbake
-// (hendelsen «online», ellers hvert 15. sekund) – så det brukeren har skrevet ikke går tapt bare fordi de ikke trykket Lagre igjen.
+// (hendelsen «online», ellers hvert 15. sekund; også etter at økta gikk ut og samme bruker logget inn igjen) – så det brukeren har skrevet ikke går tapt bare fordi de ikke trykket Lagre igjen.
 // Bare i minnet, som notatkøen (notat.js): aldri kundedata i localStorage/IndexedDB. Mens noe venter, advarer nettleseren før
 // fanen lukkes. Ved utlogging/skifte av firma avbrytes alt som venter (sendes aldri inn i feil firma).
 import { S } from './data.js';
 import { erNettfeil } from './notatlogikk.js';
+import { venterPaInnlogging } from './oktlogikk.js';
 
 export const VENT_TEKST = 'Ingen nett. Lagres av seg selv når du får nett – ikke lukk siden.';
 
@@ -48,8 +49,9 @@ export async function lagreMedNett(fn, { vedVent, signal = null, ventMs = 15_000
       try {
         return await fn(forsok);
       } catch (e) {
-        if (!erNettfeil(e)) throw e;
-        const ekteBrudd = e?.kode === 'nett' || e?.status === 0 || e instanceof TypeError;
+        // 401: økta er ute og innloggingen vises oppå (app.js, jobb 1338) – det som ventet, sendes når samme bruker logger inn igjen.
+        if (!erNettfeil(e) && !venterPaInnlogging(e)) throw e;
+        const ekteBrudd = e?.kode === 'nett' || e?.status === 0 || e instanceof TypeError || venterPaInnlogging(e);
         if (!ekteBrudd && ++serverfeil >= 4) throw e;
         if (!ventende.has(post)) { ventende.add(post); vedVent?.(e); }
       }
