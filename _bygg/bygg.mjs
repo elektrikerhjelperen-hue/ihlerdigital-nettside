@@ -133,7 +133,7 @@ const forside = HODE({ tittel: 'Ihler Digital – prosjekteringsverktøy for hå
 <section class="f-tilbud led k1" id="startpakken" aria-labelledby="h-tilbud">
 <div class="f-hode"><p class="etikett gren">01 · Dette kan vi tilby</p><h2 id="h-tilbud">Bygget rundt måten dere jobber på</h2><p>Det finnes ingen fasit. Vi starter med det som stjeler mest tid hos dere, og bygger videre derfra.</p></div>
 <ol class="f-kurs">
-${TILBUD.map(([b, t, x]) => `<li><b aria-hidden="true">${b}</b><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
+${TILBUD.map(([b, t, x]) => `<li class="tapp"><b aria-hidden="true">${b}</b><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
 </ol>
 </section>
 <section class="f-skredder led k2" id="skreddersydd" aria-labelledby="h-tilpass">

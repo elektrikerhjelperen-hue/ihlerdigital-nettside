@@ -7,7 +7,7 @@
 
   // ---- 1. Lederne får strøm etter hvert som man ruller -------------------------
   // «Fronten» ligger 62 % ned på skjermen (og går helt til bunnen på slutten av siden). Over fronten er lederne tent.
-  const led = $$('.led, .f-klemme'), gren = $$('.gren, .akse');
+  const led = $$('.led, .f-klemme'), gren = $$('.gren, .akse, .tapp');
   let geo = [], gg = [], maal = 0, naa = 0, ramme = 0, H = 0;
   function maalOpp() {
     const y0 = scrollY, logo = $('.topp .logo img');

@@ -23,7 +23,9 @@ for (const modus of modi) for (const b of bredder) {
   for (const s of stier) {
     await side.goto(base + s, { waitUntil: 'networkidle' });
     if (har('stor-tekst')) await side.addStyleTag({ content: 'html{font-size:200%!important}' });
-    const h = await side.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 40)); } scrollTo(0, 0); await document.fonts.ready; return document.documentElement.scrollHeight; });
+    // Ruller gjennom siden så alt late lastes. Ventingen skjer her ute, så det virker også når skript er slått av på siden.
+    for (let y = 0, hh = 1; y < hh; y += 500) { hh = await side.evaluate((y) => { scrollTo(0, y); return document.documentElement.scrollHeight; }, y); await side.waitForTimeout(40); }
+    await side.evaluate(() => scrollTo(0, 0)); await side.waitForTimeout(300);
     for (const k of arg('klikk', '').split(',').filter(Boolean)) { await side.locator(k).scrollIntoViewIfNeeded(); await side.locator(k).click(); await side.waitForTimeout(700); }
     const fil = (x) => `${ut}/${navn || (s === '/' ? 'forside' : s.replace(/^\/|\/$|\.html$/g, '').replace(/\//g, '-'))}-${b}-${modus}${x ? '-' + x : ''}.png`;
     if (har('hel')) { await side.evaluate(() => scrollTo(0, document.body.scrollHeight)); await side.waitForTimeout(300); await side.evaluate(() => scrollTo(0, 0)); await side.waitForTimeout(200); await side.screenshot({ path: fil(''), fullPage: true }); }

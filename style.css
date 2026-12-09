@@ -38,8 +38,8 @@ a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1.5px}
 h1,h2,h3,h4{margin:0;font-weight:700;text-wrap:balance}
 p{margin:0 0 1em}
 :focus-visible{outline:3px solid var(--merk);outline-offset:3px}
-.hopp{position:absolute;left:12px;top:-60px;background:var(--gul);color:var(--paa-gul);padding:10px 16px;z-index:50;font-weight:700}
-.hopp:focus{top:12px}
+.hopp{position:absolute;left:12px;top:0;transform:translateY(-150%);background:var(--gul);color:var(--paa-gul);padding:10px 16px;z-index:50;font-weight:700}
+.hopp:focus{top:12px;transform:none}
 .mono,.sti{font:500 .75rem/1.5 var(--mono);font-stretch:75%;letter-spacing:.02em;text-transform:uppercase}
 .innrykk{padding-inline:var(--inn) var(--hoyre)}
 
@@ -62,11 +62,17 @@ p{margin:0 0 1em}
 .gren::after{content:"";position:absolute;z-index:1;top:calc(.5rem - var(--b)/2 - 3px);right:calc(100% + var(--inn) - var(--x) - var(--k)*var(--p) - var(--b) - 3px);width:calc(var(--b) + 6px);aspect-ratio:1;border-radius:50%;background:var(--c)}
 .akse{position:absolute;z-index:2;left:calc(var(--x) + var(--k)*var(--p) - var(--inn));top:.4em;width:calc(var(--inn) - var(--x) - var(--k)*var(--p) - 12px);height:var(--b);background:var(--c);transform-origin:0 50%}
 .akse::after{content:"";position:absolute;left:-3px;top:-3px;width:calc(var(--b) + 6px);aspect-ratio:1;border-radius:50%;background:var(--c)}
+.tapp{position:relative}
+.tapp::before{content:"";position:absolute;z-index:1;top:var(--tapp-y,1.9rem);height:1.5px;right:calc(100% + 8px);width:calc(var(--inn) - var(--x) - var(--k)*var(--p) - 8px);background:var(--c);transform-origin:0 50%}
+.tapp::after{content:"";position:absolute;z-index:1;top:calc(var(--tapp-y,1.9rem) - 2.25px);right:calc(100% + var(--inn) - var(--x) - var(--k)*var(--p) - var(--b)/2 - 3px);width:6px;height:6px;border-radius:50%;background:var(--c)}
+.js .tapp::before{transform:scaleX(0);transition:transform .4s cubic-bezier(.3,.7,.2,1)}
+.js .tapp::after{transform:scale(0);transition:transform .2s}
+.js .tapp.pa::before,.js .tapp.pa::after{transform:none}
 .js .gren::before,.js .akse{transform:scaleX(0);transition:transform .5s cubic-bezier(.3,.7,.2,1) .08s}
 .js .gren::after{transform:scale(0);transition:transform .25s}
 .js .gren.pa::before,.js .akse.pa,.js .gren.pa::after{transform:none}
 
-.etikett{margin:0;font:500 .75rem/1rem var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--vent2)}
+.etikett{margin:0;overflow-wrap:anywhere;font:500 .75rem/1rem var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--vent2)}
 .knapp-merke,.knapp-sort{display:inline-block;padding:12px 24px;border-radius:2px;font-weight:600;line-height:1.5;text-decoration:none;overflow-wrap:anywhere}
 .knapp-merke{background:var(--merke);color:var(--paa-merke);transition:background-color .15s,color .15s}
 .knapp-merke:hover{background:var(--blekk);color:var(--papir)}
@@ -77,15 +83,16 @@ p{margin:0 0 1em}
 .topp{max-width:1280px;margin:0 auto;padding:20px var(--hoyre) 20px var(--x);display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center;justify-content:space-between;--led-topp:calc(20px + var(--logo-h)*4/64);view-transition-name:topp}
 .logo{display:block}
 .logo img{height:var(--logo-h);width:auto;max-width:none}
-.topp nav{display:flex;flex-wrap:wrap;gap:4px 32px;align-items:center;font-weight:600}
+.topp nav{display:flex;flex-wrap:wrap;gap:4px 32px;align-items:center;font-weight:600;padding-left:calc(var(--inn) - var(--x))}
 .topp nav a{color:var(--blekk);text-decoration:none;padding-block:10px}
 .topp nav a:hover{color:var(--merke)}
 .topp nav a.knapp-merke{color:var(--paa-merke);padding:12px 24px}
 .topp nav a.knapp-merke:hover{color:var(--papir)}
 .n-kort{display:none}
-/* Telefon: logoen over menyen, menyen på én linje med korte navn */
-@media (max-width:640px){.topp{padding-block:14px 6px;--led-topp:calc(14px + var(--logo-h)*4/64)}.topp nav{width:100%;padding-left:calc(var(--inn) - var(--x));flex-wrap:nowrap;justify-content:space-between;gap:0 8px;font-size:.9375rem}
-.topp nav a{padding-block:12px}.topp nav a.knapp-merke{padding:10px 14px}.n-lang{display:none}.n-kort{display:inline}}
+/* Under 1100 px: logoen over menyen, menyen rykket inn til innholdet (så den aldri ligger oppå lederne). På telefon korte navn på én linje. */
+@media (max-width:1099px){.topp{padding-block:14px 6px;--led-topp:calc(14px + var(--logo-h)*4/64)}.topp nav{width:100%;gap:0 24px}.topp nav a{white-space:nowrap}.topp nav a.knapp-merke{margin-left:auto}}
+@media (max-width:640px){.topp nav{justify-content:space-between;gap:0 8px;font-size:.9375rem}
+.topp nav a{padding-block:12px}.topp nav a.knapp-merke{padding:10px 14px;margin-left:0}.n-lang{display:none}.n-kort{display:inline}}
 
 /* Bunn */
 .fot{background:#101214;color:#9aa0a6}
@@ -125,7 +132,7 @@ p{margin:0 0 1em}
 .f-kurs li{display:grid;grid-template-columns:2.75rem minmax(0,1fr);gap:4px 12px;padding:18px 0;border-bottom:1px solid var(--strek)}
 .f-kurs b{font:800 2.5rem/.9 var(--stor);grid-row:span 2}
 .f-kurs p{color:var(--vent2);grid-column:2}
-@media (min-width:820px){.f-kurs li{grid-template-columns:5.5rem minmax(0,5fr) minmax(0,7fr);align-items:baseline;padding:22px 0;gap:0 24px}
+@media (min-width:820px){.f-kurs li{--tapp-y:2.9rem;grid-template-columns:5.5rem minmax(0,5fr) minmax(0,7fr);align-items:baseline;padding:22px 0;gap:0 24px}
 .f-kurs b{font-size:3.5rem;grid-row:auto;transition:color .15s}.f-kurs li:hover b{color:var(--merke)}
 .f .f-kurs h3{font:800 2rem/1.05 var(--stor);text-transform:uppercase;letter-spacing:.01em}.f-kurs p{grid-column:3;font-size:1.0625rem}}
 
@@ -149,7 +156,7 @@ p{margin:0 0 1em}
 :is(.bytt,.rolle) input:focus-visible+label{outline:3px solid var(--merke);outline-offset:2px;position:relative;z-index:1}
 @media (hover:hover){:is(.bytt,.rolle) input:not(:checked)+label:hover{background:var(--flate)}}
 .vt-felt{display:flex;flex-wrap:wrap;gap:16px 20px;align-items:flex-start;margin-block:16px clamp(32px,5vw,48px)}
-.vt{flex:1 1 280px;max-width:340px;height:29.5rem;display:flex;flex-direction:column;overflow:hidden;border:2px solid var(--blekk);border-radius:20px;background:var(--ts);color:var(--tt);font:400 .875rem/1.3 var(--tekst)}
+.vt{flex:1 1 17.5rem;max-width:21.25rem;height:29.5rem;display:flex;flex-direction:column;overflow:hidden;border:2px solid var(--blekk);border-radius:20px;background:var(--ts);color:var(--tt);font:400 .875rem/1.3 var(--tekst)}
 .vt,.vt *{transition:background-color .35s,color .35s,border-color .35s}
 .vt p{margin:0}
 .vt-topp{background:var(--tb);color:var(--tbt);display:flex;align-items:center;gap:10px;padding:10px 12px}
@@ -181,20 +188,19 @@ p{margin:0 0 1em}
   .vt-flis,.vt-kort,.vt-meny span{transition:background-color .35s,color .35s,border-color .35s,opacity .25s,transform .25s}
   @starting-style{.vt-flis,.vt-kort{opacity:0;transform:scale(.92)}.vt-meny span{opacity:0;transform:translateY(8px)}}
 }
-.vt-styring{flex:1 1 200px;display:flex;flex-direction:column;gap:16px;min-width:0}
-.kurser>div{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--blekk);border-radius:2px;background:var(--papir)}
+.vt-styring{flex:1 1 10.5rem;display:flex;flex-direction:column;gap:16px;min-width:0}
+.kurser>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.25rem,1fr));border:2px solid var(--blekk);border-radius:2px;background:var(--papir)}
 .bryter{position:relative;display:grid;justify-items:center;gap:6px;padding:12px 2px 9px;cursor:pointer;box-shadow:0 0 0 .5px var(--strek);-webkit-tap-highlight-color:transparent}
 .bryter input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .bryter i{width:26px;height:40px;border:2px solid var(--blekk);border-radius:3px;position:relative;background:var(--flate)}
 .bryter i::after{content:"";position:absolute;left:3px;right:3px;height:15px;top:18px;background:var(--l3);border-radius:1px;transition:top .16s cubic-bezier(.3,1.4,.6,1),background-color .16s}
 .bryter input:checked+i::after{top:3px;background:var(--pe-gronn)}
 .bryter input:focus-visible+i{outline:3px solid var(--merke);outline-offset:3px}
-.bryter span{font:500 .6875rem/1.3 var(--mono);text-transform:uppercase;letter-spacing:.03em;text-align:center}
+.bryter span{font:500 .6875rem/1.3 var(--mono);text-transform:uppercase;letter-spacing:.03em;text-align:center;min-width:0;overflow-wrap:anywhere}
 .bryter span::after{content:"av";display:block;color:var(--vent2)}
 .bryter input:checked~span::after{content:"på"}
 .f .vt-merknad{font:400 .8125rem/1.4 var(--tekst);text-transform:none;letter-spacing:0}
 .nb{white-space:nowrap}
-@media (min-width:700px){.kurser>div{grid-template-columns:1fr 1fr}}
 .f-punkter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:20px 32px}
 .f-punkter li{position:relative;padding-left:28px}
 .f-punkter li::before{content:"";position:absolute;left:0;top:.28em;width:15px;height:15px;border:2px solid var(--blekk);border-radius:2px;transition:background-color .3s,border-color .3s}
@@ -206,10 +212,10 @@ p{margin:0 0 1em}
 .f-skredder:has(#m-ai:checked,#m-pos:checked,#m-kal:not(:checked),#m-kun:not(:checked),#m-til:not(:checked),#m-skj:not(:checked)) .p-deler::before,
 .v-utseende .p-utseende::before,.v-skjema .p-skjema::before,.v-ord .p-ord::before,.v-egen .p-egen::before,.v-rolle .p-rolle::before,.v-deler .p-deler::before{background:var(--pe-gronn);border-color:var(--pe-gronn)}
 @media (min-width:1120px){
-  .f>.f-skredder{display:grid;grid-template-columns:minmax(0,1fr) 540px;column-gap:56px;grid-template-areas:"hode felt" "bytt felt" "punkter felt";grid-template-rows:auto auto 1fr;align-items:start}
+  .f>.f-skredder{display:grid;grid-template-columns:minmax(0,1fr) min(33.75rem,52%);column-gap:56px;grid-template-areas:"hode felt" "bytt felt" "punkter felt";grid-template-rows:auto auto 1fr;align-items:start}
   .f-skredder .f-hode{grid-area:hode}.bytt{grid-area:bytt}.f .f-punkter{grid-area:punkter;margin-top:40px}
-  .vt-felt{grid-area:felt;margin:28px 0 0;position:sticky;top:24px;flex-wrap:nowrap}
-  .vt{flex:0 0 340px}.vt-styring{flex:1 1 0}
+  .vt-felt{grid-area:felt;margin:28px 0 0;position:sticky;top:24px}
+  .vt{flex:1 1 19rem}.vt-styring{flex:1 1 9.5rem}
 }
 
 /* 03: mørkt bånd (lederne får fargene fra mørk logo) */
@@ -220,6 +226,7 @@ p{margin:0 0 1em}
 .f-steg li{display:grid;grid-template-columns:3.25rem minmax(0,1fr);gap:4px 8px;align-content:start;border-top:var(--b) solid var(--s3);padding-top:14px}
 .f-nr{font:800 4rem/.82 var(--stor);grid-row:span 2}
 .f-steg p{grid-column:2}
+@media (max-width:519px){.f-steg li{position:relative}.f-steg li::before{content:"";position:absolute;top:calc(var(--b)*-1);height:var(--b);right:100%;width:calc(var(--inn) - var(--x) - var(--k)*var(--p));background:var(--s3)}}
 @media (min-width:1000px){.f-steg li{grid-template-columns:1fr;gap:10px}.f-nr{font-size:6rem;grid-row:auto}.f-steg p{grid-column:auto}}
 .f .f-pris{font:500 .875rem/1.25rem var(--mono);margin-top:40px}
 
@@ -276,31 +283,7 @@ h2>.akse,h1>.akse{top:.36em}
 .baand-hode{position:relative;margin:0 0 14px;min-height:1.5rem;display:flex;align-items:center}
 .baand-hode>.akse{top:calc(50% - var(--b)/2)}
 
-/* Rutenett: tegnepapir bak hode og tegninger */
-.helt,.plan{background-image:linear-gradient(var(--rute) 1px,transparent 1px),linear-gradient(90deg,var(--rute) 1px,transparent 1px);background-size:24px 24px}
 
-/* Helt */
-.helt{position:relative;overflow:clip;border-bottom:1px solid var(--strek)}
-.helt-tekst{position:relative;z-index:2;padding:clamp(28px,5vw,64px) var(--hoyre) 0 var(--inn)}
-.helt h1{font:800 clamp(4rem,19vw,6.5rem)/1 var(--stor);text-transform:uppercase;letter-spacing:-.005em;margin-block:.12em .18em}
-@media (min-width:820px){.helt h1{font-size:min(14vw,24vh,14rem);line-height:.95}}
-.helt-ingress{font-size:clamp(1.125rem,1.7vw,1.5rem);line-height:1.35;max-width:31em;font-weight:500}
-.helt-valg{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;margin:0;position:relative;z-index:3}
-.fjell{position:relative;margin-top:12px;height:270px}
-@media (min-width:820px){.fjell{margin-top:28px;height:auto}}
-.fjell svg{position:absolute;left:0;bottom:0;max-width:none;overflow:visible}
-.fjell .fjell-stor{position:relative;width:100%;height:auto}
-.fjell .fjell-liten{width:100%;height:auto;left:0;right:0;bottom:36px}
-.fjell-stor{display:none}
-@media (min-width:820px){.fjell-stor{display:block}.fjell-liten{display:none}.fjell figcaption{display:none}}
-.fjell figcaption{position:absolute;right:var(--hoyre);bottom:12px;color:var(--dempet);text-align:right}
-.t-profil{fill:none;stroke:var(--blekk);stroke-width:4;stroke-linejoin:round;stroke-dasharray:1;animation:tegn 1.8s cubic-bezier(.65,0,.2,1) .1s both}
-.fjell-liten .t-profil{stroke-width:3}
-.t-kote{fill:none;stroke:var(--blekk);stroke-width:1;opacity:var(--kote-o,.45);stroke-linejoin:round;animation:inn .6s var(--d) both}
-.t-kote:nth-child(1){stroke:var(--merk);opacity:.9}
-.t-kote:nth-child(n+3){opacity:var(--kote-o2,.3)}
-@media (prefers-color-scheme:dark){.t-kote{--kote-o:.6;--kote-o2:.42}}
-.t-inn{animation:inn .5s var(--d) both}
 @keyframes tegn{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes inn{from{opacity:0}to{opacity:1}}
 
@@ -308,23 +291,16 @@ h2>.akse,h1>.akse{top:.36em}
 .t-maal path{fill:none;stroke:currentColor;stroke-width:1}
 .t-maal .t-kote-pil{fill:currentColor;stroke:none}
 svg text{font:500 10px var(--mono);font-stretch:75%;fill:currentColor;text-transform:uppercase}
-.fjell-stor text{font-size:14px}.fjell-liten text{font-size:17px}
-.t-snitt{letter-spacing:.06em}
 .t-vegg-ute{fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:square}
 .t-vegg-inne{fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:square}
 .t-dempet{opacity:.5}
 .t-tynn{fill:none;stroke:currentColor;stroke-width:.8}
-.t-punkt{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:0 5}
-.t-tlf rect{fill:var(--papir);stroke:currentColor;stroke-width:1.5}
-.t-straale{fill:none;stroke:var(--merk);stroke-width:1;stroke-dasharray:3 2}
-.t-rom{font-size:11px;font-weight:700}.t-areal{fill:var(--dempet)}
 .t-skravur{fill:none;stroke:currentColor;stroke-width:.8}
 .t-skravur-strek{stroke:var(--tre);stroke-width:1.1}
 svg .t-tomrer{stroke:var(--tre);stroke-width:1}
-.t-ror path,.t-ror rect,.t-ror circle,.t-ror ellipse,path.t-ror,.t-tegn-ror{fill:none;stroke:var(--ror);stroke-width:1.8}
+.t-ror path,.t-ror rect,.t-ror circle,.t-ror ellipse,path.t-ror{fill:none;stroke:var(--ror);stroke-width:1.8}
 .t-ror.t-san path,.t-ror.t-san rect,.t-ror.t-san ellipse{stroke-width:1.2}.t-ror.t-san .t-rist{stroke-width:.8}
-.t-ror-vv{stroke-dasharray:3 2}
-.t-el path,.t-el circle,.t-tegn-el{fill:none;stroke:currentColor;stroke-width:1.3}
+.t-el path,.t-el circle{fill:none;stroke:currentColor;stroke-width:1.3}
 .t-el .t-kabel{stroke-width:1}
 .t-vent path{fill:none;stroke:var(--vent);stroke-width:1.4}
 .t-vent .t-pil-strek{stroke-width:.9}
@@ -333,11 +309,6 @@ svg .t-tomrer{stroke:var(--tre);stroke-width:1}
 .t-ror .t-ventil path{fill:var(--ror);stroke-width:1}
 @media (max-width:600px){.snitt text{font-size:12px}}
 .t-maal .t-hjelp{fill:none;stroke:currentColor;stroke-width:.6;stroke-dasharray:2 2;opacity:.6}
-.t-ark{fill:var(--flate);stroke:currentColor;stroke-width:1}
-.t-tf path{fill:none;stroke:currentColor;stroke-width:.8}
-.t-tf text{font-size:7px}
-.t-stempel{fill:none;stroke:var(--merk);stroke-width:1.5}
-.t-stempel-t{fill:var(--merk);font-size:9px;font-weight:700}
 .t-forklaring text{fill:var(--dempet)}
 .t-terreng{fill:none;stroke:currentColor;stroke-width:2}
 .t-skravur-linje{fill:none;stroke:currentColor;stroke-width:.8;opacity:.6}
@@ -358,22 +329,9 @@ svg .t-tomrer{stroke:var(--tre);stroke-width:1}
 .sti{margin-bottom:14px}
 .sti a{text-decoration-thickness:1px}
 
-/* A: plan i fire trinn */
-.plan{padding-block:clamp(56px,9vw,128px) clamp(40px,6vw,80px);border-bottom:1px solid var(--strek)}
-.plan>.ingress{max-width:34em}
-.trinn{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin-top:clamp(28px,4vw,56px);border-top:2px solid var(--blekk);border-left:1px solid var(--strek)}
-.trinn li{border-right:1px solid var(--strek);border-bottom:1px solid var(--strek);padding:12px 12px 16px;background:var(--papir)}
-@media (min-width:820px){.trinn li{padding:14px 16px 18px}}
-@media (max-width:819px){.trinn li>p:last-child{font-size:.9375rem;line-height:1.4}}
-.trinn figure{color:var(--blekk);margin:0 -4px 10px}
-.trinn svg{width:100%;height:auto;display:block;overflow:visible}
-.trinn-nr{font-weight:700;margin:0 0 .3em;border-top:1px solid var(--blekk);padding-top:8px}
-.trinn li>p:last-child{margin:0;max-width:24em}
-.trinn-fot{color:var(--dempet);margin:12px 0 0;text-align:right;text-wrap:balance}
 p,li,dd{text-wrap:pretty}
 
 /* B: Elektrikerhjelpen – det gule båndet */
-.kurs,.apphelt{position:relative;z-index:1;padding-block:clamp(48px,7vw,110px);background:var(--bg);color:var(--ink);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax);
   --s1:var(--ink);--s2:var(--ink);--s3:var(--ink);--s4:var(--ink);--s5a:var(--ink);--s5b:transparent;--c:var(--ink)}
 .apphelt .akse{--c:var(--ink)}
 .el{--bg:var(--gul);--ink:#14161a;--blekk:#14161a;--dempet:#3d3a2c;--strek:#14161a40;--merk:#14161a}
@@ -384,9 +342,6 @@ p,li,dd{text-wrap:pretty}
 .bk{--bg:#1b2252;--ink:#fff;--blekk:#fff;--dempet:#c9cdf0;--strek:#ffffff40}
 .tl .knapp{background:#4be3a8;color:#07211c;border-color:#4be3a8}.tl .knapp:hover{color:#4be3a8;background:transparent}
 .tr .knapp{background:#ffc800;color:#1d1109;border-color:#ffc800}.tr .knapp:hover{color:#ffc800;background:transparent}
-.kurs-kropp{display:grid;gap:40px;margin-top:clamp(20px,3vw,40px)}
-@media (min-width:1000px){.kurs-kropp{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}}
-.kurs-tekst .ingress{margin-bottom:1.1em}
 .pris{margin:0 0 1.4em;max-width:36em}
 .abo{display:grid;border-top:2px solid var(--blekk);margin:0 0 1.6em;max-width:36em}
 .abo div{display:grid;grid-template-columns:minmax(0,1fr);gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--strek)}
@@ -398,9 +353,6 @@ p,li,dd{text-wrap:pretty}
 /* Telefoner */
 .ramme{background:#0c0d0f;padding:5px;border-radius:clamp(26px,3.2vw,44px);box-shadow:10px 10px 0 #0000002e}
 .ramme img{border-radius:clamp(21px,2.8vw,39px);width:100%}
-.stabel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px clamp(12px,1.5vw,24px)}
-.stabel .telefon:nth-child(even){margin-top:14%}
-@media (min-width:1000px){.stabel-4{grid-template-columns:repeat(4,minmax(0,1fr));margin-right:calc(var(--hoyre)*-.5)}}
 .maalstrek{position:relative;margin-top:14px;text-align:center;font:500 .75rem/1.3 var(--mono);font-stretch:75%;text-transform:uppercase}
 .maalstrek::before{content:"";position:absolute;left:4%;right:4%;top:50%;height:9px;margin-top:-5px;border-inline:1px solid currentColor;background:linear-gradient(currentColor 0 0) 0 50%/100% 1px no-repeat}
 .maalstrek span{position:relative;background:var(--bg,var(--papir));padding-inline:6px;white-space:nowrap}
@@ -419,13 +371,6 @@ p,li,dd{text-wrap:pretty}
 .snitt{width:100%;height:auto;display:block;overflow:visible}
 .pm-kropp .handling .mono{color:var(--dempet)}
 
-/* D, E, F */
-.bedrift,.oss,.kontakt{padding-block:clamp(56px,8vw,112px);border-top:1px solid var(--strek)}
-.to-spalter{display:grid;gap:24px 56px}
-@media (min-width:900px){.to-spalter{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
-.to-spalter p{max-width:36em}
-.oss .hva-liste{margin-top:0}
-.kontakt .knapp{font-size:clamp(1.0625rem,3.6vw,1.5rem)}
 
 /* Lister */
 .hva-liste{list-style:none;display:grid;border-top:2px solid var(--blekk)}
@@ -484,7 +429,7 @@ tbody th{font:800 clamp(1.25rem,2.4vw,1.75rem)/1.1 var(--stor);text-transform:up
 /* Bevegelse */
 @media (prefers-reduced-motion:no-preference){
   @supports (animation-timeline:view()){
-    .stabel .telefon,.rekke .telefon:nth-child(even),.trinn li{animation:glid linear both;animation-timeline:view();animation-range:entry 0% entry 55%}
+    .rekke .telefon:nth-child(even){animation:glid linear both;animation-timeline:view();animation-range:entry 0% entry 55%}
     @keyframes glid{from{transform:translateY(40px)}to{transform:none}}
   }
 }
@@ -492,4 +437,4 @@ tbody th{font:800 clamp(1.25rem,2.4vw,1.75rem)/1.1 var(--stor);text-transform:up
   html{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
-@media print{.led::before,.led::after,.akse,.gren::before,.gren::after,.fjell{display:none}.helt,.plan{background:none}}
+@media print{.led::before,.led::after,.akse,.gren::before,.gren::after{display:none}}
