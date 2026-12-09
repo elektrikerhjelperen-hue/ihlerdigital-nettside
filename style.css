@@ -3,14 +3,16 @@
 @font-face{font-family:"Schibsted";src:url(/fonter/schibsted-kursiv.woff2) format("woff2");font-weight:400 900;font-style:italic;font-display:swap}
 @font-face{font-family:"Martian Mono";src:url(/fonter/martianmono.woff2) format("woff2");font-weight:100 800;font-stretch:75% 112.5%;font-display:swap}
 
-/* Arbeidstegningen: kaldt tegnepapir, nesten svart blekk, rutenett, akser i margen.
+/* Undersidene beholder arbeidstegningen (akser, tittellinjer). Topp, bunn og forside følger designpakken (jobb 1381).
+   Kaldt tegnepapir, nesten svart blekk, rutenett, akser i margen.
    Én merkefarge (oppmerkingsoransje) bare til strek og store flater, aldri til brødtekst. */
 :root{
   --papir:#e7e8e3;--flate:#f2f2ee;--blekk:#14161a;--dempet:#4c5057;--strek:#14161a2e;--rute:#14161a12;
   --merk:#a8390b;--ror:#1c5fae;--vent:#6b7075;--tre:#7a4a26;
   --gul:#ffc800;--paa-gul:#14161a;
+  --vent2:#5a5f64;--merke:#a8390b;--paa-merke:#fff;--l1:#14161a;--l2:#7a4a26;--l3:#8a9096;--n:#1c5fae;--pe-gronn:#1f8a4c;
   --stor:"Big Shoulders",Impact,"Arial Narrow",sans-serif;
-  --tekst:"Schibsted",Georgia,serif;
+  --tekst:"Schibsted",system-ui,sans-serif;
   --mono:"Martian Mono",ui-monospace,Menlo,monospace;
   --L:22px;--inn:52px;--hoyre:18px;--boble:26px;
   color-scheme:light dark;
@@ -18,6 +20,7 @@
 @media (prefers-color-scheme:dark){:root{
   --papir:#101214;--flate:#181b1e;--blekk:#e9e9e2;--dempet:#a8acb0;--strek:#e9e9e22e;--rute:#e9e9e20f;
   --merk:#ff8a4c;--ror:#6aa8f0;--vent:#9aa0a6;--tre:#d19a6a;
+  --vent2:#9aa0a6;--merke:#ff8a4c;--paa-merke:#14161a;--l1:#e9e9e2;--l2:#d19a6a;--l3:#9aa0a6;--n:#6aa8f0;--pe-gronn:#3dbe74;
 }}
 @media (min-width:820px){:root{--L:56px;--inn:128px;--hoyre:48px;--boble:34px}}
 
@@ -35,14 +38,122 @@ p{margin:0 0 1em}
 .mono,.sti{font:500 .75rem/1.5 var(--mono);font-stretch:75%;letter-spacing:.02em;text-transform:uppercase}
 .innrykk{padding-inline:var(--inn) var(--hoyre)}
 
+/* ---- Designpakken (jobb 1381): femlederen, topp, bunn og forsiden ---- */
+.femleder-linje{display:flex;height:4px}
+.femleder-linje i,.f-ledere i{display:block;flex:1}
+.femleder-linje i:nth-child(1),.f-ledere i:nth-child(1){background:var(--l1)}
+.femleder-linje i:nth-child(2),.f-ledere i:nth-child(2){background:var(--l2)}
+.femleder-linje i:nth-child(3),.f-ledere i:nth-child(3){background:var(--l3)}
+.femleder-linje i:nth-child(4),.f-ledere i:nth-child(4){background:var(--n)}
+.femleder-linje i:nth-child(5){background:repeating-linear-gradient(to right,var(--gul) 0 12px,var(--pe-gronn) 12px 24px)}
+.bredde{max-width:1200px;margin-inline:auto;padding-inline:24px}
+.etikett{margin:0;font:500 .75rem/1rem var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--vent2)}
+.knapp-merke,.knapp-sort{display:inline-block;padding:12px 24px;border-radius:2px;font-weight:600;line-height:1.5;text-decoration:none;overflow-wrap:anywhere}
+.knapp-merke{background:var(--merke);color:var(--paa-merke)}
+.knapp-merke:hover{background:var(--blekk);color:var(--papir)}
+.knapp-sort{background:#14161a;color:#fff}
+.knapp-sort:hover{background:#3a3d42}
+
 /* Topp */
-.topp{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 16px;padding:14px var(--hoyre) 14px calc(var(--L) - 6px);border-bottom:1px solid var(--strek);position:relative;z-index:3;background:var(--papir)}
-.merke{display:flex;align-items:center;gap:10px;font:800 1.5rem/1 var(--stor);text-transform:uppercase;letter-spacing:.015em;color:var(--blekk);text-decoration:none;padding-block:6px}
-.merke-fjell{fill:none;stroke:var(--blekk);stroke-width:1.8;stroke-linejoin:round;overflow:visible}
-.merke-fjell .merke-kote{stroke:var(--merk);stroke-width:1}
-.topp nav{display:flex;flex-wrap:wrap;gap:0 clamp(14px,3vw,36px);font:500 .6875rem/1 var(--mono);font-stretch:75%;text-transform:uppercase}
-.topp nav a{color:var(--blekk);text-decoration:none;padding:12px 0}
-.topp nav a:hover{text-decoration:underline}
+.topp{max-width:1200px;margin:0 auto;padding:24px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between}
+.logo{display:block;padding-block:4px}
+.logo img{height:32px;width:auto}
+.topp nav{display:flex;flex-wrap:wrap;gap:4px 32px;align-items:center;font-weight:600}
+.topp nav a{color:var(--blekk);text-decoration:none;padding-block:10px}
+.topp nav a:hover{color:var(--merke)}
+.topp nav a.knapp-merke{color:var(--paa-merke);padding:12px 24px}
+.topp nav a.knapp-merke:hover{color:var(--papir)}
+@media (max-width:560px){.topp{padding-block:16px}.topp nav{gap:0 20px}}
+
+/* Bunn */
+.fot{background:#101214;color:#9aa0a6}
+@media (prefers-color-scheme:dark){.fot{border-top:1px solid var(--strek)}}
+.fot-inn{max-width:1200px;margin:0 auto;padding:32px 24px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between}
+.fot img{height:24px;width:auto}
+.fot .etikett{color:#9aa0a6}
+.fot nav{display:flex;flex-wrap:wrap;gap:4px 24px}
+.fot a{color:#e9e9e2;padding-block:8px;display:inline-block;overflow-wrap:anywhere}
+.fot a:hover{color:#ff8a4c}
+
+/* Forsiden */
+.f{font-size:1rem;line-height:1.5}
+.f p{margin:0}
+.f h2{font:800 clamp(2.5rem,7vw,3.5rem)/1.06 var(--stor);text-transform:uppercase;letter-spacing:.01em}
+.f h3{font:600 1.25rem/1.3 var(--tekst)}
+.f-blokk{padding-block:64px;display:flex;flex-direction:column;gap:32px}
+.f-hode{display:flex;flex-direction:column;gap:8px;max-width:640px}
+.f-lenke{color:var(--merke);font-weight:600;text-underline-offset:4px}
+.f-lenke:hover{color:var(--blekk)}
+.f-valg{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.f ul,.f ol{list-style:none;margin:0;padding:0}
+
+.f-helt{padding-block:48px 64px;display:flex;flex-wrap:wrap;gap:48px;align-items:flex-end}
+.f-helt-tekst{flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:24px}
+.f-helt h1{font:800 clamp(3rem,8vw,6rem)/.95 var(--stor);letter-spacing:.01em;text-transform:uppercase}
+.f-ingress{font-size:1.25rem;line-height:1.75rem;max-width:560px}
+.f-ledere{flex:1 1 320px;display:flex;gap:20px;align-items:flex-start;height:320px}
+.f-ledere i:nth-child(1){flex:2;height:100%}
+.f-ledere i:nth-child(2){flex:1.3;height:68%}
+.f-ledere i:nth-child(3){height:82%}
+.f-ledere i:nth-child(4){flex:1.6;height:94%}
+.f-ledere i:nth-child(5){height:56%;background:repeating-linear-gradient(to bottom,var(--gul) 0 30px,var(--pe-gronn) 30px 60px)}
+@media (max-width:560px){.f-ledere{height:200px;gap:14px}}
+
+.f-flate{background:var(--flate);border-block:1px solid var(--strek)}
+.f-kort{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
+.kort{background:var(--papir);border:1px solid var(--strek);border-radius:6px;padding:24px;display:flex;flex-direction:column;gap:8px}
+
+.f-tilpass{flex-direction:row;flex-wrap:wrap;gap:48px;align-items:center}
+.f-tilpass-tekst{flex:999 1 420px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.f-tilpass-tekst>p{max-width:520px}
+.f-punkter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px 24px}
+.f-punkter li{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--strek);padding-top:12px}
+.f-punkter h3{font-size:1rem;line-height:1.5}
+.f-punkter p,.f-trygg p{color:var(--vent2)}
+.f-for-etter{flex:1 1 420px;display:flex;gap:24px;justify-content:center;align-items:flex-end}
+.f-skisse{flex:0 1 200px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.f-skjerm{border:2px solid var(--blekk);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:12px;height:300px}
+.f-skjerm>i{display:block;height:56px}
+.f-skjerm>b{display:block;height:36px;margin-top:auto}
+.f-std{background:var(--flate)}
+.f-std>i{background:var(--papir);border:1px solid var(--strek)}
+.f-std>i.f-tittel{height:12px;width:60%;background:var(--l3);border:0}
+.f-std>b{background:var(--vent2)}
+.f-deres{background:#101214}
+.f-deres>i{background:#181b1e;border-left:4px solid #6aa8f0}
+.f-deres>i:nth-of-type(2){border-color:#3dbe74}
+.f-deres>i:nth-of-type(3){border-color:#d19a6a}
+.f-deres>b{background:#ff8a4c}
+.f-mini{display:flex;gap:3px;height:16px}
+.f-mini i{display:block;width:4px}
+.f-mini i:nth-child(1){background:#e9e9e2}.f-mini i:nth-child(2){background:#d19a6a}.f-mini i:nth-child(3){background:#9aa0a6}.f-mini i:nth-child(4){background:#6aa8f0}.f-mini i:nth-child(5){background:#ffc800}
+.f-pil{font:500 1.25rem var(--mono);padding-bottom:150px}
+@media (max-width:560px){.f-skjerm{height:240px;padding:12px}.f-skjerm>i{height:40px}.f-pil{padding-bottom:120px}.f-for-etter{gap:12px}}
+
+.f-mork{background:#14161a;color:#e9e9e2}
+@media (prefers-color-scheme:dark){.f-mork{background:var(--flate);border-block:1px solid var(--strek)}}
+.f-mork .etikett,.f-mork .f-nr,.f-mork li p:last-child,.f-pris{color:#9aa0a6}
+.f-steg,.f-trygg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:32px}
+.f-steg li,.f-trygg li{display:flex;flex-direction:column;gap:8px;border-top:4px solid;padding-top:16px}
+.f-steg li:nth-child(1){border-color:#e9e9e2}.f-steg li:nth-child(2){border-color:#d19a6a}.f-steg li:nth-child(3){border-color:#6aa8f0}.f-steg li:nth-child(4){border-color:#3dbe74}
+.f-nr{font:500 .875rem/1.25rem var(--mono)}
+.f-pris{font:500 .875rem/1.25rem var(--mono)}
+.f-trygg li:nth-child(1){border-color:var(--l1)}.f-trygg li:nth-child(2){border-color:var(--l2)}.f-trygg li:nth-child(3){border-color:var(--n)}.f-trygg li:nth-child(4){border-color:var(--pe-gronn)}
+
+.f-gul{background:#ffc800;color:#14161a}
+.f-gul .etikett,.f-gul .f-lenke{color:#14161a}
+.f-eh{flex-direction:row;flex-wrap:wrap;gap:32px 48px;align-items:center}
+.f-eh-tekst{flex:999 1 480px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.f-eh-tekst>p:not(.etikett):not(.f-valg){max-width:560px}
+.f-bildefelt{flex:1 1 480px;min-width:0;aspect-ratio:4/3;background:#14161a1f;border-radius:6px;display:flex;gap:8%;align-items:center;justify-content:center;padding:24px;margin:0}
+.f-bildefelt .ramme{height:100%;display:flex;box-shadow:6px 6px 0 #0000002e;border-radius:clamp(16px,2vw,28px)}
+.f-bildefelt picture{display:contents}
+.f-bildefelt img{height:100%;width:auto;max-width:none;border-radius:clamp(12px,1.7vw,24px)}
+
+.f-kontakt{flex-direction:row;flex-wrap:wrap;gap:32px 48px;align-items:center;justify-content:space-between}
+.f-kontakt>div{flex:999 1 480px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.f-kontakt>div>p:last-child{max-width:520px}
+.f-stor{padding:16px 32px;font-size:1.25rem}
 
 /* Arket: én akselinje (strek–prikk) i venstre marg gjennom hele siden */
 .ark{position:relative}
@@ -212,19 +323,6 @@ p,li,dd{text-wrap:pretty}
 .hva-liste li::before{content:attr(data-nr);font:500 .75rem/2.2 var(--mono);font-stretch:75%;grid-row:span 2}
 .hva-liste h3{font:800 clamp(1.5rem,2.6vw,2.25rem)/1.05 var(--stor);text-transform:uppercase}
 .hva-liste p{margin:.3em 0 0;max-width:36em}
-
-/* Tittelfelt */
-.tittelfelt{position:relative;z-index:3;border-top:2px solid var(--blekk);background:var(--papir);display:grid}
-@media (min-width:820px){.tittelfelt{grid-template-columns:minmax(0,4fr) minmax(0,7fr)}}
-.tf-merke{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:20px var(--hoyre) 20px var(--inn);border-bottom:1px solid var(--strek)}
-.tf-navn{font:900 clamp(2.75rem,5vw,4.25rem)/.9 var(--stor);text-transform:uppercase}
-.tf-felt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-@media (min-width:820px){.tf-merke{border-right:1px solid var(--strek);border-bottom:0}.tf-felt{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.tf-felt div{padding:10px 14px;border-bottom:1px solid var(--strek);border-right:1px solid var(--strek);min-width:0}
-.tf-brei{grid-column:span 2}
-.tf-felt dt{font:500 .625rem/1.4 var(--mono);font-stretch:75%;text-transform:uppercase;color:var(--dempet)}
-.tf-felt dd{font-size:.9375rem;line-height:1.35;overflow-wrap:anywhere}
-.tf-felt a{display:inline-block;padding-block:4px}
 
 /* Appsider */
 .apphelt{padding-bottom:0;overflow:clip}

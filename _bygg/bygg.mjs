@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import { firma, apper } from './data.mjs';
-import { fjell, MERKE, TRINN, trinnSvg, SNITT } from './tegninger.mjs';
+import { TRINN, trinnSvg, SNITT } from './tegninger.mjs';
 
 const ROT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const les = (p) => fs.readFileSync(path.join(ROT, p), 'utf8');
@@ -16,6 +16,7 @@ const mal = JSON.parse(les('_bygg/bildemal.json'));
 const e = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const a = Object.fromEntries(apper.map((x) => [x.slug, x]));
 const EH = a.elektrikerhjelpen, PM = a.prosjektmappa;
+const DEMO = `mailto:${firma.epost}?subject=Demo`;
 const post = (emne) => `mailto:${firma.epost}?subject=${encodeURIComponent(emne)}`;
 
 // Sider som bare har personvern (ingen egen appside i data.mjs).
@@ -44,27 +45,20 @@ const HODE = (o) => `<!doctype html>
 </head>
 <body class="${o.klasse || ''}">
 <a class="hopp" href="#innhold">Hopp til innholdet</a>
+<div class="femleder-linje" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <header class="topp">
-<a class="merke" href="/" aria-label="Ihler Digital, til forsiden">${MERKE}Ihler Digital</a>
-<nav aria-label="Hovedmeny"><a href="/elektrikerhjelpen/">Elektrikerhjelpen</a><a href="/#prosjektmappa">Prosjektmappa</a><a href="/#kontakt">Kontakt</a></nav>
+<a class="logo" href="/" aria-label="Ihler Digital, til forsiden"><picture><source srcset="/bilder/merke/logo-mork.svg" media="(prefers-color-scheme: dark)"><img src="/bilder/merke/logo-lys.svg" alt="" width="211" height="32"></picture></a>
+<nav aria-label="Hovedmeny"><a href="/#startpakken">Dette kan vi tilby</a><a href="/#slik">Slik går det til</a><a href="/#elektrikerhjelpen">Elektrikerhjelpen</a><a class="knapp-merke" href="${DEMO}">Be om demo</a></nav>
 </header>
 `;
 
-const iso = new Date().toISOString().slice(0, 10);
-const FOT = (tegn = 'ID-001') => `<footer class="tittelfelt">
-<div class="tf-merke"><span class="tf-navn">Ihler Digital</span><span class="mono">Planlegging og dokumentasjon for fagfolk</span></div>
-<dl class="tf-felt">
-<div><dt>Selskap</dt><dd>${firma.selskap}</dd></div>
-<div><dt>Org.nr</dt><dd>${firma.orgnr}</dd></div>
-<div class="tf-brei"><dt>Merknad</dt><dd>${firma.merknad}</dd></div>
-<div><dt>Tegnet av</dt><dd>${firma.tegnetAv}</dd></div>
-<div><dt>Sted</dt><dd>${firma.sted}</dd></div>
-<div class="tf-brei"><dt>Kontakt</dt><dd><a href="mailto:${firma.epost}">${firma.epost}</a></dd></div>
-<div><dt>Tegn.nr</dt><dd>${tegn}</dd></div>
-<div><dt>Målestokk</dt><dd>Ikke målriktig</dd></div>
-<div><dt>Rev.</dt><dd>${iso.split('-').reverse().join('.')}</dd></div>
-<div><dt>Andre apper</dt><dd><a href="/apper/">Alle apper og personvern</a></dd></div>
-</dl>
+// Felles bunn (designpakken, jobb 1381). Argumentet er beholdt fra arbeidstegningen, men brukes ikke lenger.
+const FOT = () => `<footer class="fot">
+<div class="fot-inn">
+<img src="/bilder/merke/logo-mork.svg" alt="Ihler Digital" width="158" height="24" loading="lazy">
+<p class="etikett">Ål · Hallingdal · Org.nr ${firma.orgnr.replace(/(\d{3})(?=\d)/g, '$1 ')}</p>
+<nav aria-label="Bunnmeny"><a href="/apper/">Alle apper og personvern</a><a href="mailto:${firma.epost}">${firma.epost}</a></nav>
+</div>
 </footer>
 </body>
 </html>
@@ -83,97 +77,108 @@ const navnH = (ap) => ap.deler.map((x) => `<span>${x}</span>`).join(' ');
 const akse = (bokstav) => `<span class="akse" aria-hidden="true">${bokstav}</span>`;
 const abonnement = (ap) => ap.abonnement ? `<dl class="abo">${ap.abonnement.map(([n, t]) => `<div><dt>${n}</dt><dd>${t}</dd></div>`).join('')}</dl>` : '';
 
-// ---- Forsiden ---------------------------------------------------------------
-const PRINSIPP = [
-  ['Det skal stemme', 'Beregningene bygger på norm og oppgitt kilde, for eksempel NEK 400. Er noe veiledende, står det.'],
-  ['Ett svar, og hvorfor', 'Verktøyene gir ett svar og viser hvordan det er regnet ut. Det meste virker uten konto.'],
-  ['Dataene er dine', 'Ingen reklame og ingen analyseverktøy i Elektrikerhjelpen. Vi selger ingenting om deg.'],
-  ['Vi svarer selv', 'E-post til oss leses av dem som lager appene.'],
+// ---- Forsiden (designpakken, jobb 1381) -------------------------------------------
+// Fasit: ~/Apper-filer/Grunnmur/ihler-digital-design/forside-utkast.dc.html
+const kort = (bokst, t, x) => `<li class="kort"><p class="etikett">${bokst}</p><h3>${t}</h3><p>${x}</p></li>`;
+const TILBUD = [
+  ['A', 'Struktur og oversikt', 'Kalender, kunder, jobber og dokumenter på ett sted. Alle ser hvem som skal hvor, og hva som er gjort.'],
+  ['B', 'Tilbud og skjema', 'Deres tilbudsmal og deres skjemaer, med bilder og signatur. Kunden får en ryddig PDF.'],
+  ['C', 'AI der det sparer tid', 'Snakk inn et notat eller et tilbud, få utkast til svar, eller finn igjen noe fra en gammel jobb. Dere godkjenner alltid før noe sendes.'],
+  ['D', 'E-post og forespørsler', 'Forespørsler samlet på ett sted, med standardsvar og oppfølging. Ingen kunder blir glemt i innboksen.'],
+  ['E', 'Synk med det dere har fra før', 'Slipp å føre ting to ganger. Vi kobler verktøyet til regnskapet, for eksempel Tripletex. Andre systemer ser vi på sammen.'],
+  ['F', 'Telefon og PC', 'Samme innhold ute på jobb og inne på kontoret. Det virker også uten dekning.'],
 ];
-const punktliste = (punkter) => `<ol class="hva-liste">${punkter.map(([t, x], i) => `<li data-nr="${String(i + 1).padStart(2, '0')}"><h3>${t}</h3><p>${x}</p></li>`).join('')}</ol>`;
-const ehBilder = [0, 4, 5, 3]; // romkart, kabelberegning, kursfortegnelse, downlights
+const TILPASS = [
+  ['Utseende', 'Logo, farger og navn. Det ser ut som deres eget verktøy.'],
+  ['Skjemaer og maler', 'Sjekklister, tilbud og rapporter slik dere allerede skriver dem.'],
+  ['Ordene dere bruker', 'Oppdrag, jobb eller prosjekt. Verktøyet snakker som dere gjør.'],
+  ['Roller og tilganger', 'Hvem som ser hva, fra lærling til daglig leder.'],
+  ['Hvilke deler som er med', 'Dere får det dere trenger, ikke en meny full av ting ingen bruker.'],
+  ['Egne funksjoner', 'Mangler det noe som er spesielt for faget deres, bygger vi det.'],
+];
+// Påstandene sjekket i jobb 1381: firmaene kan ikke hente ut alt selv ennå (eksport er planlagt), derfor «vi leverer dem ut».
+const UTLEVERING = 'Dataene er deres. Vi leverer dem ut når dere ber om det.';
+const STEG = [
+  ['Dere svarer på et kort skjema', 'Rundt 25 spørsmål om hvordan dere jobber. Det tar 10–15 minutter.'],
+  ['Dere får en demo å prøve', 'Med deres navn og farger, og eksempeldata. Ingen binding.'],
+  ['Vi tilpasser sammen', 'Dere sier hva som mangler og hva som er i veien. Vi retter.'],
+  ['Dere tar det i bruk', `Egen innlogging for alle ansatte. ${UTLEVERING}`],
+];
+const TRYGG = [
+  ['Adskilt', 'Hvert firma har sine egne data. Ingen andre firmaer ser dem.'],
+  ['Eierskap', UTLEVERING],
+  ['Tilgang', 'Egen innlogging for hver ansatt. Dere styrer hvem som ser hva.'],
+  ['Avtale', 'Vi skriver databehandleravtale før dere tar verktøyet i bruk.'],
+];
+const ehBilde = (i) => `<div class="ramme">${bilde('elektrikerhjelpen', EH.bilder[i][0], EH.bilder[i][1], '(min-width: 900px) 180px, 38vw', true)}</div>`;
 
-const forside = HODE({ tittel: 'Ihler Digital – planlegging og dokumentasjon for fagfolk', beskrivelse: 'Ihler Digital lager apper for fagfolk som planlegger og dokumenterer bygg: romkart, mål og plassering, fra skanning til ferdig dokumentasjon. Ål i Hallingdal.', klasse: 'hjem' }) + `<main id="innhold">
-<section class="helt" aria-labelledby="h1">
-<div class="helt-tekst">
-<p class="mono">Tegn.nr ID-001 · Ål i Hallingdal</p>
-<h1 id="h1">Rom for rom.</h1>
-<p class="helt-ingress">Ihler Digital lager apper for fagfolk som planlegger og dokumenterer bygg. Romkart, mål og plassering, fra skanning til ferdig dokumentasjon, for elektriker, tømrer, rørlegger og byggeplass.</p>
-<p class="helt-valg"><a class="knapp" href="#elektrikerhjelpen">Elektrikerhjelpen</a><a class="les" href="#prosjektmappa">Prosjektmappa kommer<span aria-hidden="true"> ↓</span></a></p>
+const forside = HODE({ tittel: 'Ihler Digital – prosjekteringsverktøy for håndverksbedrifter', beskrivelse: 'Kalender, kunder, tilbud og skjema i én app og én nettside, satt opp med firmaets logo, skjemaer og måte å jobbe på. Ihler Digital, Ål i Hallingdal.', klasse: 'hjem' }) + `<main id="innhold" class="f">
+<section class="f-helt bredde" aria-labelledby="h1">
+<div class="f-helt-tekst">
+<p class="etikett">Prosjekteringsverktøy · app og nett</p>
+<h1 id="h1">Verktøyet firmaet ditt mangler</h1>
+<p class="f-ingress">Kalender, kunder, tilbud og skjema i én app og én nettside. Vi setter det opp med deres logo, deres skjemaer og deres måte å jobbe på.</p>
+<p class="f-valg"><a class="knapp-merke" href="${DEMO}">Be om demo på e-post</a><a class="f-lenke" href="#startpakken">Se hva som er med</a></p>
 </div>
-<figure class="fjell" aria-label="Hallingskarvet tegnet som snitt med høydekurver">
-${fjell(true)}
-${fjell(false)}
-<figcaption class="mono">Snitt A–A · Hallingskarvet · skjematisk</figcaption>
-</figure>
+<div class="f-ledere" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 </section>
-<div class="ark">
-<section class="innrykk plan" id="plan" aria-labelledby="h-plan">
-<h2 class="mellom" id="h-plan">${akse('A')}Fra skanning til dokumentasjon</h2>
-<p class="ingress">Samme rom, fire trinn. Elektriker, tømrer og rørlegger trenger det samme: riktige mål, og at alle vet hva som ligger hvor. Elektrikerhjelpen gjør dette for elektrikere i dag.</p>
-<ol class="trinn">
-${TRINN.map(([nr, t, x, f]) => `<li><figure>${trinnSvg(f, `${t}: ${x}`)}</figure><p class="trinn-nr mono">${nr} · ${t}</p><p>${x}</p></li>`).join('\n')}
+<section class="f-flate" id="startpakken" aria-labelledby="h-tilbud">
+<div class="bredde f-blokk">
+<div class="f-hode"><p class="etikett">01 · Dette kan vi tilby</p><h2 id="h-tilbud">Bygget rundt måten dere jobber på</h2><p>Det finnes ingen fasit. Vi starter med det som stjeler mest tid hos dere, og bygger videre derfra.</p></div>
+<ul class="f-kort">
+${TILBUD.map((x) => kort(...x)).join('\n')}
+</ul>
+</div>
+</section>
+<section class="bredde f-blokk f-tilpass" aria-labelledby="h-tilpass">
+<div class="f-tilpass-tekst">
+<p class="etikett">02 · Skreddersydd</p>
+<h2 id="h-tilpass">Deres navn. Deres farger. Deres skjemaer.</h2>
+<p>Alle starter med den samme, gjennomprøvde startpakken. Så tilpasser vi den til firmaet, punkt for punkt:</p>
+<ul class="f-punkter">
+${TILPASS.map(([t, x]) => `<li><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
+</ul>
+</div>
+<div class="f-for-etter" aria-hidden="true">
+<div class="f-skisse"><div class="f-skjerm f-std"><i class="f-tittel"></i><i></i><i></i><i></i><b></b></div><p class="etikett">Standard</p></div>
+<div class="f-pil">→</div>
+<div class="f-skisse"><div class="f-skjerm f-deres"><span class="f-mini"><i></i><i></i><i></i><i></i><i></i></span><i></i><i></i><i></i><b></b></div><p class="etikett">Deres versjon</p></div>
+</div>
+</section>
+<section class="f-mork" id="slik" aria-labelledby="h-slik">
+<div class="bredde f-blokk">
+<div class="f-hode"><p class="etikett">03 · Slik går det til</p><h2 id="h-slik">Fra første e-post til ferdig verktøy</h2></div>
+<ol class="f-steg">
+${STEG.map(([t, x], i) => `<li><p class="f-nr">${i + 1}</p><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
 </ol>
-<p class="mono trinn-fot">Detalj 1–4 · leilighet 2B · 1:50 · ikke målriktig</p>
-</section>
-<section class="kurs el" id="elektrikerhjelpen" aria-labelledby="h-eh">
-<div class="innrykk">
-<p class="baand-hode">${akse('B')}<span class="mono">I App Store og på Google Play</span></p>
-<h2 class="kjempe" id="h-eh">${navnH(EH)}</h2>
-<div class="kurs-kropp">
-<div class="kurs-tekst">
-<p class="ingress">Kalkulatorer, oppslag og dokumentasjon for elektrikere. Romkart, kabelberegning etter NEK 400, kursfortegnelse og koblingsskjema som PDF.</p>
-<p class="handling">${storeKnapper(EH)}</p>
-<p class="pris mono">${EH.pris}</p>
-${abonnement(EH)}
-<p class="handling"><a class="les" href="/elektrikerhjelpen/">Les mer om Elektrikerhjelpen<span aria-hidden="true"> →</span></a></p>
-</div>
-<div class="stabel stabel-4">${ehBilder.map((i) => telefon(EH, i, '(min-width: 900px) 15vw, 46vw', true)).join('')}</div>
-</div>
+<p class="f-pris">Pris får dere på e-post.</p>
 </div>
 </section>
-<section class="innrykk prosjektert" id="prosjektmappa" aria-labelledby="h-pm">
-<div class="prosjektert-ramme">
-<p class="baand-hode">${akse('C')}<span class="mono revisjon">Prosjektert · ikke bygget ennå</span></p>
-<h2 class="kjempe" id="h-pm">${navnH(PM)}</h2>
-<div class="pm-kropp">
+<section class="bredde f-blokk" id="data" aria-labelledby="h-data">
+<div class="f-hode"><p class="etikett">04 · Trygghet</p><h2 id="h-data">Deres data er deres</h2><p>Kundene deres skal ligge trygt. Spør oss gjerne om detaljene på e-post.</p></div>
+<ul class="f-trygg">
+${TRYGG.map(([t, x]) => `<li><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
+</ul>
+</section>
+<section class="f-gul" id="elektrikerhjelpen" aria-labelledby="h-eh">
+<div class="bredde f-blokk f-eh">
+<div class="f-eh-tekst">
+<p class="etikett">05 · Vår egen app</p>
+<h2 id="h-eh">Elektrikerhjelpen</h2>
+<p>Appen for elektrikere og lærlinger: kalkulatorer, kursfortegnelse, romkart og skjemaer. Laget av elektrikere, og grunnlaget for alt vi bygger for firmaer.</p>
+<p class="f-valg"><a class="knapp-sort" href="${EH.store}">App Store</a><a class="knapp-sort" href="${EH.play}">Google Play</a><a class="f-lenke" href="/elektrikerhjelpen/">Les mer om appen<span aria-hidden="true"> →</span></a></p>
+</div>
+<figure class="f-bildefelt">${ehBilde(0)}${ehBilde(4)}</figure>
+</div>
+</section>
+<section class="bredde f-blokk f-kontakt" id="kontakt" aria-labelledby="h-kontakt">
 <div>
-<p class="ingress">Ett felles prosjekt for alle fagene på samme bygg.</p>
-<p>Elektriker, rørlegger, tømrer og byggeplassen jobber i de samme plantegningene og kartene, hver med sitt. Bedriften bestemmer hvem som er med, og hvilken rolle de har.</p>
-<p>Prosjektmappa er under arbeid. Vil du ha beskjed når den er klar? Send oss en e-post.</p>
-<p class="handling"><a class="knapp" href="${post('Prosjektmappa – meld interesse')}">Meld interesse</a><span class="mono">E-post til ${firma.epost}</span></p>
+<p class="etikett">06 · Kontakt</p>
+<h2 id="h-kontakt">Se det med deres egen logo</h2>
+<p>Send oss en e-post med firmanavnet og hva dere driver med. Så sender vi en demo dere kan prøve selv. Alt går på e-post, uten møter.</p>
 </div>
-<figure>${SNITT}<figcaption class="mono">Prosjektert, ikke utført · stiplet: ytterkanten av bygget</figcaption></figure>
-</div>
-</div>
+<a class="knapp-merke f-stor" href="${DEMO}">${firma.epost}</a>
 </section>
-<section class="innrykk bedrift" id="bedrift" aria-labelledby="h-bedrift">
-<h2 class="mellom" id="h-bedrift">${akse('D')}For bedrifter</h2>
-<div class="to-spalter">
-<p class="ingress">Firmalisens kommer. Pris og dato er ikke satt ennå.</p>
-<div>
-<p>Har du et firma med flere fagfolk, og vil vite mer om lisens eller hvordan appene passer inn hos dere? Skriv til oss, så får dere beskjed når den er klar.</p>
-<p class="handling"><a class="knapp" href="${post('Firmalisens')}">Spør om firmalisens</a></p>
-</div>
-</div>
-</section>
-<section class="innrykk oss" id="oss" aria-labelledby="h-oss">
-<h2 class="mellom" id="h-oss">${akse('E')}Om Ihler Digital</h2>
-<div class="to-spalter">
-<div>
-<p class="ingress">Vi lager programvare for dem som planlegger, bygger og dokumenterer.</p>
-<p>Vi holder til i Ål i Hallingdal og har elektrofaget i huset. Tall og regler i appene sjekkes mot normen eller kilden de kommer fra.</p>
-<p>Ihler Digital drives i dag av ${firma.selskap}, org.nr ${firma.orgnr}. Navneendring til Ihler Digital AS pågår.</p>
-</div>
-${punktliste(PRINSIPP)}
-</div>
-</section>
-<section class="innrykk kontakt" id="kontakt" aria-labelledby="h-kontakt">
-<h2 class="mellom" id="h-kontakt">${akse('F')}Kontakt</h2>
-<p class="ingress">Spørsmål om en app, eller en feil du har funnet? Skriv til oss.</p>
-<p><a class="knapp" href="mailto:${firma.epost}">${firma.epost}</a></p>
-</section>
-</div>
 </main>
 ` + FOT();
 skriv('index.html', forside);
@@ -239,7 +244,7 @@ ${abonnement(ap)}
 <div class="hvem"><h2>Hvem den er for</h2><p class="ingress">${ap.hvem}</p></div>
 </section>
 ${stotteSeksjon(ap)}
-<section class="innrykk avsender" aria-labelledby="h-avs"><h2 class="mellom" id="h-avs">${akse('D')}Laget av Ihler Digital</h2><p>Vi utvikler og vedlikeholder ${ap.navn} selv, fra Ål i Hallingdal.</p><p class="handling"><a class="les" href="/#oss">Om selskapet<span aria-hidden="true"> →</span></a></p></section>
+<section class="innrykk avsender" aria-labelledby="h-avs"><h2 class="mellom" id="h-avs">${akse('D')}Laget av Ihler Digital</h2><p>Vi utvikler og vedlikeholder ${ap.navn} selv, fra Ål i Hallingdal.</p><p class="handling"><a class="les" href="/">Om selskapet<span aria-hidden="true"> →</span></a></p></section>
 ${underlenker(ap)}
 </div></main>
 ` + FOT(`ID-${ap.kurs.slice(1)}00`);

@@ -11,7 +11,15 @@ Skjermbilder og tekst fra Panic, Teenage Engineering, Playdate, Lux (Halide) og 
 
 Fellesnevner for de særegne: ett eget *system* hentet fra det de faktisk driver med, ikke en stil.
 
-## Retning: Arbeidstegningen (fra 26.11.2026, jobb 660)
+## Retning: designpakken (fra 9.12.2026, jobb 1381)
+**Arbeidstegningen er erstattet av designpakken** i `~/Apper-filer/Grunnmur/ihler-digital-design/` (README.md, tokens.json, logoer). Fasit for forsiden er `forside-utkast.dc.html` der.
+
+- **Femlederen** er kjennetegnet: fem loddrette streker i fast rekkefølge sort, brun, grå, blå, gul/grønn. Den står som en tynn linje øverst på alle sider og som stor figur i forsidens hode. Logoene ligger i `bilder/merke/`.
+- **Forsiden** selger prosjekteringsverktøy til firmaer: 01 Dette kan vi tilby, 02 Skreddersydd, 03 Slik går det til, 04 Trygghet, 05 Elektrikerhjelpen (gult bånd), 06 Kontakt. Alle «Be om demo» er `mailto:support@ihlerdigital.no?subject=Demo`. Ingen priser på siden.
+- **Topp og bunn** er felles for alle sider bygget av `_bygg/bygg.mjs`: femlederlinje, logo, meny (Dette kan vi tilby, Slik går det til, Elektrikerhjelpen, Be om demo) og mørk bunn med «Alle apper og personvern».
+- **Undersidene** (appsider, /apper/, personvern, 404) beholder foreløpig innholdet og tegnespråket fra arbeidstegningen (akser og bobler). `demo/` og `kontor/` er egne sider og bygges ikke herfra.
+
+### Tidligere retning: Arbeidstegningen (26.11–9.12.2026, jobb 660)
 Forrige retning var et elektroskjema (fem ledere og samleskinne). Nå er siden tegnet som en **byggtegning** som passer alle fag: elektriker, tømrer, rørlegger og byggeplass. Elektro kan skimtes (det gule båndet til Elektrikerhjelpen, el-symboler i plantegningen), men dominerer ikke.
 
 - **Fjellet** er kjennetegnet: Hallingskarvet som *snitt A–A* med høydekurver under, Folarskardnuten +1933 og Ål +440 som koter. Profilen tegnes ved lasting.
@@ -21,7 +29,7 @@ Forrige retning var et elektroskjema (fem ledere og samleskinne). Nå er siden t
 - **Prosjektert = stiplet:** Prosjektmappa vises i en stiplet ramme med et stiplet snitt, fordi den ikke er bygget ennå. Bare konseptet, ingen skjermbilder eller funksjonslister.
 - **Tittelfelt** nederst som på en arbeidstegning, med lenke til «Alle apper og personvern».
 
-Forsiden handler om planlegging og dokumentasjon for fagfolk og bedrifter: A plan, B Elektrikerhjelpen, C Prosjektmappa (kommer), D for bedrifter, E om oss, F kontakt. Menyen: Elektrikerhjelpen, Prosjektmappa, Kontakt. De andre appene (spill, Garasjen, Handlelista, Matplanlegger) har sidene sine på samme adresse som før, men vises bare på `/apper/`, som bare lenkes fra tittelfeltet.
+Forsiden handlet om planlegging og dokumentasjon for fagfolk og bedrifter: A plan, B Elektrikerhjelpen, C Prosjektmappa (kommer), D for bedrifter, E om oss, F kontakt. Menyen: Elektrikerhjelpen, Prosjektmappa, Kontakt. De andre appene (spill, Garasjen, Handlelista, Matplanlegger) har sidene sine på samme adresse som før, men vises bare på `/apper/`, som bare lenkes fra tittelfeltet.
 
 Tonen er verkstedets: kort, tørr, konkret. Ingen «innovative løsninger». Tall og mål framfor adjektiver.
 
