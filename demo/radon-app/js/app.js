@@ -19,6 +19,7 @@ import * as avvik from './avvik.js';
 import { glemBilder } from './bilder.js';
 import { glemMaler } from './data.js';
 import { glemUtboks } from './utboks.js';
+import { glemSjekklister } from './sjekkliste.js';
 import { glemBildeko, antallUsendte, antallAvvist, settEier } from './bildeko.js';
 
 // Alle har «Min dag» og «Kalender» (kalenderen viser seg selv + dem admin har gitt innsyn i).
@@ -138,7 +139,7 @@ async function loggUt(melding = '', { valgt = false } = {}) {
   aktiv = null;
   document.body.classList.remove('bilmodus');
   bil.settPa(false); // neste som logger inn på samme telefon starter i vanlig visning
-  glemBilder(); glemMaler(); glemUtboks(); if (valgt || !igjen) glemBildeko();
+  glemBilder(); glemMaler(); glemUtboks(); glemSjekklister(); if (valgt || !igjen) glemBildeko();
   for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
   visInnlogging(melding);
 }
@@ -198,14 +199,14 @@ function kobleMeny() {
   document.getElementById('meny-claude')?.addEventListener('click', () => { lukkMeny(); gjor(claudeDialog); });
   document.getElementById('dialog-claude')?.addEventListener('close', () => { oppdaterClaudeMeny(); });
   claudeVedEndring(async () => { aktiv && await VISNINGER[aktiv].modul.oppfrisk?.(); });
-  $('meny-avvik').addEventListener('click', async () => { lukkMeny(); if (await avvik.meldAvvikDialog() && aktiv === 'avvik') await oppfrisk(); });
+  $('meny-avvik').addEventListener('click', () => { lukkMeny(); gjor(async () => { if (await avvik.meldAvvikDialog() && aktiv === 'avvik') await oppfrisk(); }); });
   for (const b of document.querySelectorAll('[data-tema-knapp]')) b.addEventListener('click', () => { byttTema(); lukkMeny(); });
   $('meny-firma').addEventListener('change', async (e) => {
     lukkMeny();
     if (!await slippUsendte('Bytte firma')) { e.target.value = S.firma.firma_id; return; } // bildene hører til dette firmaet
     S.firma = S.oppsett.medlemskap.find((m) => m.firma_id === e.target.value) ?? S.firma;
     for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
-    glemBilder(); glemMaler(); glemUtboks(); glemBildeko();
+    glemBilder(); glemMaler(); glemUtboks(); glemSjekklister(); glemBildeko();
     await gjor(async () => { await hentMedlemmer(); await hentRegnskap(); byggMeny(); aktiv = null; await visRute(); });
   });
 }
@@ -361,4 +362,13 @@ function init() {
 }
 
 window.addEventListener('error', (e) => console.error(e.error ?? e.message));
+// Felles feilfanger (jobb 1336): et løfte som feiler uten at noen fanger det (f.eks. en knapp uten nett), gir en melding –
+// aldri en knapp som ser død ut. «Avbrutt» (utlogget, lukket) er ikke en feil.
+window.addEventListener('unhandledrejection', (e) => {
+  const f = e.reason;
+  if (f?.avbrutt || f?.name === 'AbortError') return;
+  console.error(f);
+  // Bare våre egne feil (ApiFeil, nett, Error fra koden) – ikke strenger/undefined fra nettleseren.
+  if (f instanceof Error || f?.status != null || f?.kode) vis(feiltekst(f), { feil: true });
+});
 init();

@@ -547,7 +547,12 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 .malrad select{flex:0 0 90px}
 .liten-knapp{min-width:44px;padding:0 10px}
 @media (max-width:1100px){.dokkort,.malgrid{grid-template-columns:minmax(0,1fr)}}
-#dialog-sjekk .knapper{flex-wrap:nowrap}
+#dialog-sjekk .knapper{flex-wrap:wrap;row-gap:6px}
+#dialog-sjekk .knapper .sjekkstatus{flex:0 0 100%;margin:0;font-size:.85rem;font-weight:600;color:var(--tekst)}
+#dialog-sjekk .knapper .sjekkstatus.ok{color:var(--gronn)}
+#dialog-sjekk .knapper .sjekkstatus.venter{background:var(--gul-lys);border:1px solid var(--gul-kant);border-left:4px solid var(--gul);border-radius:8px;padding:4px 8px}
+#dialog-sjekk .knapper .sjekkstatus.feil{color:var(--rod)}
+.jobb .sjekkvent{grid-column:1/-1;margin:0}
 #dialog-sjekk .knapper .knapp{flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px}
 #dialog-sjekk .knapper .lagre{min-width:0}
 

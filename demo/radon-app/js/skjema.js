@@ -1,7 +1,7 @@
 // Skjema (G4): utfylling på en avtale – ja/nei, tall og tekst, bilder per spørsmål («bilde påkrevd»), Lever.
 // Lederen godkjenner eller sender tilbake (med hva som må rettes). Levert/godkjent kan ikke endres (serveren sier nei).
 // Sluttkontroll/befaring har sin egen dialog (sjekkliste.js); her er de frie skjemaene firmaet lager selv.
-import { $, el, vis as melding, feiltekst, bekreft, ikon } from './ui.js';
+import { $, el, vis as melding, feiltekst, bekreft, ikon, gjor } from './ui.js';
 import { S, kanSe, kanPlanlegge, erLeder, niva, medlem, visningsnavn, hentSkjemaer, hentSkjema, hentSkjemamaler, nyttSkjema, lagreSkjema, leverSkjema, godkjennSkjema, sendTilbakeSkjema } from './data.js';
 import { bildeBoks } from './bilder.js';
 import { datoKort, klokke } from './tid.js';
@@ -40,7 +40,7 @@ export function skjemaBoks(avtale) {
     }
     boks.replaceChildren(
       el('h3', { tekst: liste.length ? `Skjema (${liste.length})` : 'Skjema' }),
-      ...liste.map((s) => el('button', { type: 'button', klasse: 'skjemarad', 'data-skjema': s.id, onclick: async () => { await apneSkjema(s, avtale); oppdater(); } },
+      ...liste.map((s) => el('button', { type: 'button', klasse: 'skjemarad', 'data-skjema': s.id, onclick: () => gjor(async () => { await apneSkjema(s, avtale); oppdater(); }) },
         ikon('sjekk'), el('span', { klasse: 'navn', tekst: s.navn }), statusChip(s))),
       velg);
   };
@@ -197,7 +197,7 @@ export async function tilGodkjenning(vedEndring) {
   try { liste = await hentSkjemaer({ status: 'levert' }); } catch { return boks; }
   if (!liste.length) { boks.hidden = true; return boks; }
   boks.append(el('h2', { tekst: `Til godkjenning (${liste.length})` }),
-    ...liste.map((s) => el('button', { type: 'button', klasse: 'skjemarad', 'data-skjema': s.id, onclick: async () => { await apneSkjema(s); vedEndring?.(); } },
+    ...liste.map((s) => el('button', { type: 'button', klasse: 'skjemarad', 'data-skjema': s.id, onclick: () => gjor(async () => { await apneSkjema(s); vedEndring?.(); }) },
       el('span', { klasse: 'navn', tekst: `${s.navn} · ${s.kunde_navn ?? ''}` }),
       el('span', { klasse: 'muted liten', tekst: `${datoKort(new Date(s.levert_tid))} · ${visningsnavn(medlem(s.levert_av))}` }), statusChip(s))));
   return boks;

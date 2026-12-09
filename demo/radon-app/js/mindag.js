@@ -2,7 +2,7 @@
 import { el, vis as melding, feiltekst, erIos, ikon, gjor, typeMerke } from './ui.js';
 import { TYPER, dagStart, pluss, datoLang, tidsrom, fullAdresse, kartLenke } from './tid.js';
 import { S, kanSe, hentAvtaler, medlem, visningsnavn, farge, hentMaler } from './data.js';
-import { ferdigKnappTrykket, apneSjekkliste, ferdigTekst } from './sjekkliste.js';
+import { ferdigKnappTrykket, apneSjekkliste, ferdigTekst, vedSjekkEndring, sjekkVenterTekst } from './sjekkliste.js';
 import { skjemaBoks } from './skjema.js';
 import { bildeKnapper, bildeBoks } from './bilder.js';
 import { slagFor } from './sjekklogikk.js';
@@ -24,6 +24,14 @@ export function vedBil(fn) { tilBil = fn; }
 let tilAvvik = null;
 /** app.js: åpne «Meld avvik» (med kunden når den meldes fra en jobb). */
 export function vedAvvik(fn) { tilAvvik = fn; }
+
+// Sluttkontroll som venter på nett (jobb 1336): merket på jobbkortet følger med; fullført = hent jobbene på nytt.
+vedSjekkEndring((id, hva) => {
+  if (!M.rot) return;
+  if (hva === 'fullfort') { gjor(last); return; }
+  const merke = M.rot.querySelector(`[data-sjekkvent="${CSS.escape(id)}"]`);
+  if (merke) { const t = sjekkVenterTekst(id); merke.textContent = t; merke.hidden = !t; }
+});
 
 let nr = 0;
 async function last({ stille = false } = {}) {
@@ -73,7 +81,7 @@ function jobbKort(a) {
       const knapp = ev.currentTarget;
       knapp.disabled = true;
       try {
-        if (await ferdigKnappTrykket(a)) await gjor(last);
+        if (await gjor(() => ferdigKnappTrykket(a))) await gjor(last);
       } finally { knapp.disabled = false; }
     },
   }, a.ferdig_tid ? 'Angre ferdig' : [ikon('hake'), ferdigTekst(a)]);
@@ -84,6 +92,7 @@ function jobbKort(a) {
     el('h2', { tekst: a.kunde_navn ?? 'Kunde' }),
     adr ? el('div', { klasse: 'adr' }, ikon('pin'), el('span', { tekst: adr })) : '',
     a.notat ? el('p', { klasse: 'notat', tekst: a.notat }) : '',
+    el('p', { klasse: 'sjekktale sjekkvent', role: 'status', 'data-sjekkvent': a.id, tekst: sjekkVenterTekst(a.id), hidden: !sjekkVenterTekst(a.id) }),
     // Ikke ferdig: «Ferdig» rett under Naviger/Ring (det viktigste). Ferdig: «Angre ferdig» nederst og liten.
     el('div', { klasse: 'knapper' },
       adr ? el('a', { klasse: 'knapp gul', href: kartLenke(adr, erIos()), target: '_blank', rel: 'noopener' }, ikon('naviger'), 'Naviger')
@@ -93,7 +102,7 @@ function jobbKort(a) {
       bilde.knapper,
       slag ? el('button', {
         type: 'button', klasse: 'knapp lys hel', 'data-sjekk': a.id,
-        onclick: async () => { const r = await apneSjekkliste(a, slag); if (r) await gjor(last); },
+        onclick: async () => { const r = await apneSjekkliste(a, slag); if (r?.lagret || r?.ferdig) await gjor(last); },
       }, ikon('sjekk'), `${a.ferdig_tid ? 'Vis ' : ''}${slag === 'sluttkontroll' ? (a.ferdig_tid ? 'sluttkontroll' : 'Sluttkontroll') : (a.ferdig_tid ? 'sjekkliste' : 'Sjekkliste')}`) : ''),
     skjemaBoks(a), // G4: skjemaene på jobben (+ Skjema, Lever)
     bilder,

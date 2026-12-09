@@ -256,6 +256,8 @@ export async function hentMaler({ fersk = false } = {}) {
   return maler;
 }
 export const glemMaler = () => { maler = null; };
+/** Malene som alt er hentet (uansett alder) – til å åpne sluttkontrollen uten nett (jobb 1336). null = ingen. */
+export const malerIMinnet = () => (maler && maler.firma === F() ? maler : null);
 
 /** Admin lagrer felt i malen (aktiv, punkter, felt). 409: hent fersk og send våre felt på nytt. */
 export async function lagreMal(slag, gammel, felt, forsok = 0) {

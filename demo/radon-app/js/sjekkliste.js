@@ -2,8 +2,10 @@
 // (eller en begrunnelse), og PDF til kunden.
 import { $, el, vis as melding, feiltekst, bekreft, lastNedFil, ikon } from './ui.js';
 import { kreverSluttkontroll } from './typer.js';
-import { S, kanSe, kanPlanlegge, medlem, visningsnavn, hentMaler, hentSjekklister, lagreSjekkliste, fullforSjekkliste, merkFerdig, hentKunde } from './data.js';
-import { SLAG, slagFor, tomListe, somStier, endringer, flett, ikkeKrysset, sjekkVerdier, gyldigBegrunnelse, MIN_BEGRUNNELSE, pdfData, status } from './sjekklogikk.js';
+import { S, kanSe, kanPlanlegge, medlem, visningsnavn, hentMaler, malerIMinnet, hentSjekklister, lagreSjekkliste, fullforSjekkliste, merkFerdig, hentKunde } from './data.js';
+import { SLAG, slagFor, tomListe, somStier, fraStier, normaliser, lagbare, etterLagring, endringer, flett, ikkeKrysset, sjekkVerdier, gyldigBegrunnelse, MIN_BEGRUNNELSE, pdfData, status } from './sjekklogikk.js';
+import { lagreMedNett, VENT_TEKST } from './utboks.js';
+import { erNettfeil } from './notatlogikk.js';
 import { sjekklistePdf } from './pdf.js';
 import { pdfUtseende } from './tema.js';
 import { bildeBoks, kanTaBilde } from './bilder.js';
@@ -43,77 +45,244 @@ export async function slagForAvtale(a) {
   return slagFor(a.type, await hentMaler());
 }
 
+// ---------------------------------------------------------------- lagring underveis (jobb 1336)
+// Hver endring (kryss, felt, merknad) lagres av seg selv ca. 1 s etter, gjennom utboksen (lagreMedNett): uten nett prøves den
+// igjen når nettet er tilbake. «Ferdig» uten nett: lista lagres og fullføres av seg selv senere. Bare i minnet (ingen kundedata
+// i nettleserens lager). En «økt» lever så lenge dialogen er åpen, eller så lenge noe venter på å bli lagret/fullført.
+const okter = new Map(); // `${avtale}:${slag}` → økt
+const lyttere = new Set();
+const SAMLE_MS = 1000;
+
+/** Min dag: fn(avtaleId, hva) når en sjekkliste begynner/slutter å vente ('venter' | 'lagret' | 'fullfort' | 'feil'). */
+export function vedSjekkEndring(fn) { lyttere.add(fn); return () => lyttere.delete(fn); }
+function meld(o, hva) { for (const fn of lyttere) { try { fn(o.a.id, hva); } catch (e) { console.error(e); } } }
+
+const listeNavn = (slag) => (slag === 'sluttkontroll' ? 'Sluttkontrollen' : 'Sjekklisten');
+
+/** Tekst på jobbkortet når noe på avtalen venter på nett, ellers ''. */
+export function sjekkVenterTekst(avtaleId) {
+  for (const o of okter.values()) {
+    if (o.a.id !== avtaleId) continue;
+    if (o.tilstand === 'feil' && !o.apen) return `${listeNavn(o.slag)} er ikke lagret: ${o.feil} Åpne den og prøv igjen.`;
+    if (o.tilstand !== 'venter') continue;
+    return o.fullfor ? `${listeNavn(o.slag)} venter på nett – ikke lukk appen` : `${listeNavn(o.slag)} lagres når du får nett – ikke lukk appen`;
+  }
+  return '';
+}
+
+/** Ved utlogging/skifte av firma (app.js): glem øktene (utboksen avbryter det som venter). */
+export function glemSjekklister() { for (const o of okter.values()) clearTimeout(o.timer); okter.clear(); }
+
+// iPhone laster ofte siden på nytt når man kommer tilbake fra kamera/telefon: lagre med en gang siden skjules.
+globalThis.document?.addEventListener('visibilitychange', () => {
+  if (document.hidden) for (const o of okter.values()) if (o.timer) lagreNa(o).catch(() => {});
+});
+
+function nyOkt(a, slag, liste, ukjent) {
+  const o = {
+    a, slag, liste, ukjent, // ukjent = åpnet uten nett fra malen i minnet (vi vet ikke om en annen har begynt på lista)
+    verdier: fraStier(liste, somStier(liste, normaliser(liste))),
+    tilstand: 'rolig', feil: '', flettet: false, lagretNoe: false, fullfor: null, ferdigRad: null,
+    timer: null, kjede: Promise.resolve(), iKo: false, apen: false, vedEndring: null, vedFlett: null,
+  };
+  okter.set(`${a.id}:${slag}`, o);
+  return o;
+}
+
+/** Er noe endret som ikke er lagret (eller venter det i køen)? */
+const ulagret = (o) => o.timer != null || o.iKo || o.tilstand === 'lagrer' || o.tilstand === 'venter'
+  || endringer(o.liste, somStier(o.liste, lagbare(o.liste, o.verdier))).stier.length > 0;
+
+function settTilstand(o, t, feil = '') { o.tilstand = t; o.feil = feil; o.vedEndring?.(); }
+
+/** Økta trengs ikke lenger (lukket, alt lagret, ingenting venter). */
+function ryddOkt(o) {
+  if (o.apen || o.fullfor || ulagret(o)) return;
+  const k = `${o.a.id}:${o.slag}`;
+  if (okter.get(k) === o) okter.delete(k);
+}
+function glemOkt(o) {
+  clearTimeout(o.timer); o.timer = null;
+  const k = `${o.a.id}:${o.slag}`;
+  if (okter.get(k) === o) okter.delete(k);
+}
+
+function planlegg(o) {
+  clearTimeout(o.timer);
+  o.timer = setTimeout(() => { o.timer = null; lagreNa(o).catch(() => {}); }, SAMLE_MS);
+}
+
+/** Lagrer det som er endret nå. Én lagring om gangen; den som venter i køen, leser verdiene når den starter. */
+function lagreNa(o) {
+  clearTimeout(o.timer); o.timer = null;
+  if (o.iKo) return o.kjede;
+  o.iKo = true;
+  o.kjede = o.kjede.catch(() => {}).then(() => { o.iKo = false; return lagreEn(o); });
+  return o.kjede;
+}
+
+const vedVent = (o) => () => { settTilstand(o, 'venter'); meld(o, 'venter'); };
+const likStruktur = (x, y) => JSON.stringify([x.punkter.map((p) => p.id), x.felt.map((f) => f.id)])
+  === JSON.stringify([y.punkter.map((p) => p.id), y.felt.map((f) => f.id)]);
+
+async function lagreEn(o) {
+  if (!endringer(o.liste, somStier(o.liste, lagbare(o.liste, o.verdier))).stier.length) {
+    if (o.tilstand !== 'rolig') settTilstand(o, 'lagret');
+    ryddOkt(o);
+    return o.liste;
+  }
+  settTilstand(o, 'lagrer');
+  try {
+    await lagreMedNett(async () => {
+      // Leses på nytt ved hvert forsøk: det som ble krysset av mens nettet var borte, kommer med.
+      const grunnlag = o.liste;
+      const sendt = somStier(grunnlag, lagbare(grunnlag, o.verdier));
+      const { ny, stier, kropp } = endringer(grunnlag, sendt);
+      if (!stier.length) return;
+      // Ny liste eller åpnet uten nett: finnes lista alt (en annen har begynt), gir serveren 409 og vi fletter (som ved 409).
+      const { rad, flettet } = await lagreSjekkliste(grunnlag, kropp, (fersk) => flett(grunnlag, ny, fersk, stier).kropp);
+      o.liste = rad; o.ukjent = false; o.lagretNoe = true;
+      const e = etterLagring(rad, sendt, somStier(rad, o.verdier));
+      if (flettet && e.endret.length) o.flettet = true;
+      o.verdier = e.verdier;
+      o.vedFlett?.(e.endret, !likStruktur(grunnlag, rad));
+    }, { vedVent: vedVent(o) });
+  } catch (e) {
+    if (e?.avbrutt) { glemOkt(o); throw e; }
+    const t = e?.status != null ? feiltekst(e) : (e?.message || 'Noe gikk galt.');
+    settTilstand(o, 'feil', t);
+    meld(o, 'feil');
+    if (!o.apen && !o.fullfor) melding(`${listeNavn(o.slag)} ble ikke lagret: ${t}`, { feil: true, ms: 10000 });
+    throw e;
+  }
+  o.tilstand = 'lagret';
+  settTilstand(o, ulagret(o) ? 'lagrer' : 'lagret');
+  meld(o, 'lagret');
+  ryddOkt(o);
+  return o.liste;
+}
+
+/**
+ * Fullfør (begrunnelse null) eller hopp over med begrunnelse: lagrer først, så fullfør – begge venter på nett om det trengs.
+ * fullfor_sjekkliste tåler å bli kalt to ganger (utfylt liste blir stående, avtalen blir ferdig én gang).
+ */
+function fullfor(o, begrunnelse) {
+  if (o.fullfor) return o.fullfor.lofte; // venter alt (f.eks. «Ferdig» uten nett, så åpnet igjen): ikke et kall til
+  o.fullfor = { begrunnelse };
+  o.fullfor.lofte = fullforEn(o, begrunnelse);
+  return o.fullfor.lofte;
+}
+async function fullforEn(o, begrunnelse) {
+  if (o.tilstand === 'venter') { o.vedEndring?.(); meld(o, 'venter'); } // lagringen venter alt på nett: si fra med en gang
+  try {
+    await lagreNa(o);
+    const rad = await lagreMedNett(() => fullforSjekkliste(o.a.id, o.slag, begrunnelse), { vedVent: vedVent(o) });
+    o.liste = rad; o.fullfor = null; o.ferdigRad = rad;
+    melding(begrunnelse != null ? 'Ferdig! Begrunnelsen er lagret.' : o.slag === 'sluttkontroll' ? 'Ferdig! Sluttkontrollen er lagret.' : 'Sjekklisten er fullført.');
+    settTilstand(o, 'lagret');
+    meld(o, 'fullfort');
+    ryddOkt(o);
+    return rad;
+  } catch (e) {
+    o.fullfor = null;
+    if (e?.avbrutt) { glemOkt(o); throw e; }
+    const t = e?.status != null ? feiltekst(e) : (e?.message || 'Noe gikk galt.');
+    settTilstand(o, 'feil', t);
+    meld(o, 'feil');
+    if (!o.apen) melding(`${listeNavn(o.slag)} ble ikke fullført: ${t}`, { feil: true });
+    ryddOkt(o);
+    throw e;
+  }
+}
+
+/** Lista til avtalen fra serveren – eller, uten nett, en tom liste fra malen som alt er hentet. Gir { liste, ukjent }. */
+async function hentListe(a, slag) {
+  try {
+    const lister = await hentSjekklister({ avtale: a.id });
+    const funnet = lister.find((l) => l.slag === slag);
+    if (funnet) return { liste: funnet, ukjent: false };
+    // Ny liste: fersk mal (serveren kopierer inn malen slik den er nå når lista lagres første gang).
+    let maler;
+    try { maler = await hentMaler({ fersk: true }); } catch (e) { if (!erNettfeil(e) || !malerIMinnet()) throw e; maler = malerIMinnet(); }
+    return { liste: tomListe(maler[slag], slag, a.id), ukjent: false };
+  } catch (e) {
+    const mal = erNettfeil(e) ? malerIMinnet()?.[slag] : null;
+    if (!mal) throw e;
+    return { liste: tomListe(mal, slag, a.id), ukjent: true };
+  }
+}
+
 /**
  * Åpner sjekklisten for avtalen. ferdig = åpnet fra «Ferdig» (Ferdig-knappen markerer avtalen ferdig).
- * Gir { lagret } / { ferdig } / null (lukket uten endring).
+ * Gir { lagret } / { ferdig } / { venter } (venter på nett) / null (lukket uten endring). Kaster aldri: feil vises som melding.
  */
-export async function apneSjekkliste(a, slag, { ferdig = false } = {}) {
-  const lister = await hentSjekklister({ avtale: a.id });
-  // Ny liste: fersk mal (serveren kopierer inn malen slik den er nå når lista lagres første gang).
-  let liste = lister.find((l) => l.slag === slag) ?? tomListe((await hentMaler({ fersk: true }))[slag], slag, a.id);
-  const skriv = kanFylle(a);
+export async function apneSjekkliste(a, slag, valg = {}) {
+  try {
+    return await visSjekkliste(a, slag, valg);
+  } catch (e) {
+    console.error(e);
+    melding(erNettfeil(e) ? `Ingen nett. ${listeNavn(slag)} kan åpnes når du har nett.` : feiltekst(e), { feil: true });
+    return null;
+  }
+}
+
+async function visSjekkliste(a, slag, { ferdig = false } = {}) {
   const d = $('dialog-sjekk');
+  if (d.open) return null; // en annen sjekkliste/et skjema er alt åpen
+  let o = okter.get(`${a.id}:${slag}`);
+  // Gjenbrukes bare når noe venter (ulagret, fullfør, avvist): ellers hentes lista på nytt (en annen kan ha endret den).
+  if (o && !o.apen && !o.fullfor && !ulagret(o) && o.tilstand !== 'feil') { glemOkt(o); o = null; }
+  if (!o) { const { liste, ukjent } = await hentListe(a, slag); o = okter.get(`${a.id}:${slag}`) ?? nyOkt(a, slag, liste, ukjent); }
+  if (d.open || o.apen) { ryddOkt(o); return null; }
+  const skriv = kanFylle(a);
   let resultat = null;
-  let endret = false;
-  let sistFlettet = false; // siste lagring ble flettet med en annens samtidige endring
 
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
   const visFeil = (t) => { feil.textContent = t; feil.hidden = !t; if (t) feil.scrollIntoView({ block: 'nearest' }); };
-
-  const punkter = liste.punkter.map((p) => el('label', { klasse: 'sjekkpunkt' },
-    el('input', { type: 'checkbox', name: `p-${p.id}`, 'data-punkt': p.id, checked: !!liste.svar?.[p.id], disabled: !skriv }),
-    el('span', { tekst: p.tekst })));
+  const status = el('p', { klasse: 'sjekkstatus', role: 'status', id: 's-status', 'aria-live': 'polite', hidden: true });
   const teller = el('span', { klasse: 'chip teller' });
-  const oppdaterTeller = () => {
-    const n = d.querySelectorAll('[data-punkt]:checked').length;
-    teller.textContent = `${n} av ${liste.punkter.length}`;
-    teller.classList.toggle('alle', n === liste.punkter.length);
-  };
-  const felt = liste.felt.map((f) => el('div', { klasse: 'sjekkfelt' },
-    el('label', { for: `f-${f.id}`, tekst: f.enhet ? `${f.navn} (${f.enhet})` : f.navn }),
-    el('input', {
-      id: `f-${f.id}`, 'data-felt': f.id, verdi: liste.verdier?.[f.id] ?? '', disabled: !skriv, autocomplete: 'off', maxlength: 200,
-      ...(f.type === 'tall' ? { inputmode: 'decimal', enterkeyhint: 'next' } : { enterkeyhint: 'next' }),
-    })));
-  const notat = el('textarea', { id: 's-notat', rows: 3, maxlength: 2000, verdi: liste.notat ?? '', disabled: !skriv, 'aria-label': 'Merknad' });
+  const punktBoks = el('div', { klasse: 'sjekkpunkter' });
+  const feltBoks = el('div', { klasse: 'sjekkfelter' });
+  const notat = el('textarea', { id: 's-notat', rows: 3, maxlength: 2000, verdi: o.verdier.notat ?? '', disabled: !skriv, 'aria-label': 'Merknad' });
 
+  /** Punktene og feltene ut fra lista (på nytt hvis malen på serveren var en annen enn den vi åpnet med). */
+  const tegnListe = () => {
+    const l = o.liste;
+    punktBoks.replaceChildren(...l.punkter.map((p) => el('label', { klasse: 'sjekkpunkt' },
+      el('input', { type: 'checkbox', name: `p-${p.id}`, 'data-punkt': p.id, checked: !!o.verdier.svar?.[p.id], disabled: !skriv }),
+      el('span', { tekst: p.tekst }))));
+    feltBoks.replaceChildren(...l.felt.map((f) => el('div', { klasse: 'sjekkfelt' },
+      el('label', { for: `f-${f.id}`, tekst: f.enhet ? `${f.navn} (${f.enhet})` : f.navn }),
+      el('input', {
+        id: `f-${f.id}`, 'data-felt': f.id, verdi: o.verdier.verdier?.[f.id] ?? '', disabled: !skriv, autocomplete: 'off', maxlength: 200,
+        ...(f.type === 'tall' ? { inputmode: 'decimal', enterkeyhint: 'next' } : { enterkeyhint: 'next' }),
+      }))));
+    feltBoks.hidden = !l.felt.length;
+  };
+  const oppdaterTeller = () => {
+    const n = punktBoks.querySelectorAll('[data-punkt]:checked').length;
+    teller.textContent = `${n} av ${o.liste.punkter.length}`;
+    teller.classList.toggle('alle', n === o.liste.punkter.length);
+  };
   const les = () => ({
-    svar: Object.fromEntries([...d.querySelectorAll('[data-punkt]')].map((i) => [i.dataset.punkt, i.checked])),
-    verdier: Object.fromEntries([...d.querySelectorAll('[data-felt]')].map((i) => [i.dataset.felt, i.value.trim()])),
+    svar: Object.fromEntries([...punktBoks.querySelectorAll('[data-punkt]')].map((i) => [i.dataset.punkt, i.checked])),
+    verdier: Object.fromEntries([...feltBoks.querySelectorAll('[data-felt]')].map((i) => [i.dataset.felt, i.value.trim()])),
     notat: notat.value,
   });
-
-  /** Lagrer det som er endret (lager lista første gang). Gir den lagrede lista. */
-  const lagre = async () => {
-    const v = les();
-    const m = sjekkVerdier(liste, v.verdier);
-    if (m) throw new Error(m);
-    const { ny, stier, kropp } = endringer(liste, somStier(liste, v));
-    if (!stier.length && liste.id) return liste;
-    const { rad, flettet } = await lagreSjekkliste(liste, kropp, (fersk) => flett(liste, ny, fersk, stier).kropp);
-    liste = rad;
-    endret = false;
-    sistFlettet = flettet;
-    return rad;
-  };
 
   // ---- hoppe over (bare sluttkontrollen, med begrunnelse)
   const grunn = el('textarea', { id: 's-begrunnelse', rows: 3, maxlength: 1000, placeholder: `Hvorfor? (minst ${MIN_BEGRUNNELSE} tegn)`, 'aria-label': 'Begrunnelse' });
   const hoppTekst = el('label', { for: 's-begrunnelse', tekst: 'Hvorfor hoppes kontrollen over?' });
+  let hoppBekreft;
   const hoppBoks = el('div', { klasse: 'hoppboks', hidden: true },
     hoppTekst, grunn,
-    el('button', {
+    hoppBekreft = el('button', {
       type: 'button', klasse: 'knapp fare', id: 's-hopp-bekreft', tekst: 'Ferdig med begrunnelse',
-      onclick: async (ev) => {
+      onclick: (ev) => {
         if (!gyldigBegrunnelse(grunn.value)) { visFeil(`Skriv en begrunnelse på minst ${MIN_BEGRUNNELSE} tegn.`); grunn.focus(); return; }
-        const k = ev.currentTarget; k.disabled = true; visFeil('');
-        try {
-          if (endret) await lagre();
-          liste = await fullforSjekkliste(a.id, slag, grunn.value.trim());
-          resultat = { ferdig: liste };
-          d.close();
-          melding('Ferdig! Begrunnelsen er lagret.');
-        } catch (e) { visFeil(e?.status != null ? feiltekst(e) : e.message); } finally { k.disabled = false; }
+        const m = sjekkVerdier(o.liste, o.verdier.verdier);
+        if (m) { visFeil(m); return; }
+        startFullfor(ev.currentTarget, grunn.value.trim());
       },
     }));
   const visHopp = (tekst) => {
@@ -122,84 +291,157 @@ export async function apneSjekkliste(a, slag, { ferdig = false } = {}) {
     grunn.focus();
     hoppBoks.scrollIntoView({ block: 'center' });
   };
-  const hoppKnapp = skriv && (ferdig || !liste.ferdig_tid) && !(liste.ferdig_tid && !liste.hoppet_over) ? el('button', {
+  const liste0 = o.liste;
+  const hoppKnapp = skriv && (ferdig || !liste0.ferdig_tid) && !(liste0.ferdig_tid && !liste0.hoppet_over) ? el('button', {
     type: 'button', klasse: 'knapp lys hoppknapp', id: 's-hopp', tekst: 'Hopp over kontrollen',
     onclick: () => visHopp('Hvorfor hoppes kontrollen over?'),
   }) : '';
 
-  const tilstand = liste.ferdig_tid
-    ? el('p', { klasse: liste.hoppet_over ? 'varsel' : 'info ok-info' },
-      liste.hoppet_over ? `Hoppet over ${datoKort(new Date(liste.ferdig_tid))}: ${liste.begrunnelse}` : `Utfylt ${datoKort(new Date(liste.ferdig_tid))} ${klokke(new Date(liste.ferdig_tid))} av ${visningsnavn(medlem(liste.ferdig_av))}`)
+  const tilstand = liste0.ferdig_tid
+    ? el('p', { klasse: liste0.hoppet_over ? 'varsel' : 'info ok-info' },
+      liste0.hoppet_over ? `Hoppet over ${datoKort(new Date(liste0.ferdig_tid))}: ${liste0.begrunnelse}` : `Utfylt ${datoKort(new Date(liste0.ferdig_tid))} ${klokke(new Date(liste0.ferdig_tid))} av ${visningsnavn(medlem(liste0.ferdig_av))}`)
     : '';
 
   const adr = fullAdresse({ adresse: a.kunde_adresse, postnr: a.kunde_postnr, poststed: a.kunde_poststed });
-  const knappFerdig = skriv && (ferdig || !liste.ferdig_tid) ? el('button', { type: 'button', klasse: 'knapp gronn', id: 's-ferdig' }, ikon('hake'), 'Ferdig') : '';
-  const knappLagre = skriv ? el('button', { type: 'submit', klasse: 'knapp lys lagre', id: 's-lagre', tekst: 'Lagre' }) : '';
-  const knappPdf = liste.ferdig_tid ? el('button', { type: 'button', klasse: 'knapp lys venstre', 'data-pdf': '', tekst: 'PDF', onclick: () => gjorPdf(liste, a) }) : '';
+  const knappFerdig = skriv && (ferdig || !liste0.ferdig_tid) ? el('button', { type: 'button', klasse: 'knapp gronn', id: 's-ferdig' }, ikon('hake'), 'Ferdig') : '';
+  // Lagring skjer av seg selv: knappen heter «Lukk» når alt er lagret, «Lagre» mens noe ikke er det.
+  const knappLagre = el('button', { type: 'submit', klasse: 'knapp lys lagre', id: 's-lagre', tekst: 'Lukk' });
+  const knappPdf = liste0.ferdig_tid ? el('button', { type: 'button', klasse: 'knapp lys venstre', 'data-pdf': '', tekst: 'PDF', onclick: () => gjorPdf(o.liste, a) }) : '';
+
+  const visStatus = () => {
+    const m = skriv ? sjekkVerdier(o.liste, o.verdier.verdier) : '';
+    let t = '';
+    if (o.tilstand === 'feil') t = o.feil;
+    else if (m) t = `${m} Resten lagres.`;
+    else if (o.tilstand === 'venter') t = o.fullfor ? '⏳ Ferdig – venter på nett. Fullføres av seg selv når du får nett.' : '⏳ Lagres når du får nett – ikke lukk appen.';
+    else if (o.tilstand === 'lagrer' || o.timer) t = 'Lagrer …';
+    else if (o.tilstand === 'lagret') t = o.flettet ? '✓ Lagret – det en kollega endret samtidig, er også med.' : '✓ Lagret.';
+    else if (o.ukjent) t = 'Ingen nett. Det du krysser av, lagres når du får nett.';
+    status.textContent = t;
+    status.hidden = !t;
+    status.classList.toggle('feil', o.tilstand === 'feil' || !!m);
+    status.classList.toggle('venter', o.tilstand === 'venter' || (o.ukjent && o.tilstand === 'rolig'));
+    status.classList.toggle('ok', !m && o.tilstand === 'lagret');
+    if (skriv) knappLagre.textContent = ulagret(o) || m ? 'Lagre' : 'Lukk';
+    if (knappFerdig) knappFerdig.disabled = !!o.fullfor;
+    hoppBekreft.disabled = !!o.fullfor;
+    if (hoppKnapp) hoppKnapp.disabled = !!o.fullfor;
+  };
 
   const skjema = el('form', {
     novalidate: true,
-    oninput: (ev) => { if (ev.target.type === 'file') return; endret = true; oppdaterTeller(); }, // bilder lagres for seg
+    oninput: (ev) => {
+      if (ev.target.type === 'file' || !skriv || ev.target === grunn) return; // bilder lagres for seg, begrunnelsen ved Ferdig
+      o.verdier = les();
+      oppdaterTeller();
+      if (o.tilstand === 'feil') settTilstand(o, 'rolig');
+      planlegg(o);
+      visStatus();
+    },
     onsubmit: async (ev) => {
       ev.preventDefault();
-      if (!skriv) return;
-      const k = ev.submitter ?? knappLagre; k.disabled = true; visFeil('');
+      if (!skriv) { d.close(); return; }
+      if (sjekkVerdier(o.liste, o.verdier.verdier)) { await lukk(); return; } // et tall som ikke er et tall: spør før det forkastes
+      const k = knappLagre; k.disabled = true; visFeil('');
+      let avvist = false;
       try {
-        await lagre();
-        resultat = resultat ?? { lagret: liste };
+        if (o.tilstand !== 'venter') {
+          // Lagre nå. Venter den på nett, lukkes dialogen likevel (lagres av seg selv).
+          const p = lagreNa(o);
+          await Promise.race([p, new Promise((r) => { o.vedVentDialog = r; })]);
+        }
+        if (o.tilstand === 'venter') { resultat = { venter: true }; d.close(); melding(VENT_TEKST); return; }
+        resultat = o.lagretNoe ? { lagret: o.liste } : resultat;
         d.close();
-        melding(sistFlettet ? 'Lagret (flettet med endringer fra en annen).' : 'Lagret.');
-      } catch (e) { visFeil(e?.status != null ? feiltekst(e) : e.message); } finally { k.disabled = false; }
+        if (o.lagretNoe) melding(o.flettet ? 'Lagret – det en kollega endret samtidig, er også med.' : 'Lagret.');
+      } catch (e) { if (!e?.avbrutt) { visFeil(e?.status != null ? feiltekst(e) : e.message); avvist = true; } } finally { k.disabled = false; o.vedVentDialog = null; }
+      if (avvist) await lukk(); // serveren tok ikke imot: Tilbake (rett og prøv igjen) eller Forkast
     },
   },
   el('div', { klasse: 'innhold' },
     el('h2', {}, `${SLAG[slag].navn} `, teller),
     el('p', { klasse: 'muted liten', tekst: [a.kunde_navn, adr, datoKort(a.start)].filter(Boolean).join(' · ') }),
     tilstand,
-    el('div', { klasse: 'sjekkpunkter' }, ...punkter),
-    felt.length ? el('div', { klasse: 'sjekkfelter' }, ...felt) : '',
+    punktBoks,
+    feltBoks,
     el('label', { for: 's-notat', tekst: 'Merknad' }), notat,
     bildeBoks({ kunde: a.kunde_id, avtale: a.id, kanLeggeInn: kanTaBilde(a, kanPlanlegge) }),
     hoppKnapp, hoppBoks, feil),
   el('div', { klasse: 'knapper' },
+    status,
     knappPdf,
-    el('button', { type: 'button', klasse: 'knapp lys', tekst: skriv ? 'Avbryt' : 'Lukk', onclick: () => lukk() }),
     knappLagre, knappFerdig));
 
+  /** Fullfør fra dialogen. Lykkes det, lukkes dialogen (via vedEndring). Venter det på nett, lukkes den også. */
+  async function startFullfor(knapp, begrunnelse) {
+    knapp.disabled = true; visFeil('');
+    try { await fullfor(o, begrunnelse); } catch (e) { if (!e?.avbrutt && o.apen) visFeil(e?.status != null ? feiltekst(e) : e.message); } finally { knapp.disabled = false; visStatus(); }
+  }
   if (knappFerdig) {
-    knappFerdig.addEventListener('click', async () => {
+    knappFerdig.addEventListener('click', () => {
       visFeil('');
-      const v = les();
-      const m = sjekkVerdier(liste, v.verdier);
+      const v = o.verdier;
+      const m = sjekkVerdier(o.liste, v.verdier);
       if (m) { visFeil(m); return; }
-      const mangler = ikkeKrysset(liste, v.svar);
+      const mangler = ikkeKrysset(o.liste, v.svar);
       // Ikke alt krysset av: kryss av, eller skriv hvorfor (lagres som begrunnelse sammen med det som er krysset av).
-      const allerede = liste.ferdig_tid && !liste.hoppet_over;
+      const allerede = o.liste.ferdig_tid && !o.liste.hoppet_over;
       if (mangler.length && !allerede) {
         visHopp(`${mangler.length} ${mangler.length === 1 ? 'punkt er' : 'punkter er'} ikke krysset av. Kryss av, eller skriv hvorfor:`);
         return;
       }
-      knappFerdig.disabled = true;
-      try {
-        await lagre();
-        liste = await fullforSjekkliste(a.id, slag, null);
-        resultat = { ferdig: liste };
-        d.close();
-        melding(slag === 'sluttkontroll' ? 'Ferdig! Sluttkontrollen er lagret.' : 'Sjekklisten er fullført.');
-      } catch (e) { visFeil(e?.status != null ? feiltekst(e) : e.message); } finally { knappFerdig.disabled = false; }
+      startFullfor(knappFerdig, null);
     });
   }
 
   async function lukk() {
-    if (endret && skriv && !await bekreft('Forkaste endringene?', 'Det du har krysset av og skrevet, blir ikke lagret.', 'Forkast', 'Tilbake', { fare: true })) return;
+    // Bare det som ikke kan lagres (tall som ikke er tall, avvist av serveren) går tapt.
+    const m = sjekkVerdier(o.liste, o.verdier.verdier);
+    if (skriv && (m || o.tilstand === 'feil')) {
+      if (!await bekreft('Forkaste endringene?', m ? `${m} Det som ikke er lagret, blir borte.` : `${o.feil} Det som ikke er lagret, blir borte.`, 'Forkast', 'Tilbake', { fare: true })) return;
+      glemOkt(o);
+    }
     d.close();
   }
 
   return new Promise((ferdigLos) => {
+    tegnListe();
+    o.apen = true;
+    o.vedFlett = (endret, struktur) => {
+      if (struktur) { tegnListe(); oppdaterTeller(); return; }
+      for (const sti of endret) {
+        const [del, id] = sti.split('.');
+        const felt = sti === 'notat' ? notat : skjema.querySelector(del === 'svar' ? `[data-punkt="${CSS.escape(id)}"]` : `[data-felt="${CSS.escape(id)}"]`);
+        if (!felt) continue; // også feltet med fokus: etterLagring gir bare serverens verdi der brukeren ikke har skrevet siden
+        if (del === 'svar') felt.checked = !!o.verdier.svar[id];
+        else felt.value = sti === 'notat' ? o.verdier.notat : o.verdier.verdier[id];
+      }
+      oppdaterTeller();
+    };
+    o.vedEndring = () => {
+      if (o.tilstand === 'venter') o.vedVentDialog?.();
+      if (o.ferdigRad) { resultat = { ferdig: o.ferdigRad }; d.close(); return; }
+      // «Ferdig» uten nett: lukk – kontrollen fullføres av seg selv, og jobbkortet viser at den venter.
+      if (o.fullfor && o.tilstand === 'venter') {
+        resultat = { venter: true }; d.close();
+        melding(`Ingen nett. ${listeNavn(o.slag)} fullføres av seg selv når du får nett – ikke lukk appen.`);
+        return;
+      }
+      visStatus();
+    };
     d.replaceChildren(skjema);
-    d.oncancel = (e) => { if (endret && skriv) { e.preventDefault(); lukk(); } };
-    d.addEventListener('close', () => ferdigLos(resultat), { once: true });
+    d.oncancel = (e) => { e.preventDefault(); if (skriv) skjema.requestSubmit(knappLagre); else d.close(); }; // Esc = Lagre/Lukk
+    d.addEventListener('close', () => {
+      d.oncancel = null; // dialog-sjekk brukes også av skjema.js
+      o.apen = false; o.vedEndring = null; o.vedFlett = null; o.vedVentDialog = null;
+      if (o.timer) lagreNa(o).catch(() => {}); // lukket før de siste endringene var sendt: send dem nå
+      ryddOkt(o);
+      if (o.ferdigRad) okter.delete(`${a.id}:${slag}`);
+      meld(o, 'lukket'); // jobbkortet: venter / ikke lagret / ingenting
+      ferdigLos(resultat);
+    }, { once: true });
     oppdaterTeller();
+    visStatus();
     d.showModal();
   });
 }

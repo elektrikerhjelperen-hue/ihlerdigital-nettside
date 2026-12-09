@@ -1,5 +1,5 @@
 // Kunder: søk, liste, ny kunde, kundens side (endre, avtaler, ring/e-post/naviger).
-import { $, el, vis as melding, feiltekst, bekreft, erIos, debounce, ikon, typeMerke } from './ui.js';
+import { $, el, vis as melding, feiltekst, bekreft, erIos, debounce, ikon, typeMerke, gjor } from './ui.js';
 import { TYPER, klokke, datoKort, fullAdresse, kartLenke, gyldigEpost } from './tid.js';
 import { kanSkrive, erPlanlegger, kanTilbud, hentArkiv, hentKunde, lagreKunde, slettKunde, hentAvtaler, medlem, visningsnavn, farge, KUNDEFELT } from './data.js';
 import { apneAvtale } from './avtaledialog.js';
@@ -209,7 +209,7 @@ async function visKunde(id, { stille = false } = {}) {
   const naa = Date.now();
   const kommende = avtaler.filter((a) => a.slutt >= naa);
   const tidligere = avtaler.filter((a) => a.slutt < naa).reverse();
-  const avtLinje = (a) => el('button', { type: 'button', klasse: 'linje', onclick: async () => { const r = await apneAvtale({ avtale: a }); if (r) await visKunde(id); } },
+  const avtLinje = (a) => el('button', { type: 'button', klasse: 'linje', onclick: () => gjor(async () => { const r = await apneAvtale({ avtale: a }); if (r) await visKunde(id); }) },
     el('div', {}, el('b', { tekst: `${datoKort(a.start)} ${klokke(a.start)}–${klokke(a.slutt)}` }),
       el('span', { klasse: 'muted' }, el('i', { klasse: 'fargeprikk', stil: { '--c': farge(a.montor_id) } }), `${visningsnavn(medlem(a.montor_id))}${a.ferdig_tid ? ' · ferdig' : ''}`)),
     typeMerke(a.type, TYPER[a.type]?.navn ?? a.type));
@@ -224,7 +224,7 @@ async function visKunde(id, { stille = false } = {}) {
       }) : '',
       erPlanlegger() ? el('button', {
         type: 'button', klasse: 'knapp gul', id: 'kunde-ny-avtale', tekst: '+ Ny avtale',
-        onclick: async () => { const r = await apneAvtale({ forslag: { kunde: k } }); if (r?.lagret) await visKunde(id); },
+        onclick: () => gjor(async () => { const r = await apneAvtale({ forslag: { kunde: k } }); if (r?.lagret) await visKunde(id); }),
       }) : '',
       k.telefon ? el('a', { klasse: 'knapp lys', href: `tel:${k.telefon.replace(/[^\d+]/g, '')}` }, ikon('tlf'), 'Ring') : '',
       k.epost ? el('a', { klasse: 'knapp lys', href: `mailto:${k.epost}` }, 'E-post') : '',

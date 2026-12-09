@@ -62,6 +62,39 @@ export function flett(grunnlag, ny, fersk, stier) {
   return { rad, kropp: kropp(rad, stier) };
 }
 
+/** Stiene tilbake til skjemaverdier { svar, verdier, notat } (motsatt av somStier). */
+export function fraStier(liste, stier) {
+  return {
+    svar: Object.fromEntries(liste.punkter.map((p) => [p.id, !!stier[`svar.${p.id}`]])),
+    verdier: Object.fromEntries(liste.felt.map((f) => [f.id, String(stier[`verdier.${f.id}`] ?? '')])),
+    notat: stier.notat ?? '',
+  };
+}
+
+/** Lagring underveis: tallfelt som ikke er et tall ennå, blir stående som i lista (lagres når de er rettet). */
+export function lagbare(liste, { svar = {}, verdier = {}, notat = '' } = {}) {
+  const v = { ...verdier };
+  for (const f of liste.felt) if (f.type === 'tall' && !gyldigTall(v[f.id])) v[f.id] = liste.verdier?.[f.id] ?? '';
+  return { svar, verdier: v, notat };
+}
+
+/**
+ * Etter en lagring underveis (jobb 1336): `rad` = lista fra serveren (kan være flettet med en annens endringer),
+ * `sendt` = skjemaet (som stier) da lagringen startet, `naa` = skjemaet nå. Det brukeren ikke har rørt mens lagringen gikk,
+ * får serverens verdi – så neste lagring ikke sender gamle verdier tilbake og visker ut den andres avkrysning.
+ * Gir skjemaverdiene { svar, verdier, notat } og stiene som ble endret av serveren.
+ */
+export function etterLagring(rad, sendt, naa) {
+  const server = somStier(rad, normaliser(rad));
+  const ut = {}; const endret = [];
+  for (const [sti, v] of Object.entries(server)) {
+    if (sti in naa && sti in sendt && !Object.is(naa[sti], sendt[sti])) { ut[sti] = naa[sti]; continue; } // endret av brukeren nå
+    ut[sti] = v;
+    if (sti in naa && !Object.is(naa[sti], v)) endret.push(sti);
+  }
+  return { verdier: fraStier(rad, ut), endret };
+}
+
 /** Punktene som ikke er krysset av. */
 export const ikkeKrysset = (liste, svar) => liste.punkter.filter((p) => !svar[p.id]);
 

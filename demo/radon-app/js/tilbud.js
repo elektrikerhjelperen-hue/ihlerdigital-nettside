@@ -1,6 +1,6 @@
 // Tilbud: oversikt (sendt / åpnet / akseptert / utløper), nytt tilbud med ett trykk («Snakk inn» eller «+ Nytt tilbud»),
 // «Sett opp» for godtatte, og prislisten (bare admin).
-import { $, el, vis as melding, feiltekst, ikon, bekreft } from './ui.js';
+import { $, el, vis as melding, feiltekst, ikon, bekreft, gjor } from './ui.js';
 import { erLeder, erPlanlegger, hentTilbudListe, eksempelPrisliste, lagrePrisvare, medlem, visningsnavn, farge } from './data.js';
 import { kr, status, utloperSnart, STATUS, datoNorsk } from './tilbudlogikk.js';
 import { TYPER, TYPE_REKKE } from './tid.js';
@@ -80,7 +80,7 @@ function linje(t) {
   const pakke = t.linjer.find((l) => l.slag === 'pakke') ?? t.linjer[0];
   const snart = utloperSnart(t);
   return el('div', { klasse: 'tilbudlinje', 'data-tilbud': t.id, 'data-nummer': String(t.nummer), stil: { '--c': farge(t.laget_av) } },
-    el('button', { type: 'button', klasse: 'linje', onclick: async () => { await apneTilbud(t); await last(); } },
+    el('button', { type: 'button', klasse: 'linje', onclick: () => gjor(async () => { await apneTilbud(t); await last(); }) },
       el('div', {},
         el('b', { tekst: t.kunde_navn ?? 'Kunde' }),
         el('span', { klasse: 'muted', tekst: `${t.nummer} · ${pakke?.navn ?? ''}` }),
@@ -91,7 +91,7 @@ function linje(t) {
         el('span', { klasse: `status ${s}${snart ? ' snart' : ''}`, tekst: snart && s !== 'utlopt' ? 'Utløper snart' : STATUS[s] }))),
     s === 'akseptert' && erPlanlegger() ? el('button', {
       type: 'button', klasse: 'knapp gul sett-opp', tekst: 'Sett opp',
-      onclick: async () => { const a = await settOppTilbud(t); if (a) { melding('Jobben er satt i kalenderen.'); await last(); } },
+      onclick: () => gjor(async () => { const a = await settOppTilbud(t); if (a) { melding('Jobben er satt i kalenderen.'); await last(); } }),
     }) : '');
 }
 

@@ -1,5 +1,5 @@
 // Dialogen for ny avtale / endre avtale (kunde, type, dag, tid, varighet, montør, notat) med varsel om dobbeltbooking.
-import { $, el, vis, feiltekst, bekreft, erIos, debounce, ikon } from './ui.js';
+import { $, el, vis, feiltekst, bekreft, erIos, debounce, ikon, gjor } from './ui.js';
 import { standardType, arbeidsType, typeIkon } from './typer.js';
 import { TYPER, TYPE_REKKE, isoDag, fraIsoDag, klokke, tilMin, vedMin, minutter, tidsrom, finnKonflikt, varighetTekst, kartLenke, fullAdresse, dagStart, pluss, datoKort, forslagForTilbud } from './tid.js';
 import { ferdigKnappTrykket, apneSjekkliste, slagForAvtale, ferdigTekst } from './sjekkliste.js';
@@ -167,7 +167,7 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
         type: 'button', klasse: `knapp ferdigknapp ${avtale.ferdig_tid ? 'lys' : 'gronn'}`, 'data-ferdig': avtale.id,
         onclick: async () => {
           // Montering: sluttkontrollen åpnes oppå (Ferdig der = avtalen ferdig).
-          if (await ferdigKnappTrykket(avtale)) { resultat = { ferdig: avtale }; d.close(); }
+          if (await gjor(() => ferdigKnappTrykket(avtale))) { resultat = { ferdig: avtale }; d.close(); }
         },
       }, ...(avtale.ferdig_tid ? ['Ikke ferdig'] : [ikon('hake'), ferdigTekst(avtale)])));
     }
