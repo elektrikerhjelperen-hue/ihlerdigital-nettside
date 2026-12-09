@@ -15,7 +15,7 @@ const finnes = (p) => fs.existsSync(path.join(ROT, p));
 const mal = JSON.parse(les('_bygg/bildemal.json'));
 const e = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const a = Object.fromEntries(apper.map((x) => [x.slug, x]));
-const EH = a.elektrikerhjelpen, PM = a.prosjektmappa;
+const EH = a.elektrikerhjelpen;
 const DEMO = `mailto:${firma.epost}?subject=Demo`;
 const post = (emne) => `mailto:${firma.epost}?subject=${encodeURIComponent(emne)}`;
 
