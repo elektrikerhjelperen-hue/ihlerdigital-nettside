@@ -144,6 +144,9 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
     }, 250);
     for (const f of [dag, fra, montor]) f.addEventListener('change', sjekkKonflikt);
     fra.addEventListener('input', sjekkKonflikt);
+    // «Foreslått: …» gjelder bare så lenge feltene står som foreslått; endres dag, tid eller hvem, skjules teksten.
+    const forslagInfo = el('p', { klasse: 'forslag-info', role: 'status', tekst: forslag.info ?? '', hidden: !forslag.info });
+    for (const f of [dag, fra, montor]) for (const h of ['change', 'input']) f.addEventListener(h, () => { forslagInfo.hidden = true; });
 
     const beregnStart = () => {
       const dd = fraIsoDag(dag.value); const mm = tilMin(fra.value);
@@ -234,7 +237,7 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
         el('div', {}, el('label', { for: 'a-dag', tekst: 'Dag' }), dag),
         el('div', {}, el('label', { for: 'a-fra', tekst: 'Fra' }), fra)),
       varsel,
-      forslag.info ? el('p', { klasse: 'forslag-info', role: 'status', tekst: forslag.info }) : '',
+      forslagInfo,
       el('div', { klasse: 'to-felt' },
         el('div', {}, el('label', { for: 'a-varighet', tekst: 'Varighet' }), varighet),
         el('div', {}, el('label', { for: 'a-montor', tekst: 'Hvem' }), montor)),
