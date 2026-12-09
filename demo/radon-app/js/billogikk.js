@@ -1,5 +1,5 @@
 // Bil-modus: rene funksjoner (testes i test/bil.test.mjs). Ingen DOM her.
-import { kr, isoIdag, datoNorsk } from './tilbudlogikk.js';
+import { kr, isoIdag, datoNorsk, kundeForslag } from './tilbudlogikk.js';
 
 /** Neste jobb i dag: første som ikke er ferdig og ikke er over. Ellers første som ikke er ferdig. */
 export function nesteJobb(avtaler, na = new Date()) {
@@ -12,7 +12,7 @@ const enkel = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /**
  * Hvilken kunde mener brukeren? tolket = { navn, telefon, … } fra tolkTale.
- * medTlf = treff på telefonnummer, medNavn = treff på navn (fra serveren).
+ * medTlf = treff på telefonnummer, medNavn = treff på navn (fra serveren, eller alle kunder når navnet ikke ga treff).
  * Gir { kunde } (sikker), { valg: [..] } (flere mulige, maks 3) eller { ny: true }.
  */
 export function finnKunde(tolket, medTlf = [], medNavn = []) {
@@ -30,7 +30,8 @@ export function finnKunde(tolket, medTlf = [], medNavn = []) {
   if (like.length === 1) return { kunde: like[0] };
   const ordene = n.split(' ');
   const delvis = medNavn.filter((k) => { const kn = enkel(k.navn).split(' '); return ordene.every((o) => kn.includes(o)); });
-  const mulige = like.length ? like : delvis;
+  // Nesten likt navn (talegjenkjenningen staver ofte navn annerledes: «Karianne Ødegaard» → «Kari-Anne Ødegård»): alltid spørsmål.
+  const mulige = like.length ? like : delvis.length ? delvis : kundeForslag(tolket.navn, medNavn);
   return mulige.length ? { valg: mulige.slice(0, 3) } : { ny: true };
 }
 

@@ -378,3 +378,13 @@ export const regnskapSendinger = (avtale) => rpc('regnskap_sendinger', { p_firma
 export const kobleTilTripletex = () => funksjon(ttFunksjon(), 'start', { firma: F() });
 export const kobleFraTripletex = () => rpc('regnskap_koble_fra', { p_firma: F() });
 export const sendTilTripletex = (avtale) => funksjon(ttFunksjon(), 'send', { firma: F(), avtale });
+
+// ---------------------------------------------------------------- Claude-connectoren (jobb 1277): bare når delen «claude» er på
+export const claudeForesporsel = (id) => rpc('claude_foresporsel', { p_id: id });
+export const claudeGodkjenn = (id) => rpc('claude_godkjenn', { p_id: id, p_firma: F() });
+export const claudeAvvis = (id) => rpc('claude_avvis', { p_id: id });
+export const claudeUtkast = (status = 'venter') => rpc('claude_utkast', { p_firma: F(), p_status: status });
+export const claudeBekreft = (u, tillat = false) => rpc('claude_bekreft', { p_firma: F(), p_id: u.id, p_versjon: u.versjon, p_tillat_konflikt: tillat });
+export const claudeForkast = (u) => rpc('claude_forkast', { p_firma: F(), p_id: u.id, p_versjon: u.versjon });
+export const claudeKoblinger = () => rpc('claude_koblinger', { p_firma: F() });
+export const claudeKobleFra = (id) => rpc('claude_koble_fra', { p_firma: F(), p_id: id });

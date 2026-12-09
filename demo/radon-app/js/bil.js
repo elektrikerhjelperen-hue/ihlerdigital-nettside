@@ -171,7 +171,9 @@ function lytt(hva) {
 async function kundeFra(tolket) {
   const tlf = tolket.telefon?.replace(/\D/g, '') ?? '';
   const medTlf = tlf.length === 8 ? await hentKunder(tlf, 5) : [];
-  const medNavn = !medTlf.length && tolket.navn ? await hentKunder(tolket.navn, 20) : [];
+  let medNavn = !medTlf.length && tolket.navn ? await hentKunder(tolket.navn, 20) : [];
+  // Ingen med det navnet: se etter nesten likt navn blant kundene (finnKunde gir da «Hvilken kunde?»).
+  if (tlf.length !== 8 && tolket.navn && !medNavn.length) medNavn = await hentKunder('', 500); // nytt nummer = ny kunde uansett
   return finnKunde(tolket, medTlf, medNavn);
 }
 

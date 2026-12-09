@@ -657,3 +657,12 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 .bildevalg input{width:22px;height:22px}
 .bildevalg{min-height:44px;font-size:.9rem}
 .skjemapunkt.mangler-bilde{outline:3px solid var(--rod);outline-offset:4px;border-radius:8px}
+
+/* Claude-connectoren (jobb 1277): samtykke og «Utkast fra Claude» */
+.claude-samtykke p{margin:10px 0}
+.claude-samtykke .claude-nei b{color:var(--rod)}
+.claude-utkast{display:grid;gap:4px;padding:12px}
+.claude-knapper{justify-content:flex-end;margin-top:6px}
+.claude-under{margin-top:18px}
+.claude-kobling{justify-content:space-between;border-bottom:1px solid var(--linje);padding:6px 0}
+.claude-adresse{font-size:.78rem;word-break:break-all;background:var(--dempet);border-radius:8px;padding:6px 8px;flex:1}

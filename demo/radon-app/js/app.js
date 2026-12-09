@@ -4,6 +4,7 @@ import { FIRMA } from './firma.js';
 import { hentOkt, sendKode, bekreftKode, loggUtServer, vedUtlogget, ApiFeil, rpcUtenInnlogging } from './api.js';
 import { brukTema, merke } from './tema.js';
 import { regnskapDialog, visTilbakemelding } from './regnskap.js';
+import { claudeDialog, visForesporsel, claudePa, antallVenter, vedEndring as claudeVedEndring } from './claude.js';
 import { S, hentRegnskap, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanSkrive, kanTilbud, erLeder, erMontor, visningsnavn, medlem } from './data.js';
 import { $, el, ikon, vis, feiltekst, gjor } from './ui.js';
 import * as kalender from './kalender.js';
@@ -144,8 +145,19 @@ function byggMeny() {
   if (bk) bk.hidden = !VISNINGER.mindag.synlig();
   const mr = document.getElementById('meny-regnskap'); // Tripletex: bare når delen er på (G4)
   if (mr) mr.hidden = !S.regnskap?.pa;
+  oppdaterClaudeMeny();
   $('meny-firma').hidden = liste.length < 2;
   $('meny-firma').replaceChildren(...liste.map((m) => el('option', { value: m.firma_id, tekst: m.firma_navn, selected: m.firma_id === S.firma.firma_id })));
+}
+
+/** «Claude (n)» i menyen: bare når delen er på for rollen; n = utkast som venter (jobb 1277). */
+async function oppdaterClaudeMeny() {
+  const mc = document.getElementById('meny-claude');
+  if (!mc) return;
+  mc.hidden = !claudePa();
+  if (mc.hidden) return;
+  const n = await antallVenter();
+  mc.textContent = n ? `Claude (${n} utkast)` : 'Claude';
 }
 
 function lukkMeny() { $('meny').hidden = true; $('meny-knapp').setAttribute('aria-expanded', 'false'); }
@@ -164,6 +176,9 @@ function kobleMeny() {
   if (bk) { bk.append(ikon('bil'), el('span', { tekst: 'Bil' })); bk.addEventListener('click', () => bilModus(true)); }
   $('meny-maler').addEventListener('click', () => { lukkMeny(); location.hash = 'maler'; });
   document.getElementById('meny-regnskap')?.addEventListener('click', () => { lukkMeny(); gjor(regnskapDialog); });
+  document.getElementById('meny-claude')?.addEventListener('click', () => { lukkMeny(); gjor(claudeDialog); });
+  document.getElementById('dialog-claude')?.addEventListener('close', () => { oppdaterClaudeMeny(); });
+  claudeVedEndring(async () => { aktiv && await VISNINGER[aktiv].modul.oppfrisk?.(); });
   $('meny-avvik').addEventListener('click', async () => { lukkMeny(); if (await avvik.meldAvvikDialog() && aktiv === 'avvik') await oppfrisk(); });
   for (const b of document.querySelectorAll('[data-tema-knapp]')) b.addEventListener('click', () => { byttTema(); lukkMeny(); });
   $('meny-firma').addEventListener('change', async (e) => {
@@ -297,9 +312,11 @@ async function start() {
   await hentMedlemmer();
   await hentRegnskap();
   visTilbakemelding(); // tilbake fra Tripletex-innloggingen (#regnskap=…)
+  const claudeSpor = location.hash.startsWith('#claude-tilgang=') ? location.hash : null; // Claude ber om tilgang (jobb 1277): samtykket over startvisningen
   byggMeny();
   aktiv = null;
   await visRute();
+  if (claudeSpor) await gjor(() => visForesporsel(claudeSpor));
   stoppTimere();
   pollTimer = setInterval(oppfrisk, 15_000);
   oppsettTimer = setInterval(sjekkTilgang, 60_000);
