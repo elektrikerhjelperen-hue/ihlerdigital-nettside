@@ -2,7 +2,7 @@
 import { rpc, ApiFeil, lastOppFil, lastOppIDelerTil, funksjon } from './api.js';
 import { klargjor, DEL_GRENSE } from './bildefil.js';
 import { FIRMA } from './firma.js';
-import { flettKonflikt, brukEndringer } from './flett.js';
+import { brukEndringer, flettFelt, brukValg, sammeSomServer, hentSti } from './flett.js';
 import { medDatoer } from './tid.js';
 import { settTyper } from './typer.js';
 
@@ -14,7 +14,85 @@ export const S = {
   medlemmer: [], // alle i firmaet
 };
 
-const F = () => S.firma.firma_id;
+/** Ute av firmaet (fjernet mens noe var åpent, jobb 1404 B6): en forståelig feil, aldri «Cannot read properties of null». */
+export class UtenFirma extends Error {
+  constructor() { super('Du er ikke lenger med i firmaet (fjernet av lederen?). Det du har skrevet, står her til du lukker – kopier det om du trenger det.'); this.utenFirma = true; }
+}
+const F = () => { if (!S.firma) throw new UtenFirma(); return S.firma.firma_id; };
+
+// ---------------------------------------------------------------- samtidige endringer (jobb 1404, funn M2 og B6)
+const HVA = { avtale: 'Avtalen', kunde: 'Kunden', tilbud: 'Tilbudet' };
+/** Raden er slettet av en annen mens vi skrev: «Avtalen er slettet av Marit.» Det som er skrevet, står (dialogen lukkes ikke). */
+export class Slettet extends Error {
+  constructor(hva, navn) {
+    super(`${HVA[hva] ?? 'Dette'} er slettet av ${navn || 'en kollega'}. Det du har skrevet, står her – kopier det om du trenger det.`);
+    this.slettet = true; this.hva = hva; this.navn = navn;
+  }
+}
+/** { navn, meg, slettet, endret } for siste endring (serveren), eller null (ukjent / eldre server uten funksjonen). */
+export async function endretInfo(hva, id) {
+  if (!S.firma || !id) return null;
+  try { return await rpc('endret_info', { p_firma: F(), p_hva: hva, p_id: String(id) }); } catch { return null; }
+}
+const hvem = (info) => (!info ? '' : info.meg ? 'deg' : info.navn || '');
+/** Feilen forklart: er raden (eller kunden) slettet, Slettet i stedet for «Du har ikke lov» / «Finnes ikke lenger». */
+async function forklar(e, ...rader) {
+  if (!(e instanceof ApiFeil) || !['P0002', '42501', 'PT409'].includes(e.kode)) return e;
+  if (e.kode === 'PT409' && e.message !== 'versjon') return e;
+  for (const [hva, id] of rader) {
+    const info = id ? await endretInfo(hva, id) : null;
+    if (info?.slettet) return new Slettet(hva, hvem(info));
+  }
+  if (e.kode === '42501' && S.firma) {
+    // Fjernet fra firmaet eller ny rolle mens noe var åpent (B6): si det, i stedet for bare «Du har ikke lov til dette».
+    const n = await rpc('mitt_oppsett').then((o) => (o.medlemskap ?? []).find((m) => m.firma_id === S.firma?.firma_id) ?? null, () => undefined);
+    if (n === null) return new UtenFirma();
+    if (n && n.rolle !== S.firma.rolle) {
+      return Object.assign(new Error(`Rollen din er endret til ${rolleNavn(n.rolle)}, og den kan ikke lagre dette. Det du har skrevet, står her – kopier det om du trenger det.`), { tilgang: true });
+    }
+  }
+  return e;
+}
+
+/**
+ * Hvem som velger når to har endret det samme (ui.js: konfliktdialogen). velger(konflikter, navn) → ['min'|'deres'|'begge', …].
+ * Uten velger (f.eks. i tester): «begge» – ingenting forsvinner.
+ */
+let velger = null;
+export const settKonfliktVelger = (fn) => { velger = fn; };
+/**
+ * 409: legg våre endrede felt (`felt`, fra `grunnlag`) oppå serverens ferske rad. Det begge har endret ulikt, spørres brukeren om.
+ * Gir feltene som skal sendes (null = ingenting igjen å sende).
+ */
+async function flettMedSporsmal(hva, id, grunnlag, felt, fersk, regler) {
+  const { felt: f, konflikter } = flettFelt(grunnlag, felt, fersk, regler);
+  let ut = f;
+  if (konflikter.length) {
+    const info = await endretInfo(hva, id);
+    for (const k of konflikter) {
+      k.maks = regler.maks?.[k.sti] ?? null;
+      const vis = regler.lister?.[k.sti]?.vis;
+      if (vis) { k.visMin = vis(k.min, fersk); k.visDeres = vis(k.deres, fersk); }
+      if (k.slag === 'element' && !regler.lister?.[k.sti]?.nyId) k.begge = false; // f.eks. én linje per vare
+    }
+    const navn = info?.meg ? 'Du (et tidligere lagringsforsøk)' : info?.navn || 'En kollega'; // navn kan mangle (eldre server / uten nett)
+    const firma = S.firma?.firma_id;
+    const valg = velger ? await velger(konflikter, navn, hva) : konflikter.map(() => 'begge');
+    if (S.firma?.firma_id !== firma) throw new UtenFirma(); // firma byttet/fjernet mens spørsmålet sto: ikke send til et annet firma
+    // «Begge» som blir for langt (også uten dialog): ikke lagre i stillhet med noe kuttet bort.
+    const forLang = konflikter.find((k, i) => (valg[i] ?? 'begge') === 'begge' && k.slag === 'tekst' && k.maks && k.begge.length > k.maks);
+    if (forLang) throw new Error(`Ikke lagret – ${navn === 'En kollega' ? 'en kollega' : navn} endret teksten samtidig, og begge sammen blir for langt. Det du har skrevet, står her.`);
+    ut = brukValg(f, konflikter, valg, regler);
+  }
+  // Lister sammenlignes i samme form som de sendes (tilbudslinjer: vare og antall, ikke serverens navn og pris).
+  const form = (sti, v) => (regler.lister?.[sti]?.form && Array.isArray(v) ? v.map(regler.lister[sti].form) : v);
+  const ferskForm = Object.fromEntries(Object.keys(ut).map((sti) => [sti, form(sti, hentSti(fersk, sti))]));
+  return sammeSomServer(Object.fromEntries(Object.entries(ut).map(([sti, v]) => [sti, form(sti, v)])), ferskForm) ? null : ut;
+}
+const LINJER = {
+  nokkel: (l) => l.vare_id, form: (l) => ({ vare_id: l.vare_id, antall: l.antall }),
+  vis: (l, fersk) => (l ? `${l.antall} × ${fersk.linjer?.find((x) => x.vare_id === l.vare_id)?.navn ?? 'vare'}` : '(tatt bort)'),
+};
 
 // Tilgangen følger firmaoppsettet (roller, deler av/på) og er regnet ut på serveren (niva i firmaskjemaet). Serveren
 // sjekker det samme ved hvert kall; her styrer det bare hva som vises.
@@ -90,9 +168,9 @@ export async function hentKunde(id) {
 /**
  * Ny kunde (grunnlag null) eller lagre bare feltene som er endret fra `grunnlag`.
  * Har en annen endret kunden i mellomtiden (409), flettes det per felt: andres endringer i andre felt beholdes,
- * våre endringer vinner i felt begge har endret (nyeste vinner). Gir { rad, flettet }.
+ * notatet endret av begge gir spørsmål (velger), ellers vinner våre endringer i felt begge har endret. Gir { rad, flettet }.
  */
-export async function lagreKunde(grunnlag, verdier, { id = null } = {}) {
+export async function lagreKunde(grunnlag, verdier, { id = null, forsok = 0 } = {}) {
   if (!grunnlag) {
     // id = fast id for nytt forsøk etter nettbrudd (utboks.js): kom forrige forsøk fram selv om svaret ble borte, er kunden der alt.
     try {
@@ -114,12 +192,13 @@ export async function lagreKunde(grunnlag, verdier, { id = null } = {}) {
     const [rad] = await send(ny, grunnlag.versjon);
     return { rad, flettet: false };
   } catch (e) {
-    if (!(e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon')) throw e;
+    if (!(e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') || forsok >= 3) throw await forklar(e, ['kunde', grunnlag.id]);
     const fersk = await hentKunde(grunnlag.id);
-    if (!fersk) throw e;
-    const { rad: flettet } = flettKonflikt(grunnlag, ny, fersk, felt);
-    const [rad] = await send(flettet, fersk.versjon);
-    return { rad, flettet: true };
+    if (!fersk || fersk.slettet_tid) throw await forklar(new ApiFeil(409, 'P0002', 'fant ikke kunden'), ['kunde', grunnlag.id]);
+    // Notatet endret av begge: spørsmål (jobb 1404). Andre felt: våre endringer oppå serverens, som før.
+    const ut = await flettMedSporsmal('kunde', grunnlag.id, grunnlag, Object.fromEntries(felt.map((f) => [f, ny[f]])), fersk, { tekst: ['notat'], maks: { notat: 4000 } });
+    if (!ut) return { rad: fersk, flettet: true };
+    return { ...(await lagreKunde(fersk, ut, { forsok: forsok + 1 })), flettet: true };
   }
 }
 
@@ -156,7 +235,7 @@ const tilServer = (felt) => {
 
 /**
  * Ny avtale (gammel null) eller endring. Kaster Dobbeltbooking når serveren finner overlapp og tillat er false.
- * Ved 409 versjon (en annen har endret avtalen): hent fersk og send feltene våre på nytt.
+ * Ved 409 versjon (en annen har endret avtalen): hent fersk og flett (notat endret av begge → spørsmål).
  */
 export async function hentAvtale(id) {
   const [a] = await rpc('avtale', { p_firma: F(), p_id: id });
@@ -176,16 +255,18 @@ export async function lagreAvtale(gammel, felt, { tillat = false, forsok = 0, id
       const d = e.detaljer ?? {};
       throw new Dobbeltbooking({ ...d, start: new Date(d.start), slutt: new Date(d.slutt) });
     }
-    if (gammel && forsok < 2 && e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') {
+    if (gammel && forsok < 3 && e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') {
       const fersk = await hentAvtale(gammel.id);
-      if (!fersk) throw e;
-      return lagreAvtale(fersk, felt, { tillat, forsok: forsok + 1 });
+      if (!fersk) throw await forklar(new ApiFeil(409, 'P0002', 'fant ikke avtalen'), ['avtale', gammel.id]);
+      // Notatet endret av begge: spørsmål (jobb 1404). Andre felt: våre oppå serverens (andres endringer i andre felt står).
+      const ut = await flettMedSporsmal('avtale', gammel.id, gammel, felt, fersk, { tekst: ['notat'], maks: { notat: 2000 } });
+      return ut ? lagreAvtale(fersk, ut, { tillat, forsok: forsok + 1 }) : fersk;
     }
     if (!gammel && id && !(e instanceof ApiFeil && e.kode === 'nett')) {
       const fins = await hentAvtale(id).catch(() => null);
       if (fins) return fins; // forrige forsøk kom fram, bare svaret ble borte
     }
-    throw e;
+    throw await forklar(e, ['avtale', gammel?.id], ['kunde', felt.kunde_id ?? gammel?.kunde_id]);
   }
 }
 
@@ -196,11 +277,28 @@ export const merkFerdig = (a, ferdig) => rpc('merk_ferdig', { p_firma: F(), p_id
 
 export const hentPrisliste = () => rpc('prisliste', { p_firma: F() });
 export const eksempelPrisliste = () => rpc('eksempel_prisliste', { p_firma: F() });
-export async function lagrePrisvare(gammel, felt) {
-  const [rad] = await rpc('lagre_prisvare', { p_firma: F(), p_id: gammel?.id ?? crypto.randomUUID(), p_felt: felt, p_versjon: gammel?.versjon ?? null });
-  return rad;
+/** Ny vare (gammel null) eller endring. { id } = fast id for ny vare: nytt forsøk etter at svaret ble borte gir aldri to varer. */
+export async function lagrePrisvare(gammel, felt, { id = null } = {}) {
+  try {
+    const [rad] = await rpc('lagre_prisvare', { p_firma: F(), p_id: gammel?.id ?? id ?? crypto.randomUUID(), p_felt: felt, p_versjon: gammel?.versjon ?? null });
+    return rad;
+  } catch (e) {
+    if (!gammel && id && e instanceof ApiFeil && e.kode === '23505') {
+      // Forrige forsøk kom fram (samme id finnes): varen er der. Det som er rettet siden, lagres på den.
+      const fins = (await hentPrisliste().catch(() => [])).find((v) => v.id === id);
+      if (fins) {
+        const norm = (k, v) => { const t = String(v ?? '').trim(); return k === 'stikkord' ? t.toLowerCase() : t; }; // serveren: stikkord små bokstaver
+        const endret = Object.fromEntries(Object.entries(felt).filter(([k, v]) => k !== 'slag' && norm(k, fins[k]) !== norm(k, v)));
+        return Object.keys(endret).length ? lagrePrisvare(fins, endret) : fins;
+      }
+    }
+    throw e;
+  }
 }
 
+/** Firmaets vilkårstekst for tilbud (tom = ingen). Lederen retter den; «Send» kopierer den til tilbudet. */
+export const hentVilkar = () => rpc('vilkar', { p_firma: F() });
+export const lagreVilkar = (tekst) => rpc('lagre_vilkar', { p_firma: F(), p_tekst: tekst });
 export const hentTilbudListe = () => rpc('tilbud_liste', { p_firma: F() });
 /** Godtatte tilbud som ikke er satt opp i kalenderen ennå. */
 export const hentGodtatte = () => rpc('godtatte_tilbud', { p_firma: F() });
@@ -211,7 +309,7 @@ export async function hentTilbud(id) {
 
 /**
  * Nytt tilbud (gammel null) eller lagre bare feltene som er endret (kunde_id, linjer, notat, gyldig_til).
- * 409 (en annen har endret utkastet): hent fersk og send våre endrede felt på nytt.
+ * 409 (en annen har endret utkastet): hent fersk og flett – linjer per vare, merknaden endret av begge gir spørsmål.
  * { id } = fast id for et nytt tilbud (samme id ved nytt forsøk: aldri to tilbud om svaret ble borte).
  */
 export async function lagreTilbud(gammel, felt, forsok = 0, { id = null } = {}) {
@@ -225,12 +323,14 @@ export async function lagreTilbud(gammel, felt, forsok = 0, { id = null } = {}) 
       // Endret siden forrige forsøk (linjer, kunde …): oppdater utkastet som alt finnes, så ingenting går tapt.
       if (fins) return fins.status === 'utkast' && forsok < 2 ? lagreTilbud(fins, felt, forsok + 1) : fins;
     }
-    if (gammel && forsok < 2 && e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') {
+    if (gammel && forsok < 3 && e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') {
       const fersk = await hentTilbud(gammel.id);
-      if (!fersk) throw e;
-      return lagreTilbud(fersk, felt, forsok + 1);
+      if (!fersk) throw await forklar(new ApiFeil(409, 'P0002', 'fant ikke tilbudet'), ['tilbud', gammel.id]);
+      // Linjene flettes per vare (begge la til hver sin: begge står), merknaden endret av begge gir spørsmål (jobb 1404).
+      const ut = await flettMedSporsmal('tilbud', gammel.id, gammel, felt, fersk, { tekst: ['notat'], lister: { linjer: LINJER }, maks: { notat: 2000 } });
+      return ut ? lagreTilbud(fersk, ut, forsok + 1) : fersk;
     }
-    throw e;
+    throw await forklar(e, ['tilbud', gammel?.id], ['kunde', felt.kunde_id ?? gammel?.kunde_id]);
   }
 }
 
@@ -267,18 +367,30 @@ export const glemMaler = () => { maler = null; };
 /** Malene som alt er hentet (uansett alder) – til å åpne sluttkontrollen uten nett (jobb 1336). null = ingen. */
 export const malerIMinnet = () => (maler && maler.firma === F() ? maler : null);
 
-/** Admin lagrer felt i malen (aktiv, punkter, felt). 409: hent fersk og send våre felt på nytt. */
+/** Ny id for et punkt/felt som er omskrevet av to («Behold begge» gir to punkter). */
+// Serveren godtar id-er på høyst 40 tegn (a–z, 0–9, _ og -): basen kuttes, og en tidligere kopi-hale byttes ut (vokser ikke).
+const kopiId = (x) => ({ ...x, id: `${String(x.id).replace(/-k[0-9a-f]{6}$/, '').slice(0, 32)}-k${crypto.randomUUID().slice(0, 6)}` });
+const MALLISTER = {
+  punkter: { nyId: kopiId, vis: (p) => p?.tekst ?? '(tatt bort)' },
+  felt: { nyId: kopiId, vis: (f) => (f ? `${f.navn}${f.enhet ? ` (${f.enhet})` : ''} – ${f.type === 'tekst' ? 'tekst' : 'tall'}` : '(tatt bort)') },
+};
+/**
+ * Admin lagrer felt i malen (aktiv, punkter, felt). 409: hent fersk og flett per punkt/felt (begge la til hvert sitt: begge står;
+ * samme punkt omskrevet ulikt: spørsmål).
+ */
 export async function lagreMal(slag, gammel, felt, forsok = 0) {
   try {
     const rad = await rpc('lagre_sjekkmal', { p_firma: F(), p_slag: slag, p_felt: felt, p_versjon: gammel?.versjon ?? null });
     maler = null;
     return rad;
   } catch (e) {
-    if (forsok < 2 && e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') {
+    if (forsok < 3 && e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') {
       const fersk = (await hentMaler({ fersk: true }))[slag];
-      return lagreMal(slag, fersk, felt, forsok + 1);
+      if (!fersk) throw await forklar(e);
+      const ut = await flettMedSporsmal('sjekkmal', slag, gammel ?? {}, felt, fersk, { lister: MALLISTER });
+      return ut ? lagreMal(slag, fersk, ut, forsok + 1) : fersk;
     }
-    throw e;
+    throw await forklar(e);
   }
 }
 
@@ -295,17 +407,19 @@ export async function lagreSjekkliste(grunnlag, kropp, flett, forsok = 0) {
   } catch (e) {
     if (forsok < 2 && e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') {
       const [fersk] = (await hentSjekklister({ avtale: grunnlag.avtale_id })).filter((s) => s.slag === grunnlag.slag);
-      if (!fersk) throw e;
+      if (!fersk) throw await forklar(e, ['avtale', grunnlag.avtale_id]);
       return lagreSjekkliste(fersk, flett(fersk), flett, forsok + 1);
     }
-    throw e;
+    throw await forklar(e, ['avtale', grunnlag.avtale_id]); // avtalen slettet mens den ble fylt ut (B6)
   }
 }
 
 /** Fullfør (begrunnelse null) eller hopp over med begrunnelse. Sluttkontroll: avtalen blir ferdig samtidig. */
 export async function fullforSjekkliste(avtaleId, slag, begrunnelse = null) {
-  const [rad] = await rpc('fullfor_sjekkliste', { p_firma: F(), p_avtale: avtaleId, p_slag: slag, p_begrunnelse: begrunnelse });
-  return rad;
+  try {
+    const [rad] = await rpc('fullfor_sjekkliste', { p_firma: F(), p_avtale: avtaleId, p_slag: slag, p_begrunnelse: begrunnelse });
+    return rad;
+  } catch (e) { throw await forklar(e, ['avtale', avtaleId]); }
 }
 
 export const hentBilder = ({ kunde = null, avtale = null }) => rpc('bilder', { p_firma: F(), p_kunde: kunde, p_avtale: avtale });

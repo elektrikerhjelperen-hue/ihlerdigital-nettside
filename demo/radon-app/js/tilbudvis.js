@@ -13,7 +13,7 @@ export function arkData(t, { firmaNavn, lenke } = {}) {
     dato: isoIdag(new Date(t.sendt_tid ?? t.opprettet ?? Date.now())), gyldig_til: t.gyldig_til,
     kunde_navn: t.kunde_navn, kunde_adresse: t.kunde_adresse, kunde_postnr: t.kunde_postnr, kunde_poststed: t.kunde_poststed,
     kunde_telefon: t.kunde_telefon, kunde_epost: t.kunde_epost,
-    linjer: t.linjer ?? [], sum_ore: t.sum_ore ?? 0, notat: t.notat ?? '', lenke: lenke ?? null,
+    linjer: t.linjer ?? [], sum_ore: t.sum_ore ?? 0, notat: t.notat ?? '', vilkar: t.vilkar ?? '', lenke: lenke ?? null,
   };
 }
 
@@ -35,7 +35,9 @@ export function tilbudArk(d) {
       el('tbody', {}, ...d.linjer.map(tr))),
     el('div', { klasse: 'sum' }, el('span', { tekst: 'Sum inkl. mva' }), el('b', { 'data-sum': '', tekst: kr(d.sum_ore) })),
     el('div', { klasse: 'mva' }, el('span', { tekst: 'herav mva 25 %' }), el('span', { tekst: kr(mvaAv(d.sum_ore)) })),
-    d.notat ? el('p', { klasse: 'merknad', tekst: d.notat }) : '');
+    d.notat ? el('p', { klasse: 'merknad', tekst: d.notat }) : '',
+    // Vilkårene firmaet la inn (tilbudets egen kopi). Tomt = ingenting vises.
+    d.vilkar ? el('section', { klasse: 'vilkar', 'data-vilkar': '' }, el('h3', { tekst: 'Vilkår' }), el('p', { tekst: d.vilkar })) : '');
 }
 
 /** «PDF»-knapp: lager fila i nettleseren og åpner/laster den ned. */

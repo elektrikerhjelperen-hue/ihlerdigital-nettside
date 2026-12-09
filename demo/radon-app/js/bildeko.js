@@ -8,6 +8,7 @@
 // Lageret er bare i minnet (ingen kundedata i nettleserens lager). Det kan byttes (brukLager) uten å endre skjermene.
 import { S } from './data.js';
 import { erNettfeil } from './notatlogikk.js';
+import { meldPa } from './ulagret.js';
 
 /** Lager i minnet. Et annet lager (f.eks. IndexedDB) må ha de samme fire funksjonene. */
 export function minneLager() {
@@ -124,7 +125,7 @@ export function kjor() {
   provAlle().finally(() => { if (lager.alle().some((p) => p.status === 'venter')) planlegg(); });
 }
 globalThis.addEventListener?.('online', kjor);
-globalThis.addEventListener?.('beforeunload', (e) => { if (antallUsendte()) { e.preventDefault(); e.returnValue = ''; } });
+meldPa('bildekø', () => antallUsendte(), (n) => (n === 1 ? '1 bilde som ikke er sendt' : `${n} bilder som ikke er sendt`)); // felles vakt (jobb 1405)
 
 /**
  * Legger et bilde i køen og prøver å sende det med en gang. Gir { status: 'sendt' | 'venter' | 'avvist', grunn, id }.

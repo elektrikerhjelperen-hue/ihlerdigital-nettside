@@ -5,6 +5,7 @@
 import { S } from './data.js';
 import { erNettfeil } from './notatlogikk.js';
 import { venterPaInnlogging } from './oktlogikk.js';
+import { meldPa } from './ulagret.js';
 
 export const VENT_TEKST = 'Ingen nett. Lagres av seg selv når du får nett – ikke lukk siden.';
 
@@ -16,7 +17,8 @@ export class Avbrutt extends Error {
 const ventende = new Set();
 let felles = new AbortController(); // avbrytes ved utlogging/skifte av firma
 export const antallVentende = () => ventende.size;
-globalThis.addEventListener?.('beforeunload', (e) => { if (ventende.size) { e.preventDefault(); e.returnValue = ''; } });
+// Advarsel før siden lukkes / lastes på nytt, spørsmål før ny versjon og utlogging: den felles vakten (jobb 1405).
+meldPa('utboks', antallVentende, (n) => (n === 1 ? '1 lagring som venter på nett' : `${n} lagringer som venter på nett`));
 
 function vent(ms, signaler) {
   return new Promise((ok) => {

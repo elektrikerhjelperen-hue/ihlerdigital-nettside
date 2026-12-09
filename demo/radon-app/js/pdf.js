@@ -195,6 +195,15 @@ export function tilbudPdf(t, utseende = {}) {
     }
     y += 12;
   }
+  if (t.vilkar) {
+    if (y + 40 > BUNN) { pdf.ny(); topp(false); }
+    pdf.tekst(V, y, 'Vilkår', { str: 10.5, fet: true }); y += 15;
+    for (const l of bryt(t.vilkar, 9, H - V)) {
+      if (y > BUNN) { pdf.ny(); topp(false); }
+      pdf.tekst(V, y, l, { str: 9 }); y += 12;
+    }
+    y += 12;
+  }
   if (t.lenke) {
     if (y + 30 > BUNN) { pdf.ny(); topp(false); }
     pdf.tekst(V, y, 'Godta tilbudet her:', { str: 10, fet: true }); y += 14;

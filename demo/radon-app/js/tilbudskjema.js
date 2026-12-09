@@ -3,8 +3,8 @@
 // SMS (sms:), e-post (mailto:) og Del (navigator.share) fra montørens egen telefon, så kunden faktisk får lenken (jobb 1337).
 import { $, el, vis as melding, feiltekst, bekreft, debounce, ikon, erIos } from './ui.js';
 import { SERVER } from './config.js';
-import { S, hentKunder, lagreKunde, hentPrisliste, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud } from './data.js';
-import { kr, tolkTale, isoIdag, plussDager, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, kundeForslag } from './tilbudlogikk.js';
+import { S, hentKunder, lagreKunde, hentPrisliste, hentVilkar, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud } from './data.js';
+import { kr, tolkTale, isoIdag, plussDager, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, kundeForslag, prisEndringer } from './tilbudlogikk.js';
 import { smsLenke, smsTekst, sjekkTelefon, epostLenke, epostEmne, epostTekst } from './billogikk.js';
 import { fullAdresse } from './tid.js';
 import { tilbudArk, arkData, pdfKnapp } from './tilbudvis.js';
@@ -16,8 +16,15 @@ const SR = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ??
 export const kanLytte = () => !!SR;
 
 let varer = null; // prislisten (lastes når Tilbud vises, så «Snakk inn» kan starte med en gang)
-export async function lastVarer() { varer = await hentPrisliste(); return varer; }
+let vilkarNa = '';
+/** Prislisten (og firmaets vilkår, som forhåndsvisningen viser før «Send» kopierer dem til tilbudet). */
+export async function lastVarer() {
+  [varer, vilkarNa] = await Promise.all([hentPrisliste(), hentVilkar().catch(() => vilkarNa)]);
+  return varer;
+}
 export const prisliste = () => varer ?? [];
+/** Er prislisten hentet? (Mens den hentes, skal den ikke se tom ut.) */
+export const prislisteLastet = () => varer !== null;
 
 /** Lenken kunden får. Samme sted som appen ligger. */
 export const kundeLenke = (token) => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}t.html#${token}`;
@@ -39,7 +46,10 @@ export async function nyttTilbud({ kunde = null, lytt = false, utfylt = null } =
 }
 
 /** Åpne et tilbud: utkast kan endres, sendte vises med lenke og PDF. */
-export function apneTilbud(t) {
+export async function apneTilbud(t) {
+  if (t.status === 'utkast' && varer === null) { // prislisten ikke hentet ennå: ikke vis utkastet uten priser
+    try { await lastVarer(); } catch (e) { melding(feiltekst(e), { feil: true }); return null; }
+  }
   return t.status === 'utkast' ? apne(t, {}) : visSendt(t);
 }
 
@@ -246,6 +256,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
   const merknad = el('textarea', { id: 't-merknad', rows: 2, maxlength: 2000, verdi: t?.notat ?? '' });
 
   // ---- lagre (utkast) og gå til forhåndsvisning
+  const beholdPris = new Set(); // «Behold gammel pris» er svart for disse (vare:ny pris)
   const lagre = async () => {
     feil.hidden = true;
     if (!valgt) {
@@ -270,6 +281,15 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     }
     if (alle.notat !== t.notat) endret.notat = alle.notat;
     if (alle.gyldig_til !== t.gyldig_til) endret.gyldig_til = alle.gyldig_til;
+    // Prisen endret i prislisten siden utkastet ble laget (jobb 1404): si det, og spør om tilbudet skal få ny pris.
+    const naa = await hentPrisliste().catch(() => v);
+    const prisNy = prisEndringer(t.linjer, naa).filter((p) => !beholdPris.has(`${p.vare_id}:${p.til}`));
+    if (prisNy.length) {
+      const tekst = prisNy.map((p) => `Prisen på ${p.navn} er endret fra ${kr(p.fra)} til ${kr(p.til)}.`).join(' ');
+      if (endret.linjer) melding(`${tekst} Tilbudet får ny pris.`, { ms: 10000 }); // linjene sendes uansett: serveren priser dem på nytt
+      else if (await bekreft('Prisen er endret', `${tekst} Vil du oppdatere tilbudet med ny pris?`, 'Bruk ny pris', 'Behold gammel pris')) endret.linjer = alle.linjer;
+      else for (const p of prisNy) beholdPris.add(`${p.vare_id}:${p.til}`); // ikke spør igjen om samme pris i dette skjemaet
+    }
     return Object.keys(endret).length ? lagreTilbud(t, endret) : t;
   };
 
@@ -327,6 +347,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
   const tilstand = () => JSON.stringify([tale.value.trim(), valgt?.id ?? null, Object.values(kf).map((i) => i.value.trim()), linjer(), merknad.value.trim(), gyldig.value]);
   const start = tilstand();
   const endret = () => !!utfylt || tilstand() !== start;
+  skjemaEl.vaktUlagret = endret; // felles vakt: også det som er snakket inn (jobb 1405)
   let spor = false;
   async function avbryt() {
     if (spor) return;
@@ -350,7 +371,9 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
 
 function forhandsvis(d, t) {
   d.oncancel = null; // Esc lukker som før (utkastet er lagret)
-  const data = arkData(t, { firmaNavn: S.firma.firma_navn });
+  // Vilkårene kan være endret siden prislisten ble lastet: hent på nytt, så forhåndsvisningen viser det «Send» kopierer.
+  hentVilkar().then((v) => { if (v !== vilkarNa) { vilkarNa = v ?? ''; if (d.open && d.querySelector('[data-ark]')) forhandsvis(d, t); } }).catch(() => {});
+  const data = arkData({ ...t, vilkar: vilkarNa }, { firmaNavn: S.firma.firma_navn });
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
   d.replaceChildren(
     el('div', { klasse: 'innhold' },

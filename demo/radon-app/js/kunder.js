@@ -1,5 +1,6 @@
 // Kunder: søk, liste, ny kunde, kundens side (endre, avtaler, ring/e-post/naviger).
 import { $, el, vis as melding, feiltekst, bekreft, erIos, debounce, ikon, typeMerke, gjor } from './ui.js';
+import { lagret } from './ulagret.js';
 import { TYPER, klokke, datoKort, fullAdresse, kartLenke, gyldigEpost } from './tid.js';
 import { kanSkrive, erPlanlegger, kanTilbud, hentArkiv, hentKunde, lagreKunde, slettKunde, hentAvtaler, medlem, visningsnavn, farge, KUNDEFELT } from './data.js';
 import { apneAvtale } from './avtaledialog.js';
@@ -184,7 +185,7 @@ async function visKunde(id, { stille = false } = {}) {
         melding(flettet && !forsok ? 'Lagret (flettet med endringer fra en annen).' : 'Lagret.');
         // Skrevet mer mens den ventet? Behold det i feltene (lagres med neste Lagre); ellers tegn kunden på nytt.
         if (JSON.stringify(lesFelt(skjema)) !== JSON.stringify(sendt)) { if (rad) T.kunde = rad; return; }
-        skjema.dataset.endret = '';
+        skjema.dataset.endret = ''; lagret(skjema);
         await visKunde(id);
       } catch (e) {
         if (e.avbrutt) return; // nytt Lagre på samme kunde, utlogget eller annet firma

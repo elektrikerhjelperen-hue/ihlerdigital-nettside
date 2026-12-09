@@ -368,3 +368,16 @@ export function ikkeApnet(t, na = new Date(), dager = 2) {
   const sendt = new Date(t.sendt_tid).getTime();
   return Number.isFinite(sendt) && na.getTime() - sendt >= dager * 864e5;
 }
+
+/**
+ * Linjer i et utkast der prisen i prislisten er endret siden linjen ble lagt inn (jobb 1404): [{ vare_id, navn, fra, til }] (øre).
+ * Varer som er tatt ut av prislisten, er ikke med (de beholder prisen i tilbudet).
+ */
+export function prisEndringer(linjer, varer) {
+  const ut = [];
+  for (const l of linjer ?? []) {
+    const x = (varer ?? []).find((v) => v.id === l.vare_id);
+    if (x && typeof l.pris_ore === 'number' && x.pris_ore !== l.pris_ore) ut.push({ vare_id: l.vare_id, navn: x.navn ?? l.navn, fra: l.pris_ore, til: x.pris_ore });
+  }
+  return ut;
+}

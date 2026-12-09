@@ -1,11 +1,12 @@
 // Tilbud: oversikt (sendt / åpnet / akseptert / utløper), nytt tilbud med ett trykk («Snakk inn» eller «+ Nytt tilbud»),
 // «Sett opp» for godtatte, og prislisten (bare admin).
 import { $, el, vis as melding, feiltekst, ikon, bekreft, gjor } from './ui.js';
-import { erLeder, erPlanlegger, hentTilbudListe, eksempelPrisliste, lagrePrisvare, medlem, visningsnavn, farge } from './data.js';
+import { erLeder, erPlanlegger, hentVilkar, lagreVilkar, hentTilbudListe, eksempelPrisliste, lagrePrisvare, medlem, visningsnavn, farge } from './data.js';
 import { kr, status, utloperSnart, STATUS, datoNorsk, ikkeApnet } from './tilbudlogikk.js';
 import { TYPER, TYPE_REKKE } from './tid.js';
 import { arbeidsType } from './typer.js';
-import { nyttTilbud, apneTilbud, lastVarer, prisliste, kanLytte } from './tilbudskjema.js';
+import { nyttTilbud, apneTilbud, lastVarer, prisliste, prislisteLastet, kanLytte } from './tilbudskjema.js';
+import { oppdaterGodtatt } from './godtatt.js';
 import { settOppTilbud } from './avtaledialog.js';
 
 const FILTER = [['sendt', 'Sendt'], ['apnet', 'Åpnet'], ['akseptert', 'Godtatt'], ['utloper', 'Utløper'], ['trukket', 'Trukket']];
@@ -93,7 +94,7 @@ function linje(t) {
         ikkeApnet(t) ? el('span', { klasse: 'ikkeapnet', 'data-ikke-apnet': '', tekst: 'Ikke åpnet – sendt på nytt?' }) : '')),
     s === 'akseptert' && erPlanlegger() ? el('button', {
       type: 'button', klasse: 'knapp gul sett-opp', tekst: 'Sett opp',
-      onclick: () => gjor(async () => { const a = await settOppTilbud(t); if (a) { melding('Jobben er satt i kalenderen.'); await last(); } }),
+      onclick: () => gjor(async () => { const a = await settOppTilbud(t); if (a) { melding('Jobben er satt i kalenderen.'); oppdaterGodtatt(); await last(); } }),
     }) : '');
 }
 
@@ -114,11 +115,37 @@ function prislisteDialog() {
         el('button', { type: 'button', klasse: 'knapp lys', tekst: '+ Ny pakke', onclick: () => vareDialog({ slag: 'pakke' }) }),
         el('h3', { klasse: 'liten muted', tekst: 'Tillegg' }),
         el('div', { klasse: 'liste' }, ...v.filter((x) => x.slag === 'tillegg').map(rad)),
-        el('button', { type: 'button', klasse: 'knapp lys', tekst: '+ Nytt tillegg', onclick: () => vareDialog({ slag: 'tillegg' }) })),
+        el('button', { type: 'button', klasse: 'knapp lys', tekst: '+ Nytt tillegg', onclick: () => vareDialog({ slag: 'tillegg' }) }),
+        el('h3', { klasse: 'liten muted', tekst: 'Vilkår på tilbudet' }),
+        el('button', { type: 'button', klasse: 'knapp lys', id: 'vilkar-knapp', tekst: 'Vilkår …', onclick: () => vilkarDialog() })),
       el('div', { klasse: 'knapper' }, el('button', { type: 'button', klasse: 'knapp gul', tekst: 'Ferdig', onclick: () => d.close() })));
+  };
+  // Vilkår (jobb 1339): ren tekst som vises under linjene på kundesiden og i PDF-en. Tomt = ingen vilkår. Tilbud som allerede er
+  // sendt beholder teksten de ble sendt med. Teksten er firmaets egen; kjernen har ingen.
+  const vilkarDialog = async () => {
+    const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+    const felt = el('textarea', { id: 'vilkar-tekst', maxlength: 4000, rows: 12, 'aria-label': 'Vilkår på tilbudet', disabled: true });
+    const teller = el('p', { klasse: 'muted liten', id: 'vilkar-teller' });
+    const oppdaterTeller = () => { teller.textContent = `${felt.value.length} av 4000 tegn`; };
+    felt.addEventListener('input', oppdaterTeller);
+    d.replaceChildren(
+      el('form', { novalidate: true, onsubmit: async (ev) => {
+        ev.preventDefault();
+        feil.hidden = true;
+        try { await lagreVilkar(felt.value); melding('Vilkårene er lagret.'); tegnListe(); } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
+      } },
+      el('div', { klasse: 'innhold' },
+        el('h2', { tekst: 'Vilkår på tilbudet' }),
+        el('p', { klasse: 'muted', tekst: 'Vises under linjene på kundesiden og i PDF-en når tilbudet sendes, og kunden må krysse av «Jeg har lest vilkårene» før «Godta». La feltet stå tomt hvis tilbudene ikke skal ha vilkår. Tilbud som allerede er sendt, endres ikke.' }),
+        felt, teller, feil),
+      el('div', { klasse: 'knapper' },
+        el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Tilbake', onclick: tegnListe }),
+        el('button', { type: 'submit', klasse: 'knapp gul', id: 'vilkar-lagre', tekst: 'Lagre' }))));
+    try { felt.value = (await hentVilkar()) ?? ''; felt.disabled = false; oppdaterTeller(); felt.focus(); } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
   };
   const vareDialog = (x) => {
     const ny = !x.id;
+    const nyId = ny ? crypto.randomUUID() : null; // fast id for dialogen: svaret ble borte + nytt trykk = én vare (jobb 1403)
     const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
     const f = (id, lbl, attr) => [el('label', { for: id, tekst: lbl }), el(attr.tag ?? 'input', { id, ...attr, tag: undefined })];
     const skjema = el('form', {
@@ -133,7 +160,7 @@ function prislisteDialog() {
         if (x.slag === 'pakke') { alle.avtale_type = verdi('v-type'); alle.varighet_min = Number(verdi('v-varighet')) || null; }
         const felt = ny ? alle : Object.fromEntries(Object.entries(alle).filter(([k, val]) => k !== 'slag' && val !== (x[k] ?? (k === 'varighet_min' ? null : ''))));
         try {
-          if (ny || Object.keys(felt).length) await lagrePrisvare(ny ? null : x, felt);
+          if (ny || Object.keys(felt).length) await lagrePrisvare(ny ? null : x, felt, { id: nyId });
           await lastVarer(); tegnListe();
         } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
       },
@@ -161,6 +188,11 @@ function prislisteDialog() {
       el('button', { type: 'submit', klasse: 'knapp gul', tekst: 'Lagre' })));
     d.replaceChildren(skjema);
   };
-  tegnListe();
+  if (prislisteLastet()) tegnListe();
+  else { // hentes ennå: ikke vis den som tom (jobb 1404)
+    d.replaceChildren(el('div', { klasse: 'innhold' }, el('h2', { tekst: 'Prisliste' }), el('p', { klasse: 'muted', role: 'status', id: 'prisliste-henter', tekst: 'Henter prislisten …' })),
+      el('div', { klasse: 'knapper' }, el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Lukk', onclick: () => d.close() })));
+    lastVarer().then(() => { if (d.open) tegnListe(); }, (e) => { if (d.open) d.querySelector('#prisliste-henter')?.replaceChildren(feiltekst(e)); });
+  }
   d.showModal();
 }

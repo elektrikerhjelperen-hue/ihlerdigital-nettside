@@ -2,6 +2,7 @@
 // Rollene og hvilke deler som er valgfrie per ansatt, står i firmaoppsettet (serveren). Alt håndheves på serveren.
 import { $, el, vis as melding, feiltekst, bekreft } from './ui.js';
 import { gyldigEpost } from './tid.js';
+import { erNettfeil } from './notatlogikk.js';
 import { S, hentMedlemmer, inviter, endreMedlem, fjernMedlem, visningsnavn, hentOppsett, roller, rolle as finnRolle, rolleNavn, erLeder } from './data.js';
 
 /** Navnene på delene (modulene) i kjernen. */
@@ -189,6 +190,7 @@ function inviterDialog(forrige = null) {
   const rolle = el('select', { id: 'i-rolle', onchange: (e) => { rolleV = e.target.value; Object.assign(v, standardFor(rolleV)); tegnBrytere(); } },
     ...rolleValg(rolleV));
   tegnBrytere();
+  let usikker = false; // et trykk i denne dialogen kan ha kommet fram uten svar (nettfeil)
   const skjema = el('form', {
     novalidate: true,
     onsubmit: async (ev) => {
@@ -205,6 +207,12 @@ function inviterDialog(forrige = null) {
         melding(`${navn} er invitert.`, { ms: 9000 });
         await hentMedlemmer(); tegn();
       } catch (e) {
+        // Vårt eget forrige trykk kom fram, men ikke svaret (jobb 1403): da er hen invitert, ikke «allerede med».
+        if (e?.message === 'finnes allerede' && usikker) {
+          const m = (await hentMedlemmer().catch(() => [])).find((x) => x.epost === epost && x.status !== 'fjernet');
+          if (m && m.navn === navn) { d.close(); melding(`${navn} er invitert.`, { ms: 9000 }); tegn(); return; }
+        }
+        if (erNettfeil(e)) usikker = true;
         feil.textContent = e?.message === 'finnes allerede' ? 'Denne e-posten er allerede med.' : feiltekst(e);
         feil.hidden = false;
       } finally { knapp.disabled = false; }

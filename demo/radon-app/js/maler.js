@@ -2,9 +2,13 @@
 // G4: «Til godkjenning» (leverte skjema) og «Egne skjemaer» – firmaets egne maler med ja/nei, tall, tekst og «bilde påkrevd».
 // Endringer gjelder nye lister; utfylte kontroller beholder punktene de ble fylt ut med.
 import { el, vis as melding, feiltekst, bekreft } from './ui.js';
+import { lagret } from './ulagret.js';
 import { hentMaler, lagreMal, hentSkjemamaler, lagreSkjemamal } from './data.js';
 import { tilGodkjenning } from './skjema.js';
 import { SLAG, nyId, sjekkMal } from './sjekklogikk.js';
+
+/** Tilfeldig del av id-en til et nytt punkt: to som legger til et punkt samtidig, får ikke samme id (jobb 1404). */
+const unik = () => crypto.randomUUID().slice(0, 8);
 import { klone, lik } from './flett.js';
 
 const M = { rot: null };
@@ -72,7 +76,7 @@ function skjemaKort(grunnlag) {
     if (m) { feil.textContent = m; feil.hidden = false; return; }
     const felt = grunnlag ? Object.fromEntries(['navn', 'aktiv', 'punkter', 'felt'].filter((k) => !lik(mal[k], grunnlag[k])).map((k) => [k, mal[k]]))
       : { navn: mal.navn, aktiv: mal.aktiv !== false, punkter: mal.punkter, felt: mal.felt };
-    if (!Object.keys(felt).length) { melding('Ingen endringer.'); return; }
+    if (!Object.keys(felt).length) { lagret(ev.currentTarget); melding('Ingen endringer.'); return; }
     const k = ev.submitter; k.disabled = true;
     try { await lagre(felt, grunnlag ? 'Lagret. Gjelder nye skjema – de som er fylt ut, er uendret.' : 'Skjemaet er laget.'); } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { k.disabled = false; }
   });
@@ -82,12 +86,12 @@ function skjemaKort(grunnlag) {
     el('h3', { tekst: 'Spørsmål (ja/nei)' }), punktListe,
     el('button', {
       type: 'button', klasse: 'knapp lys', 'data-nytt-sporsmal': '', tekst: '+ Spørsmål',
-      onclick: () => { mal.punkter.push({ id: nyId(`punkt-${mal.punkter.length + 1}`, mal.punkter.map((p) => p.id)), tekst: '' }); tegnPunkter(); punktListe.querySelector('.malrad:last-child textarea')?.focus(); },
+      onclick: () => { mal.punkter.push({ id: nyId(`punkt-${unik()}`, mal.punkter.map((p) => p.id)), tekst: '' }); tegnPunkter(); punktListe.querySelector('.malrad:last-child textarea')?.focus(); },
     }),
     el('h3', { tekst: 'Felt (tall og tekst)' }), feltListe,
     el('button', {
       type: 'button', klasse: 'knapp lys', tekst: '+ Felt',
-      onclick: () => { mal.felt.push({ id: nyId(`felt-${mal.felt.length + 1}`, mal.felt.map((f) => f.id)), navn: '', enhet: '', type: 'tall' }); tegnFelt(); feltListe.querySelector('.malrad:last-child input')?.focus(); },
+      onclick: () => { mal.felt.push({ id: nyId(`felt-${unik()}`, mal.felt.map((f) => f.id)), navn: '', enhet: '', type: 'tall' }); tegnFelt(); feltListe.querySelector('.malrad:last-child input')?.focus(); },
     }),
     feil,
     el('div', { klasse: 'handlinger' },
@@ -132,7 +136,7 @@ function malKort(slag, grunnlag) {
     if (m) { feil.textContent = m; feil.hidden = false; return; }
     // Bare feltene som er endret, så en annens samtidige endring i et annet felt ikke overskrives.
     const felt = Object.fromEntries(['aktiv', 'punkter', 'felt'].filter((k) => !lik(mal[k], grunnlag[k])).map((k) => [k, mal[k]]));
-    if (!Object.keys(felt).length) { melding('Ingen endringer.'); return; }
+    if (!Object.keys(felt).length) { lagret(ev.currentTarget); melding('Ingen endringer.'); return; }
     const k = ev.submitter; k.disabled = true;
     try {
       const ny = await lagreMal(slag, grunnlag, felt);
@@ -149,12 +153,12 @@ function malKort(slag, grunnlag) {
     el('h3', { tekst: 'Punkter' }), punktListe,
     el('button', {
       type: 'button', klasse: 'knapp lys', 'data-nytt-punkt': slag, tekst: '+ Punkt',
-      onclick: () => { mal.punkter.push({ id: nyId(`punkt-${mal.punkter.length + 1}`, mal.punkter.map((p) => p.id)), tekst: '' }); tegnPunkter(); punktListe.querySelector('.malrad:last-child textarea')?.focus(); },
+      onclick: () => { mal.punkter.push({ id: nyId(`punkt-${unik()}`, mal.punkter.map((p) => p.id)), tekst: '' }); tegnPunkter(); punktListe.querySelector('.malrad:last-child textarea')?.focus(); },
     }),
     el('h3', { tekst: 'Felt (tall og tekst)' }), feltListe,
     el('button', {
       type: 'button', klasse: 'knapp lys', tekst: '+ Felt',
-      onclick: () => { mal.felt.push({ id: nyId(`felt-${mal.felt.length + 1}`, mal.felt.map((f) => f.id)), navn: '', enhet: '', type: 'tall' }); tegnFelt(); feltListe.querySelector('.malrad:last-child input')?.focus(); },
+      onclick: () => { mal.felt.push({ id: nyId(`felt-${unik()}`, mal.felt.map((f) => f.id)), navn: '', enhet: '', type: 'tall' }); tegnFelt(); feltListe.querySelector('.malrad:last-child input')?.focus(); },
     }),
     feil,
     el('div', { klasse: 'handlinger' },

@@ -148,6 +148,7 @@ export async function meldAvvikDialog({ kunde = null, kundeNavn = '', avtale = n
       el('div', { klasse: 'avvik-valg' }, bildeKnapp, bildeInput, kundeValg),
       forhand,
       el('button', { type: 'button', klasse: 'knapp lys', id: 'avvik-mine', tekst: alleAvvik() ? 'Alle avvik' : 'Mine avvik', onclick: () => { lukk(false); location.hash = 'avvik'; } })));
+  skjema.vaktUlagret = () => tekst.value.trim() !== '' || skjema.dataset.ulagret === '1'; // også snakket inn (jobb 1405)
   d.replaceChildren(skjema);
   d.addEventListener('cancel', (e) => { e.preventDefault(); lukk(forsok.meldt); }, { once: true });
   d.showModal();
@@ -217,6 +218,9 @@ function kort(v) {
             const tekst = tiltak.value;
             L.nokkel = '';
             await gjor(() => last({ tving: true }));
+            // Var det vårt eget forrige trykk som kom fram (svaret ble borte), er avviket lukket med vårt tiltak (jobb 1403).
+            const fersk = (await hentAvvik().catch(() => L.liste)).find((x) => x.id === v.id);
+            if (fersk && fersk.status === 'lukket' && String(fersk.tiltak ?? '').trim() === tekst.trim()) { melding('Avviket er lukket.'); return; }
             const ny = L.rot?.querySelector(`[data-tiltak="${v.id}"]`);
             if (ny) { ny.value = tekst; ny.focus(); }
             melding('En annen admin har endret avviket. Lista er oppdatert.', { feil: true });

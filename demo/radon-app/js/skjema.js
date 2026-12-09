@@ -174,6 +174,7 @@ export async function apneSkjema(rad, avtale = null) {
             } }));
         feil.before(boks); grunn.focus();
       });
+      form.vaktUlagret = () => endret; // jobb 1405: felles vakt (beforeunload, ny versjon, logg ut)
       return form;
     };
     d.replaceChildren(tegn());

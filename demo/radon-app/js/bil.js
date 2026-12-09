@@ -92,6 +92,9 @@ const storKnapp = (attr, ikonNavn, tittel, under = '') => el(attr.href ? 'a' : '
 
 function skjerm(...innhold) {
   if (!B.rot) return;
+  // Ny skjerm: en rød melding fra et forsøk som feilet før, hører ikke hjemme her (f.eks. over «Lagret», jobb 1403).
+  const m = document.getElementById('melding');
+  if (m?.classList.contains('feil')) m.hidden = true;
   B.rot.replaceChildren(el('div', { klasse: 'bil' }, ...innhold));
   B.rot.scrollTop = 0; scrollTo(0, 0);
 }
@@ -323,7 +326,7 @@ async function visHenvendelse(tale) {
 }
 
 function henvendelse(kunde, tolket, tale) {
-  const forsok = { kunde, lagret: false, id: crypto.randomUUID() };
+  const forsok = { kunde, lagret: false, id: crypto.randomUUID(), usikker: false, dag: isoIdag() };
   const navn = kunde?.navn ?? tolket.navn ?? tolket.telefon;
   lyd(true);
   skjerm(
@@ -347,9 +350,14 @@ async function lagreHenvendelse(knapp, forsok, tolket, tale, navn) {
     if (!forsok.lagret) {
       if (forsok.kunde) {
         const fersk = (await hentKunde(forsok.kunde.id)) ?? forsok.kunde;
-        const notat = henvendelseNotat(fersk.notat, tale);
-        if (notat.length > 4000) throw new Error('Notatet til kunden er fullt. Rydd i det under Kunder.');
-        await lagreKunde(fersk, { notat });
+        // Kom forrige trykk (samme skjerm) fram, men ikke svaret, står henvendelsen alt øverst i notatet: aldri to ganger
+        // (jobb 1403). Bare etter et forsøk som feilet – en ny henvendelse med samme ord legges alltid til.
+        const linje = henvendelseNotat('', tale, forsok.dag);
+        if (!(forsok.usikker && String(fersk.notat ?? '').trim().split('\n')[0].trim() === linje)) {
+          const notat = henvendelseNotat(fersk.notat, tale, forsok.dag);
+          if (notat.length > 4000) throw new Error('Notatet til kunden er fullt. Rydd i det under Kunder.');
+          await lagreKunde(fersk, { notat });
+        }
       } else {
         const felt = kundefelt(tolket);
         felt.navn ||= tolket.telefon;
@@ -358,7 +366,7 @@ async function lagreHenvendelse(knapp, forsok, tolket, tale, navn) {
       }
       forsok.lagret = true;
     }
-  } catch (e) { knapp.disabled = false; lyd(false); melding(feiltekst(e), { feil: true }); return; }
+  } catch (e) { forsok.usikker = true; knapp.disabled = false; lyd(false); melding(feiltekst(e), { feil: true }); return; }
   if (!gjeldende(g)) return;
   B.steg = 'lagret';
   lyd(true);

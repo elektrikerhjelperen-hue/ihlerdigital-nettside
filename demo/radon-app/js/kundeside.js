@@ -15,11 +15,14 @@ folgSystemetsModus();
 const token = location.hash.replace(/^#/, '').trim().toLowerCase();
 
 async function rpc(navn, p) {
-  const r = await fetch(`${SERVER.url}/rest/v1/rpc/${FIRMA.rpc}${navn}`, {
-    method: 'POST', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
-    headers: { apikey: SERVER.key, 'Content-Type': 'application/json' },
-    body: JSON.stringify(p),
-  });
+  let r;
+  try {
+    r = await fetch(`${SERVER.url}/rest/v1/rpc/${FIRMA.rpc}${navn}`, {
+      method: 'POST', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+      headers: { apikey: SERVER.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(p),
+    });
+  } catch { const e = new Error('Får ikke kontakt.'); e.nett = true; throw e; }
   const t = await r.text();
   const data = t ? JSON.parse(t) : null;
   if (!r.ok) { const e = new Error(data?.message ?? `HTTP ${r.status}`); e.kode = data?.code; throw e; }
@@ -47,11 +50,16 @@ function vis(t) {
       type: 'button', klasse: 'knapp gul stor-knapp', id: 'godta', tekst: 'Godta tilbudet',
       onclick: async (ev) => {
         const knapp = ev.currentTarget;
-        if (!await bekreft('Godta tilbudet?', `${t.firma_navn} får beskjed og tar kontakt for å avtale tid.`, 'Godta', 'Avbryt')) return;
+        if (!await bekreft('Godta tilbudet?', `${t.firma_navn} tar kontakt for å avtale tid.`, 'Godta', 'Avbryt', t.vilkar ? { avkryss: 'Jeg har lest vilkårene' } : {})) return;
         knapp.disabled = true;
         try { vis(await rpc('godta_tilbud', { p_token: token })); } catch (e) {
           if (e.message === 'tilbudet er trukket tilbake') { vis({ ...t, status: 'trukket', tilgjengelig: false }); return; }
-          melding(e.message === 'tilbudet er utløpt' ? 'Tilbudet er utløpt.' : 'Det gikk ikke. Prøv igjen.', { feil: true });
+          // Svaret kan ha blitt borte selv om «Godta» kom fram (jobb 1403, B7): hent tilbudet på nytt før kunden får feil.
+          const fersk = await rpc('kundetilbud', { p_token: token }).catch(() => null);
+          if (fersk?.status === 'akseptert') { vis(fersk); return; }
+          const nett = !!e.nett;
+          melding(e.message === 'tilbudet er utløpt' ? 'Tilbudet er utløpt.'
+            : nett ? 'Får ikke kontakt. Sjekk nettet og trykk «Godta tilbudet» igjen.' : 'Det gikk ikke. Prøv igjen.', { feil: true });
           knapp.disabled = false;
         }
       },

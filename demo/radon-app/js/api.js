@@ -5,6 +5,9 @@
 import { SERVER } from './config.js';
 import { FIRMA } from './firma.js';
 import { oktMs, utloptGrunn as utloptGrunnFor } from './oktlogikk.js';
+// Fast import (ikke import() når det trengs): en side som er lastet, henter aldri flere moduler, så den aldri får en fil fra en
+// nyere versjon (jobb 1405).
+import { lastOppIDeler } from './tus.js';
 
 const OKT_NOKKEL = 'ri-okt';
 export const MAKS_OKT_MS = oktMs(FIRMA.oktTimer);
@@ -23,8 +26,16 @@ export class ApiFeil extends Error {
   }
 }
 
-/** Kalles når innloggingen er borte (fornying nektet / 401 etter fornying / 12 t). */
+/** Kalles når innloggingen er borte (fornying nektet / 401 etter fornying / 12 t / logget ut i en annen fane). */
 export function vedUtlogget(fn) { lyttere.add(fn); }
+
+const utdatertLyttere = new Set();
+/** Kalles når serveren mangler en funksjon appen bruker (PGRST202: appen er eldre/nyere enn databasen, jobb 1405). */
+export function vedUtdatert(fn) { utdatertLyttere.add(fn); }
+
+const andreFaneLyttere = new Set();
+/** Kalles med { bruker, epost } når en annen fane har logget inn (samme nettleser deler innloggingen). */
+export function vedInnloggetAnnenFane(fn) { andreFaneLyttere.add(fn); }
 
 function lagre() {
   try {
@@ -71,6 +82,7 @@ async function raa(metode, sti, { kropp, token } = {}) {
     const d = data && typeof data === 'object' ? data : {};
     let detaljer = d.details ?? null;
     if (typeof detaljer === 'string') { try { detaljer = JSON.parse(detaljer); } catch { /* tekst */ } }
+    if (d.code === 'PGRST202') for (const fn of utdatertLyttere) { try { fn(); } catch { /* */ } }
     throw new ApiFeil(r.status, d.code ?? d.error_code ?? d.error ?? null,
       d.message ?? d.msg ?? d.error_description ?? `Serveren svarte ${r.status}`, detaljer);
   }
@@ -126,6 +138,12 @@ async function forny() {
       .then((svar) => {
         if (gen !== generasjon || !okt) throw new ApiFeil(401, 'ingen_okt', 'Logget ut');
         settOkt(svar);
+      }, (e) => {
+        // To faner fornyet samtidig (jobb 1405): den andre vant og la en nyere innlogging for samme bruker i localStorage. Bruk den.
+        let lagret = null;
+        try { lagret = JSON.parse(localStorage.getItem(OKT_NOKKEL) || 'null'); } catch { /* */ }
+        if (gen === generasjon && okt && lagret?.access_token && lagret.bruker === okt.bruker && lagret.refresh_token !== okt.refresh_token) { okt = lagret; return; }
+        throw e;
       })
       .finally(() => { fornyer = null; });
   }
@@ -151,13 +169,42 @@ async function gyldigToken() {
 
 /** Logger ut på serveren (trekker refresh-tokenet) og tømmer alt lokalt (temaet blir). */
 export async function loggUtServer() {
+  const hadde = !!okt; // allerede logget ut fra en annen fane: den andre fanens (kanskje nye) innlogging skal stå
   const t = okt?.access_token;
   okt = null;
   generasjon++;
   fornyer = null;
-  lagre();
+  sistBruker = null;
+  if (hadde) lagre();
   try { sessionStorage.clear(); } catch { /* */ }
   if (t) { try { await raa('POST', '/auth/v1/logout?scope=local', { token: t }); } catch { /* best mulig */ } }
+}
+
+// To faner (jobb 1405): innloggingen ligger i localStorage og deles. Fornyer den ene fanen, tar den andre de nye nøklene (ellers
+// brukes et gammelt refresh-token, og serveren logger ut begge). Logger den ene ut (eller inn som en annen), låses den andre
+// (innloggingen oppå, app.js) – det som står i den, blir stående. Logger samme bruker inn igjen i en fane, åpnes de andre igjen.
+globalThis.addEventListener?.('storage', (e) => {
+  if (e.key !== OKT_NOKKEL && e.key !== null) return;
+  let ny = null;
+  try { ny = JSON.parse(e.newValue || 'null'); } catch { ny = null; }
+  if (e.key === null) ny = null; // localStorage.clear() i en annen fane
+  if (!okt) {
+    if (ny?.access_token) for (const fn of andreFaneLyttere) { try { fn({ bruker: ny.bruker, epost: ny.epost }); } catch { /* */ } }
+    return;
+  }
+  if (ny?.access_token && ny.bruker && ny.bruker === okt.bruker) { okt = ny; return; } // samme bruker: bare nye nøkler
+  sistBruker = oktInfo();
+  okt = null; generasjon++; fornyer = null; // ikke lagre(): den andre fanens innlogging skal stå
+  utlogget('annen-fane');
+});
+let sistBruker = null;
+/** Den som var innlogget i denne fanen før en annen fane logget ut (låsen viser e-posten og kjenner igjen samme bruker). */
+export const forrigeBruker = () => sistBruker;
+
+/** Bruk innloggingen en annen fane har lagret (samme bruker logget inn igjen der). Gir true når det finnes en. */
+export function brukLagretOkt() {
+  try { const ny = JSON.parse(localStorage.getItem(OKT_NOKKEL) || 'null'); if (ny?.access_token) { okt = ny; generasjon++; return true; } } catch { /* */ }
+  return false;
 }
 
 // ---------------------------------------------------------------- data
@@ -236,7 +283,6 @@ export async function hentFil(sti) { return (await filKall('GET', sti)).blob(); 
 
 /** Stort bilde (over 5 MB) i deler (TUS): tåler brudd og fortsetter der det stoppet. Gir { finnes } når fila alt lå der. */
 export async function lastOppIDelerTil(sti, bytes, type, vedFramdrift) {
-  const { lastOppIDeler } = await import('./tus.js');
   return lastOppIDeler({ url: SERVER.url, apikey: SERVER.key, token: await gyldigToken(), botte: BOTTE, sti, bytes, type, vedFramdrift });
 }
 

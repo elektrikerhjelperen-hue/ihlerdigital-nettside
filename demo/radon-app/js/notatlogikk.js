@@ -33,7 +33,8 @@ export function erNettfeil(e) {
   if (!e) return false;
   if (e.kode === 'nett' || e.status === 0) return true; // api.js: fetch feilet (ApiFeil 0 «nett»)
   if (typeof e.status === 'number' && e.status > 0) return e.status >= 500 || e.status === 408 || e.status === 429;
-  return e instanceof TypeError || /failed to fetch|networkerror|load failed|network request failed|offline/i.test(String(e.message ?? e));
+  // Bare nettleserens egne nettfeil – en programfeil (TypeError «Cannot read properties …») er ikke nett og prøves ikke igjen (jobb 1403).
+  return /failed to fetch|networkerror|load failed|network request failed|network connection was lost|internet connection appears to be offline|offline|internet_disconnected/i.test(String(e.message ?? e));
 }
 
 const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];

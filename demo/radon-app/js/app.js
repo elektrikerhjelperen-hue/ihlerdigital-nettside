@@ -1,13 +1,16 @@
 // Appen: innlogging, firma, meny og visningene. Ren JavaScript, ingen rammeverk.
 import { SERVER } from './config.js';
 import { FIRMA } from './firma.js';
-import { hentOkt, oktInfo, utloptGrunn, sendKode, bekreftKode, loggUtServer, vedUtlogget, ApiFeil, rpcUtenInnlogging } from './api.js';
+import { hentOkt, oktInfo, utloptGrunn, sendKode, bekreftKode, loggUtServer, vedUtlogget, ApiFeil, rpcUtenInnlogging, vedUtdatert, vedInnloggetAnnenFane, brukLagretOkt, forrigeBruker } from './api.js';
+import * as oppdatering from './oppdatering.js';
+import { skjemaer as ulagredeSkjema } from './ulagret.js';
 import { varsel as oktVarsel, sammeBruker, LAAS_MAKS_MS } from './oktlogikk.js';
 import { brukTema, merke } from './tema.js';
 import { regnskapDialog, visTilbakemelding } from './regnskap.js';
 import { claudeDialog, visForesporsel, claudePa, antallVenter, vedEndring as claudeVedEndring } from './claude.js';
-import { S, hentRegnskap, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanSkrive, kanTilbud, erLeder, erMontor, visningsnavn, medlem } from './data.js';
-import { $, el, ikon, vis, feiltekst, gjor, bekreft } from './ui.js';
+import { S, hentRegnskap, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanSkrive, kanTilbud, erLeder, erMontor, visningsnavn, medlem, settKonfliktVelger, rolleNavn } from './data.js';
+import { $, el, ikon, vis, feiltekst, gjor, bekreft, velgKonflikt } from './ui.js';
+import { oppdaterGodtatt, tegnGodtatt, nullstillGodtatt } from './godtatt.js';
 import * as kalender from './kalender.js';
 import * as kunder from './kunder.js';
 import * as mindag from './mindag.js';
@@ -22,6 +25,8 @@ import { glemMaler } from './data.js';
 import { glemUtboks, antallVentende as antallLagringer } from './utboks.js';
 import { antallVentende as antallNotater } from './notat.js';
 import { glemSjekklister } from './sjekkliste.js';
+
+settKonfliktVelger(velgKonflikt); // to har rettet det samme: spør (jobb 1404)
 import { glemBildeko, antallUsendte, antallAvvist, settEier } from './bildeko.js';
 
 // Alle har «Min dag» og «Kalender» (kalenderen viser seg selv + dem admin har gitt innsyn i).
@@ -124,8 +129,12 @@ function kobleInnlogging() {
 async function slippUsendte(hva) {
   const n = antallUsendte();
   const lagringer = antallLagringer() + antallNotater();
-  if (!n && !lagringer) return true;
+  const skjema = ulagredeSkjema(); // skrevet i et skjema, ikke lagret (jobb 1405)
   const naa = hva === 'Logge ut' ? 'Logger du ut nå' : 'Bytter du firma nå';
+  if (skjema.length && !n && !lagringer) {
+    return bekreft(`Noe er ikke lagret. ${hva} likevel?`, `${naa}, går det du har skrevet i ${skjema.map((s) => `«${s}»`).join(' og ')} tapt.`, hva, 'Avbryt', { fare: true });
+  }
+  if (!n && !lagringer) return true;
   if (!n) {
     return bekreft(`${lagringer === 1 ? '1 lagring er' : `${lagringer} lagringer er`} ikke sendt. ${hva} likevel?`,
       `Blir du på siden, sendes ${lagringer === 1 ? 'den' : 'de'} når du får nett. ${naa}, går ${lagringer === 1 ? 'den' : 'de'} tapt.`, hva, 'Avbryt', { fare: true });
@@ -162,6 +171,7 @@ function tomTilstand({ behold = false } = {}) {
   bil.settPa(false); // neste som logger inn på samme telefon starter i vanlig visning
   glemBilder(); glemMaler(); glemUtboks(); glemSjekklister(); if (!behold) glemBildeko();
   for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
+  nullstillGodtatt(); $('godtatt-linje')?.remove();
   for (const sek of document.querySelectorAll('main .visning')) sek.replaceChildren(); // ingen kundedata igjen i siden (heller ikke skjult)
   $('faner').replaceChildren(); $('meny-hvem').replaceChildren();
 }
@@ -179,7 +189,7 @@ function laas(grunn) {
     loggUt(grunn === 'tid' ? 'Du er logget ut.' : 'Logg inn igjen.');
     return;
   }
-  const info = oktInfo() ?? {};
+  const info = oktInfo() ?? forrigeBruker() ?? {}; // logget ut i en annen fane: hvem som var her
   const bruker = { ...info, epost: info.epost ?? S.oppsett.epost };
   const sek = $('innlogging');
   const vindu = el('dialog', { klasse: 'laas-dialog', 'aria-label': 'Logg inn igjen' });
@@ -201,6 +211,10 @@ function laas(grunn) {
   laast = { bruker, timer: setTimeout(tomMaks, LAAS_MAKS_MS), vakt, vindu, hjem: sek.parentNode, neste: sek.nextSibling };
   stoppTimere();
   skjulVarsel();
+  // Dialoger som var åpne (kundens navn og adresse), skjules helt bak innloggingen og kan ikke nås (jobb 1405, B5). De står
+  // urørt og vises igjen når samme bruker logger inn.
+  document.body.classList.add('laast');
+  for (const id of ['topp', 'hoved', 'bunnmeny', 'melding']) document.getElementById(id)?.setAttribute('inert', '');
   document.body.append(vindu);
   vindu.append(sek);
   vindu.showModal();
@@ -228,6 +242,8 @@ function rivLaas() {
   laast = null;
   clearTimeout(timer);
   vakt.disconnect();
+  document.body.classList.remove('laast');
+  for (const id of ['topp', 'hoved', 'bunnmeny', 'melding']) document.getElementById(id)?.removeAttribute('inert');
   const sek = $('innlogging');
   sek.classList.remove('laas');
   hjem.insertBefore(sek, neste && neste.parentNode === hjem ? neste : null);
@@ -321,6 +337,7 @@ function byggMeny() {
   const mr = document.getElementById('meny-regnskap'); // Tripletex: bare når delen er på (G4)
   if (mr) mr.hidden = !S.regnskap?.pa;
   oppdaterClaudeMeny();
+  tegnGodtatt(aktiv);
   $('meny-firma').hidden = liste.length < 2;
   $('meny-firma').replaceChildren(...liste.map((m) => el('option', { value: m.firma_id, tekst: m.firma_navn, selected: m.firma_id === S.firma.firma_id })));
 }
@@ -393,6 +410,8 @@ async function visRute() {
   document.body.classList.toggle('bilmodus', valgt === 'bil');
   for (const b of document.querySelectorAll('[data-vis]')) b.classList.toggle('aktiv', b.dataset.vis === valgt);
   await gjor(() => VISNINGER[valgt].modul.vis($(`vis-${valgt}`), { param: valgt === navn ? rest : [], ny }));
+  tegnGodtatt(valgt);
+  oppdaterGodtatt(valgt);
 }
 
 function visSeksjon(navn) {
@@ -441,7 +460,9 @@ function stoppTimere() {
 
 /** Ny henting av det som vises (andres endringer) hvert 15. sekund og når appen kommer fram igjen. */
 async function oppfrisk() {
+  if (!document.hidden) oppdatering.sjekk(); // ny versjon på tjeneren? (høyst hvert 30. s)
   if (!aktiv || document.hidden) return;
+  oppdaterGodtatt(aktiv); // tallet i menyen følger med også mens en dialog er åpen
   if (document.querySelector('dialog[open]') || document.body.classList.contains('drar-pagar')) return;
   try { await VISNINGER[aktiv].modul.oppfrisk?.(); } catch (e) { if (!(e instanceof ApiFeil && e.status === 0)) console.error(e); }
 }
@@ -452,6 +473,10 @@ async function sjekkTilgang() {
   try {
     await hentOppsett();
   } catch (e) { if (!(e instanceof ApiFeil && e.status === 0)) console.error(e); return; }
+  // Fjernet eller ny rolle mens noe er åpent (jobb 1404, B6): dialogen blir stående med det som er skrevet, og en linje sier hva
+  // som har skjedd. Lagre gir da en forståelig feil (data.js UtenFirma / «Du har ikke lov»), aldri en programfeil.
+  const apen = [...document.querySelectorAll('dialog[open]')].filter((d) => !d.classList.contains('laas-dialog') && d.id !== 'dialog-konflikt' && d.id !== 'dialog-bekreft');
+  const forFirma = for_ === 'null' ? null : JSON.parse(for_);
   if (!S.firma) {
     stoppTimere();
     $('bunnmeny').hidden = true;
@@ -459,9 +484,27 @@ async function sjekkTilgang() {
     aktiv = null;
     visSeksjon('ingen');
     visIngenTilgang();
+    if (forFirma) visTilgangEndret(apen, 'Du er ikke lenger med i firmaet. Det du har skrevet, står til du lukker vinduet – kopier det om du trenger det.');
     return;
   }
-  if (JSON.stringify(S.firma) !== for_) { await hentMedlemmer(); await hentRegnskap(); byggMeny(); aktiv = null; await visRute(); }
+  if (JSON.stringify(S.firma) !== for_) {
+    if (forFirma && forFirma.rolle !== S.firma.rolle) visTilgangEndret(apen, `Rollen din er endret til ${rolleNavn(S.firma.rolle)}. Det du har skrevet, står til du lukker vinduet.`);
+    else if (forFirma && JSON.stringify(forFirma.niva) !== JSON.stringify(S.firma.niva)) visTilgangEndret(apen, 'Tilgangen din er endret. Det du har skrevet, står til du lukker vinduet.');
+    // En åpen dialog lukkes ikke (det som er skrevet, skal stå); visningen bak tegnes på nytt.
+    await hentMedlemmer(); await hentRegnskap(); byggMeny(); aktiv = null; await visRute();
+  }
+}
+
+/** Linje øverst i hver åpen dialog (og en melding) om at tilgangen er endret. */
+function visTilgangEndret(apne, tekst) {
+  vis(tekst, { feil: true, ms: 15000 });
+  for (const d of apne) {
+    d.querySelector('.tilgang-endret')?.remove();
+    // Rett over knappene (de står fast nederst), så den synes ved Lagre uansett hvor langt ned man har rullet.
+    const linje = el('p', { klasse: 'feiltekst tilgang-endret', role: 'alert', tekst });
+    const knapper = d.querySelector('.knapper');
+    if (knapper) knapper.prepend(linje); else (d.querySelector('.innhold') ?? d.querySelector('form') ?? d).prepend(linje);
+  }
 }
 
 // ---------------------------------------------------------------- start
@@ -498,6 +541,13 @@ async function start() {
 }
 
 function init() {
+  // Modulene har startet: «Appen fikk ikke lastet» (js/start.js) skal ikke vises (jobb 1405).
+  document.documentElement.dataset.startet = '1';
+  document.getElementById('lastefeil')?.remove();
+  oppdatering.settBekreft(bekreft);
+  vedUtdatert(() => oppdatering.vedUtdatert());
+  // Samme bruker logget inn igjen i en annen fane mens denne var låst: åpne denne også, med det som sto.
+  vedInnloggetAnnenFane((info) => { if (laast && !laast.verifiserer && sammeBruker(laast.bruker, info) && brukLagretOkt()) igjenInnlogget(); });
   let tema = null;
   try { tema = localStorage.getItem('ri-tema'); } catch { /* */ }
   settTema(tema);
@@ -508,9 +558,14 @@ function init() {
   mindag.vedBil(() => bilModus(true));
   mindag.vedAvvik((v) => avvik.meldAvvikDialog(v));
   vedUtlogget((grunn) => laas(grunn));
-  addEventListener('hashchange', () => { if (S.firma) visRute(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.firma) oppfrisk(); });
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  addEventListener('hashchange', () => { oppdatering.vedSidebytte(); if (S.firma) visRute(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    oppdatering.sjekk({ force: true }); // appen kom fram igjen (hjemskjermen): ny versjon?
+    if (S.firma) oppfrisk();
+  });
+  oppdatering.vedStart(); // service workeren (hel versjon eller ingen); ny versjon som ventet, tas i bruk nå
+  setTimeout(() => oppdatering.sjekk({ force: true }), 3000);
   if (hentOkt()) start(); else visInnlogging();
 }
 

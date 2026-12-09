@@ -6,7 +6,7 @@ import { ferdigKnappTrykket, apneSjekkliste, slagForAvtale, ferdigTekst } from '
 import { bildeBoks, kanTaBilde } from './bilder.js';
 import { skjemaBoks } from './skjema.js';
 import { tripletexKnapp } from './regnskap.js';
-import { S, erUtforer, kanSkrive, erPlanlegger, kanPlanlegge, planbare, medlem, visningsnavn, hentKunder, lagreKunde, hentAvtaler, lagreAvtale, slettAvtale, Dobbeltbooking, tilbudIKalender } from './data.js';
+import { S, erUtforer, kanSkrive, erPlanlegger, kanPlanlegge, planbare, medlem, visningsnavn, hentKunder, lagreKunde, hentAvtaler, lagreAvtale, slettAvtale, Dobbeltbooking, tilbudIKalender, hentTilbud } from './data.js';
 import { lagreMedNett, VENT_TEKST } from './utboks.js';
 
 const VARIGHETER = [15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480];
@@ -244,7 +244,7 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
           d.close();
           vis(avtale ? 'Avtalen er endret.' : 'Avtalen er satt opp.');
         } catch (e) {
-          if (!e.avbrutt) { feil.textContent = feiltekst(e); feil.hidden = false; }
+          if (!e.avbrutt) { feil.textContent = feiltekst(e); feil.hidden = false; feil.scrollIntoView({ block: 'nearest' }); }
         } finally { lagreKnapp.disabled = false; venter.hidden = true; }
       },
     },
@@ -312,8 +312,12 @@ export async function settOppTilbud(t) {
   });
   if (!r?.lagret) return null;
   // Koble avtalen til tilbudet (prøv én gang til ved nettfeil, så «Sett opp» ikke lager en avtale til).
+  // Kom koblingen fram selv om svaret ble borte, er alt i orden (jobb 1403): sjekk tilbudet før brukeren får feil.
   try { await tilbudIKalender(t, r.lagret.id); } catch {
-    try { await tilbudIKalender(t, r.lagret.id); } catch (e) { vis(`Jobben er satt opp, men ikke koblet til tilbudet: ${feiltekst(e)}`, { feil: true }); }
+    try { await tilbudIKalender(t, r.lagret.id); } catch (e) {
+      const fersk = await hentTilbud(t.id).catch(() => null);
+      if (fersk?.avtale_id !== r.lagret.id) vis(`Jobben er satt opp, men ikke koblet til tilbudet: ${feiltekst(e)}`, { feil: true });
+    }
   }
   return r.lagret;
 }

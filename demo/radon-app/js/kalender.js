@@ -1,5 +1,6 @@
 // Kalenderen: dag- og ukevisning per person, farge per person og ikon per type, dra for å flytte, ny avtale med ett trykk.
 // Viser bare dem jeg har innsyn i (serveren stenger resten med RLS). Godtatte tilbud foreslås øverst («Sett opp»).
+import { oppdaterGodtatt } from './godtatt.js';
 import { el, vis as melding, feiltekst, ikon, gjor } from './ui.js';
 import { typeIkon } from './typer.js';
 import { TYPER, TYPE_REKKE, dagStart, pluss, ukeStart, ukeTittel, dagTittel, klokke, minutter, vedMin, avrund, plasser, sammeDag, isoDag, fraIsoDag, fraMin, DAG, MND } from './tid.js';
@@ -67,6 +68,7 @@ async function lastGodtatte() {
           const r = await settOppTilbud(t);
           if (!r) return;
           godtattNokkel = '';
+          oppdaterGodtatt();
           K.dato = dagStart(r.start); K.rullet = false;
           await last();
           blink(r.id);

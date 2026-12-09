@@ -1,6 +1,7 @@
 // Sluttkontroll (montering) og befaringssjekkliste: dialogen montøren fyller ut, «Ferdig» som krever kontrollen
 // (eller en begrunnelse), og PDF til kunden.
 import { $, el, vis as melding, feiltekst, bekreft, lastNedFil, ikon } from './ui.js';
+import { meldPa } from './ulagret.js';
 import { kreverSluttkontroll } from './typer.js';
 import { S, kanSe, kanPlanlegge, medlem, visningsnavn, hentMaler, malerIMinnet, hentSjekklister, lagreSjekkliste, fullforSjekkliste, merkFerdig, hentKunde } from './data.js';
 import { SLAG, slagFor, tomListe, somStier, fraStier, normaliser, lagbare, etterLagring, endringer, flett, ikkeKrysset, sjekkVerdier, gyldigBegrunnelse, MIN_BEGRUNNELSE, pdfData, status } from './sjekklogikk.js';
@@ -26,16 +27,33 @@ export async function ferdigKnappTrykket(a) {
     const r = await apneSjekkliste(a, 'sluttkontroll', { ferdig: true });
     return !!r?.ferdig; // bare Lagre = ikke ferdig ennå
   }
+  if (ferdigKo.has(a.id)) { melding(sjekkVenterTekst(a.id) + '.'); return false; } // venter alt: ikke et kall til
   if (a.ferdig_tid && !await bekreft('Ikke ferdig likevel?', a.kunde_navn ?? '', 'Ikke ferdig', 'Avbryt')) return false;
-  try {
-    await merkFerdig(a, !a.ferdig_tid);
-  } catch (e) {
-    // Serveren krever sluttkontroll (f.eks. gammel app): åpne den.
-    if (e?.kode === 'PT428') return !!(await apneSjekkliste(a, 'sluttkontroll', { ferdig: true }))?.ferdig;
-    melding(feiltekst(e), { feil: true });
+  const ny = !a.ferdig_tid;
+  const ferdigTekst_ = ny ? 'Ferdig!' : 'Ikke ferdig likevel.';
+  // Uten nett (jobb 1403, B7): gjennom utboksen som resten – prøves igjen når nettet er tilbake (merk_ferdig tåler to kall).
+  let begynteAVente;
+  const venter = new Promise((r) => { begynteAVente = r; });
+  const lofte = lagreMedNett(() => merkFerdig(a, ny), { vedVent: () => { ferdigKo.set(a.id, ny); meldId(a.id, 'venter'); begynteAVente('venter'); } });
+  const svar = await Promise.race([lofte.then(() => 'ok', (e) => ({ e })), venter]);
+  if (svar === 'venter') {
+    melding(`${ny ? 'Ferdig' : 'Ikke ferdig'}: ${VENT_TEKST}`);
+    lofte.then(() => { ferdigKo.delete(a.id); melding(ferdigTekst_); meldId(a.id, 'fullfort'); },
+      (e) => {
+        ferdigKo.delete(a.id); meldId(a.id, 'feil');
+        if (e?.avbrutt) return;
+        melding(e?.kode === 'PT428' ? `${a.kunde_navn ?? 'Jobben'}: sluttkontrollen må fylles ut først. Trykk «Ferdig» igjen.` : feiltekst(e), { feil: true });
+      });
     return false;
   }
-  melding(a.ferdig_tid ? 'Ikke ferdig likevel.' : 'Ferdig!');
+  if (svar !== 'ok') {
+    const { e } = svar;
+    // Serveren krever sluttkontroll (f.eks. gammel app): åpne den.
+    if (e?.kode === 'PT428') return !!(await apneSjekkliste(a, 'sluttkontroll', { ferdig: true }))?.ferdig;
+    if (!e?.avbrutt) melding(feiltekst(e), { feil: true });
+    return false;
+  }
+  melding(ferdigTekst_);
   return true;
 }
 
@@ -55,12 +73,16 @@ const SAMLE_MS = 1000;
 
 /** Min dag: fn(avtaleId, hva) når en sjekkliste begynner/slutter å vente ('venter' | 'lagret' | 'fullfort' | 'feil'). */
 export function vedSjekkEndring(fn) { lyttere.add(fn); return () => lyttere.delete(fn); }
-function meld(o, hva) { for (const fn of lyttere) { try { fn(o.a.id, hva); } catch (e) { console.error(e); } } }
+function meldId(id, hva) { for (const fn of lyttere) { try { fn(id, hva); } catch (e) { console.error(e); } } }
+const meld = (o, hva) => meldId(o.a.id, hva);
+/** «Ferdig» (befaring, måling …) som venter på nett: avtale-id → ferdig (true) / ikke ferdig (false). Bare i minnet. */
+const ferdigKo = new Map();
 
 const listeNavn = (slag) => (slag === 'sluttkontroll' ? 'Sluttkontrollen' : 'Sjekklisten');
 
 /** Tekst på jobbkortet når noe på avtalen venter på nett, ellers ''. */
 export function sjekkVenterTekst(avtaleId) {
+  if (ferdigKo.has(avtaleId)) return `${ferdigKo.get(avtaleId) ? 'Ferdig' : 'Ikke ferdig'} venter på nett – ikke lukk appen`;
   for (const o of okter.values()) {
     if (o.a.id !== avtaleId) continue;
     if (o.tilstand === 'feil' && !o.apen) return `${listeNavn(o.slag)} er ikke lagret: ${o.feil} Åpne den og prøv igjen.`;
@@ -71,7 +93,7 @@ export function sjekkVenterTekst(avtaleId) {
 }
 
 /** Ved utlogging/skifte av firma (app.js): glem øktene (utboksen avbryter det som venter). */
-export function glemSjekklister() { for (const o of okter.values()) clearTimeout(o.timer); okter.clear(); }
+export function glemSjekklister() { for (const o of okter.values()) clearTimeout(o.timer); okter.clear(); ferdigKo.clear(); }
 
 // iPhone laster ofte siden på nytt når man kommer tilbake fra kamera/telefon: lagre med en gang siden skjules.
 globalThis.document?.addEventListener('visibilitychange', () => {
@@ -92,6 +114,9 @@ function nyOkt(a, slag, liste, ukjent) {
 /** Er noe endret som ikke er lagret (eller venter det i køen)? */
 const ulagret = (o) => o.timer != null || o.iKo || o.tilstand === 'lagrer' || o.tilstand === 'venter'
   || endringer(o.liste, somStier(o.liste, lagbare(o.liste, o.verdier))).stier.length > 0;
+
+// Felles vakt (jobb 1405): en liste med endringer som ikke er sendt (også etter at dialogen er lukket).
+meldPa('sjekkliste', () => [...okter.values()].filter(ulagret).length, (n) => (n === 1 ? '1 sjekkliste som ikke er lagret' : `${n} sjekklister som ikke er lagret`));
 
 function settTilstand(o, t, feil = '') { o.tilstand = t; o.feil = feil; o.vedEndring?.(); }
 
@@ -149,6 +174,7 @@ async function lagreEn(o) {
     }, { vedVent: vedVent(o) });
   } catch (e) {
     if (e?.avbrutt) { glemOkt(o); throw e; }
+    if (e?.slettet || e?.utenFirma) o.borte = true;
     const t = e?.status != null ? feiltekst(e) : (e?.message || 'Noe gikk galt.');
     settTilstand(o, 'feil', t);
     meld(o, 'feil');
@@ -323,7 +349,7 @@ async function visSjekkliste(a, slag, { ferdig = false } = {}) {
     status.classList.toggle('venter', o.tilstand === 'venter' || (o.ukjent && o.tilstand === 'rolig'));
     status.classList.toggle('ok', !m && o.tilstand === 'lagret');
     if (skriv) knappLagre.textContent = ulagret(o) || m ? 'Lagre' : 'Lukk';
-    if (knappFerdig) knappFerdig.disabled = !!o.fullfor;
+    if (knappFerdig) knappFerdig.disabled = !!o.fullfor || !!o.borte; // avtalen slettet / ute av firmaet: ingen «Ferdig»
     hoppBekreft.disabled = !!o.fullfor;
     if (hoppKnapp) hoppKnapp.disabled = !!o.fullfor;
   };
@@ -354,7 +380,10 @@ async function visSjekkliste(a, slag, { ferdig = false } = {}) {
         resultat = o.lagretNoe ? { lagret: o.liste } : resultat;
         d.close();
         if (o.lagretNoe) melding(o.flettet ? 'Lagret – det en kollega endret samtidig, er også med.' : 'Lagret.');
-      } catch (e) { if (!e?.avbrutt) { visFeil(e?.status != null ? feiltekst(e) : e.message); avvist = true; } } finally { k.disabled = false; o.vedVentDialog = null; }
+      } catch (e) {
+        // Avtalen slettet / ute av firmaet (jobb 1404): feilen står over det som er skrevet, uten «Forkaste?» oppå, så det kan kopieres.
+        if (!e?.avbrutt) { visFeil(e?.status != null ? feiltekst(e) : e.message); avvist = !e?.slettet && !e?.utenFirma; if (!avvist) { o.borte = true; visStatus(); } }
+      } finally { k.disabled = false; o.vedVentDialog = null; }
       if (avvist) await lukk(); // serveren tok ikke imot: Tilbake (rett og prøv igjen) eller Forkast
     },
   },
@@ -429,6 +458,7 @@ async function visSjekkliste(a, slag, { ferdig = false } = {}) {
       }
       visStatus();
     };
+    skjema.vaktUlagret = () => false; // telles av køen over (meldPa), ikke to ganger
     d.replaceChildren(skjema);
     d.oncancel = (e) => { e.preventDefault(); if (skriv) skjema.requestSubmit(knappLagre); else d.close(); }; // Esc = Lagre/Lukk
     d.addEventListener('close', () => {

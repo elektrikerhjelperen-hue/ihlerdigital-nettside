@@ -4,6 +4,7 @@
 // Uten nett: notatet ligger i minnet (aldri i localStorage/IndexedDB: ingen kundedata på enheten) og sendes på nytt med samme
 // id når nettet er tilbake, så lenge siden er åpen. Appen (Swift) har en fil-kø som overlever at appen lukkes.
 import { el, vis as melding, feiltekst, bekreft, ikon, lastNedFil } from './ui.js';
+import { meldPa } from './ulagret.js';
 import { S, hentKundenotater, lagreKundenotat, slettKundenotat, hentKunde } from './data.js';
 import { ApiFeil } from './api.js';
 import { stillhetsvakt } from './talestopp.js';
@@ -48,7 +49,7 @@ export function forkastVentende(id) {
   for (const f of lyttere) f();
 }
 // Mens noe ikke er sendt: nettleseren advarer før fanen lukkes (køen ligger bare i minnet).
-globalThis.addEventListener?.('beforeunload', (e) => { if (ventende.length) { e.preventDefault(); e.returnValue = ''; } });
+meldPa('notatkø', () => ventende.length, (n) => (n === 1 ? '1 notat som venter på nett' : `${n} notater som venter på nett`)); // felles vakt (jobb 1405)
 let onlineSatt = false;
 function startProving() {
   if (!onlineSatt) { onlineSatt = true; globalThis.addEventListener?.('online', () => { tomKo().catch(() => {}); }); }
@@ -129,11 +130,12 @@ function lagBoks(kunde) {
   const lagre = el('button', { type: 'button', klasse: 'knapp gul', id: 'notat-lagre', tekst: 'Lagre' });
   const avbryt = el('button', { type: 'button', klasse: 'knapp lys', id: 'notat-avbryt', tekst: 'Avbryt' });
   const igjen = el('button', { type: 'button', klasse: 'knapp lys', id: 'notat-igjen' }, ikon('mikrofon'), el('span', { tekst: 'Snakk mer' }));
-  const panel = el('div', { klasse: 'notatpanel', id: 'notat-panel', hidden: true },
+  const panel = el('div', { klasse: 'notatpanel', id: 'notat-panel', hidden: true, 'data-vakt': true, 'data-vakt-navn': 'Notat' },
     el('p', { klasse: 'sjekktale', id: 'notat-sjekk', tekst: 'Sjekk at dette stemmer' }), felt, feilTekst,
     el('div', { klasse: 'handlinger' }, lagre, igjen, avbryt));
   const boks = el('section', { klasse: 'notatboks', id: 'kunde-notater' }, el('h2', { tekst: 'Notater' }), mik, panel, status, liste);
 
+  panel.vaktUlagret = () => !panel.hidden && felt.value.trim() !== ''; // skrevet eller snakket inn, ikke lagret (jobb 1405)
   const settMik = (pa) => { mik.classList.toggle('lytter', pa); igjen.classList.toggle('lytter', pa); mik.querySelector('span').textContent = pa ? 'Ferdig – trykk her' : 'Snakk inn notat'; };
   const stoppLytting = () => { lytting?.stopp(); lytting = null; settMik(false); };
   const start = () => {
