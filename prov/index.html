@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prøv verktøyet – Ihler Digital</title>
+<meta name="description" content="Prøv en forenklet utgave av prosjekteringsverktøyet: kontor og telefon side om side, satt opp med deres firmanavn, fag og farge. Oppdiktede data.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#e7e8e3">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101214">
+<meta property="og:title" content="Prøv verktøyet – Ihler Digital">
+<meta property="og:description" content="Prøv en forenklet utgave av prosjekteringsverktøyet: kontor og telefon side om side, satt opp med deres firmanavn, fag og farge. Oppdiktede data.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="nb_NO">
+<meta property="og:image" content="https://ihlerdigital.no/og.jpg">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonter/bigshoulders.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonter/schibsted.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/skript.js" defer></script>
+<link rel="stylesheet" href="/prov/prov.css">
+<script src="/prov/prov.js" defer></script>
+<noscript><style>.sim-js{display:none!important}</style></noscript>
+</head>
+<body class="hjem">
+<a class="hopp" href="#innhold">Hopp til innholdet</a>
+<header class="topp">
+<a class="logo" href="/" aria-label="Ihler Digital, til forsiden"><picture><source srcset="/bilder/merke/logo-mork.svg" media="(prefers-color-scheme: dark)"><img src="/bilder/merke/logo-lys.svg" alt="" width="211" height="32"></picture></a>
+<nav aria-label="Hovedmeny"><a href="/#startpakken">Tjenester</a><a href="/#slik">Slik jobber vi</a><a class="n-eh" href="/#elektrikerhjelpen">Elektrikerhjelpen</a><a class="knapp-merke" href="mailto:support@ihlerdigital.no?subject=Demo">Be om demo</a></nav>
+</header>
+<main id="innhold" class="f ark prov" style="--ant:' / 02'">
+<svg width="0" height="0" class="p-ikoner" aria-hidden="true"><defs>
+<symbol id="p-dag" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></symbol>
+<symbol id="p-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></symbol>
+<symbol id="p-kal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
+<symbol id="p-tavle" viewBox="0 0 24 24"><rect x="3.5" y="4" width="4.5" height="16" rx="1"/><rect x="9.75" y="4" width="4.5" height="11" rx="1"/><rect x="16" y="4" width="4.5" height="7" rx="1"/></symbol>
+<symbol id="p-kun" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5.2a3.5 3.5 0 0 1 0 5.6M17.5 14.3c2 .8 3.5 2.9 3.5 5.7"/></symbol>
+<symbol id="p-til" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/></symbol>
+<symbol id="p-skj" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="p-mik" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="p-hake" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="p-sted" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+<symbol id="p-pluss" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 3"/><path d="M12 9v6M9 12h6"/></symbol>
+<symbol id="p-spill" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></symbol>
+</defs></svg>
+<section class="p-helt" aria-labelledby="h1">
+<p class="etikett">Prøveutgave <span class="nb">· oppdiktede data</span></p>
+<h1 id="h1"><span>Verktøyet til</span> <span class="p-navn" id="p-navn">Deres firma</span></h1>
+<p class="f-ingress">Skriv firmanavnet, velg fag og farge. Under ser dere kontoret og telefonen slik de kan se ut hos dere.</p>
+<div class="p-oppsett sim-js" id="oppsett">
+<div class="p-felt"><label for="p-firma" class="etikett">Firmanavn</label><input id="p-firma" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Skriv firmanavnet deres"><p class="p-liten">Blir i nettleseren. Ingenting sendes eller lagres.</p></div>
+<fieldset class="p-valg p-fag"><legend class="etikett">Fag</legend><div><label class="p-radio"><input type="radio" name="fag" value="elektriker" checked><span>Elektriker</span></label><label class="p-radio"><input type="radio" name="fag" value="rorlegger"><span>Rørlegger</span></label><label class="p-radio"><input type="radio" name="fag" value="tomrer"><span>Tømrer</span></label><label class="p-radio"><input type="radio" name="fag" value="ventilasjon"><span>Ventilasjon</span></label><label class="p-radio"><input type="radio" name="fag" value="maler"><span>Maler</span></label><label class="p-radio"><input type="radio" name="fag" value="annet"><span>Annet</span></label></div></fieldset>
+<fieldset class="p-valg p-farge"><legend class="etikett">Farge</legend><div><label class="p-prove" title="Blå"><input type="radio" name="farge" value="bla" checked><i style="background:#2c5d9e" aria-hidden="true"></i><span class="p-skjult">Blå</span></label><label class="p-prove" title="Blågrønn"><input type="radio" name="farge" value="blagronn"><i style="background:#0b6b74" aria-hidden="true"></i><span class="p-skjult">Blågrønn</span></label><label class="p-prove" title="Grønn"><input type="radio" name="farge" value="gronn"><i style="background:#2e6a3b" aria-hidden="true"></i><span class="p-skjult">Grønn</span></label><label class="p-prove" title="Rød"><input type="radio" name="farge" value="rod"><i style="background:#a8322d" aria-hidden="true"></i><span class="p-skjult">Rød</span></label><label class="p-prove" title="Oransje"><input type="radio" name="farge" value="oransje"><i style="background:#d9661a" aria-hidden="true"></i><span class="p-skjult">Oransje</span></label><label class="p-prove" title="Gul"><input type="radio" name="farge" value="gul"><i style="background:#f2b705" aria-hidden="true"></i><span class="p-skjult">Gul</span></label><label class="p-prove" title="Lyseblå"><input type="radio" name="farge" value="lysbla"><i style="background:#74c4f2" aria-hidden="true"></i><span class="p-skjult">Lyseblå</span></label><label class="p-prove" title="Grafitt"><input type="radio" name="farge" value="grafitt"><i style="background:#3a3f47" aria-hidden="true"></i><span class="p-skjult">Grafitt</span></label><label class="p-prove p-egen" title="Egen farge"><input type="color" id="p-egen" value="#7a2e8e" aria-label="Velg egen farge"><i aria-hidden="true"></i></label></div></fieldset>
+</div>
+<noscript><div class="p-statisk">
+<p>Prøveutgaven trenger JavaScript. Her er to bilder av den: kontoret på PC og telefonen til den som er ute. Dataene er oppdiktet.</p>
+<div class="p-bilder"><img src="/prov/bilder/kontor.webp" alt="Kontoret på PC: ukekalender med jobber fordelt på tre ansatte, og en jobb som ikke er planlagt ennå." width="1200" height="835"><img src="/prov/bilder/telefon.webp" alt="Telefonen: Min dag med to jobber, og knappen Start jobben." width="600" height="1277"></div>
+<p class="f-valg"><a class="knapp-merke" href="mailto:support@ihlerdigital.no?subject=Demo">Be om demo på e-post</a><a class="f-lenke" href="/">Til forsiden</a></p>
+</div></noscript>
+</section>
+<section class="p-scene f-mork sim-js" id="prov" aria-labelledby="h-scene">
+<div class="marg" aria-hidden="true"><b>01</b></div>
+<div class="f-hode"><p class="etikett merke"><b>01</b><span>Kontor og app</span></p><h2 id="h-scene"><span>Gjør noe på den ene.</span> <span>Se det på den andre.</span></h2>
+<p class="p-bred">Til venstre kontoret, til høyre telefonen til den som er ute. Dra et kort i kalenderen, eller trykk Start på telefonen.</p>
+<p class="p-smal">Bytt mellom kontoret og telefonen med knappene under. Trykk Start på telefonen, og se hva som skjer på kontoret.</p></div>
+<div class="sim-styr">
+<button type="button" class="knapp-merke" id="sim-spill"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-spill"/></svg><span>Vis meg en arbeidsdag</span></button>
+<div class="sim-tekstfelt"><p id="sim-tekst" class="sim-tekst" aria-live="polite"><b></b><span>Tar et halvt minutt. Dere kan ta over når som helst.</span></p><p id="sim-steg" class="sim-steg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></p></div>
+<button type="button" class="sim-lenke" id="sim-nytt">Start på nytt</button>
+<div class="sim-faner" role="group" aria-label="Velg skjerm"><button type="button" data-enhet-knapp="pc" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-pc"/></svg>Kontoret</button><button type="button" data-enhet-knapp="tlf" aria-pressed="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-dag"/></svg>Telefonen</button></div>
+</div>
+<div class="sim" id="sim" data-enhet="tlf">
+<div class="sim-brett">
+<figure class="sim-pc"><div class="pc" id="sim-pc" tabindex="-1" role="group" aria-label="Kontoret på PC"><div class="a-topp"><span class="a-logo" aria-hidden="true">DF</span><b class="a-firma">Deres firma</b><span class="a-rolle">Leder</span></div><div class="a-kropp"><nav class="a-meny" aria-label="Meny på kontoret"><button type="button" data-pc="kal" data-k="pc-kal" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-kal"/></svg><span>Kalender</span></button><button type="button" data-pc="tavle" data-k="pc-tavle"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-tavle"/></svg><span>Tavle</span></button><button type="button" data-pc="kun" data-k="pc-kun"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-kun"/></svg><span>Kunder</span></button><button type="button" data-pc="tilbud" data-k="pc-tilbud"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-til"/></svg><span>Tilbud</span></button><button type="button" data-pc="skj" data-k="pc-skj"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-skj"/></svg><span>Skjema</span></button></nav>
+<div class="a-flate" data-vis="kal"><div class="a-hode"><h3>Kalender</h3><p>Denne uka</p></div>
+<div class="k-vent"><p><b>Ikke planlagt</b><span class="mus">Dra jobben til en dag, eller trykk på den.</span><span class="ber">Trykk på jobben, og så på en dag.</span></p><div><button type="button" class="kort s-plan" data-id="j0" data-k="kort-j0" data-flip="pc-kal-j0" aria-pressed="false" aria-label="Montere billader, Sameie, Eksempellia 2. Ikke planlagt. Trykk for å flytte."><small>Ny</small><b>Montere billader</b><span>Sameie, Eksempellia 2</span></button></div></div>
+<div class="k-gitter"><div class="k-rad k-dager"><span></span><span class="d0">Man</span><span class="d1">Tir</span><span class="d2 idag">Ons · i dag</span><span class="d3">Tor</span><span class="d4">Fre</span></div>
+<div class="k-rad"><span class="k-hvem"><i class="h0"></i>Montør</span><div class="k-celle d0" data-h="0" data-d="0"><div class="kort s-ferdig" data-flip="pc-kal-j6"><small>08:00</small><b>Feilsøking på kjøkkenet</b><span>Eksempellia 2</span><i class="a-merke">Ferdig</i></div></div><div class="k-celle d1" data-h="0" data-d="1"></div><div class="k-celle idag mal d2" data-h="0" data-d="2"><div class="kort s-ferdig" data-flip="pc-kal-j1"><small>08:00</small><b>Bytte sikringsskap</b><span>Eksempelveien 5</span><i class="a-merke">Ferdig</i></div><button type="button" class="kort s-plan" data-id="j2" data-k="kort-j2" data-flip="pc-kal-j2" aria-pressed="false" aria-label="Feilsøking på kjøkkenet, Kafé, Torggata 1. Montør, onsdag 13:00. Trykk for å flytte."><small>13:00</small><b>Feilsøking på kjøkkenet</b><span>Torggata 1</span></button></div><div class="k-celle d3" data-h="0" data-d="3"></div><div class="k-celle d4" data-h="0" data-d="4"><button type="button" class="kort s-plan" data-id="j8" data-k="kort-j8" data-flip="pc-kal-j8" aria-pressed="false" aria-label="Bytte sikringsskap, Verksted, Industriveien 8. Montør, fredag 08:00. Trykk for å flytte."><small>08:00</small><b>Bytte sikringsskap</b><span>Industriveien 8</span></button></div></div>
+<div class="k-rad"><span class="k-hvem"><i class="h1"></i>Montør 2</span><div class="k-celle d0" data-h="1" data-d="0"></div><div class="k-celle d1" data-h="1" data-d="1"><div class="kort s-ferdig" data-flip="pc-kal-j7"><small>10:30</small><b>Lys i garasjen</b><span>Fjellveien 14</span><i class="a-merke">Ferdig</i></div></div><div class="k-celle idag d2" data-h="1" data-d="2"><div class="kort s-gar" data-flip="pc-kal-j3"><small>08:00</small><b>Nytt uttak i boden</b><span>Fjellveien 14</span><i class="a-merke">Pågår</i></div></div><div class="k-celle d3" data-h="1" data-d="3"><button type="button" class="kort s-plan" data-id="j4" data-k="kort-j4" data-flip="pc-kal-j4" aria-pressed="false" aria-label="Lys i garasjen, Verksted, Industriveien 8. Montør 2, torsdag 08:00. Trykk for å flytte."><small>08:00</small><b>Lys i garasjen</b><span>Industriveien 8</span></button></div><div class="k-celle d4" data-h="1" data-d="4"></div></div>
+<div class="k-rad"><span class="k-hvem"><i class="h2"></i>Lærling</span><div class="k-celle d0" data-h="2" data-d="0"></div><div class="k-celle d1" data-h="2" data-d="1"></div><div class="k-celle idag d2" data-h="2" data-d="2"><button type="button" class="kort s-plan" data-id="j5" data-k="kort-j5" data-flip="pc-kal-j5" aria-pressed="false" aria-label="Nytt uttak i boden, Barnehage, Skoleveien 3. Lærling, onsdag 08:00. Trykk for å flytte."><small>08:00</small><b>Nytt uttak i boden</b><span>Skoleveien 3</span></button></div><div class="k-celle d3" data-h="2" data-d="3"><button type="button" class="kort s-plan" data-id="j9" data-k="kort-j9" data-flip="pc-kal-j9" aria-pressed="false" aria-label="Montere billader, Barnehage, Skoleveien 3. Lærling, torsdag 13:00. Trykk for å flytte."><small>13:00</small><b>Montere billader</b><span>Skoleveien 3</span></button></div><div class="k-celle d4" data-h="2" data-d="4"></div></div></div>
+</div></div></div><figcaption class="etikett">Kontoret · PC</figcaption></figure>
+<figure class="sim-tlf"><div class="tlf" id="sim-tlf" tabindex="-1" role="group" aria-label="Telefonen ute"><div class="a-topp"><span class="a-logo" aria-hidden="true">DF</span><b class="a-firma">Deres firma</b><span class="a-rolle">Montør</span></div><div class="t-kropp" data-vis="dag"><div class="t-hei"><small>Onsdag</small><b>Min dag</b><span>2 jobber</span></div><article class="tj s-ferdig godkjent" data-flip="t-j1"><p class="tj-tid"><b>08:00</b><i class="a-merke ok">Godkjent</i></p><h4>Bytte sikringsskap</h4><p class="tj-kunde"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-sted"/></svg>Enebolig, Eksempelveien 5</p>
+<div class="tj-rad"><button type="button" class="b-l" data-apne="j1" data-k="apne-j1" aria-label="Åpne Bytte sikringsskap">Åpne</button></div></article><article class="tj s-plan" data-flip="t-j2"><p class="tj-tid"><b>13:00</b><i class="a-merke">Planlagt</i></p><h4>Feilsøking på kjøkkenet</h4><p class="tj-kunde"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-sted"/></svg>Kafé, Torggata 1</p>
+<div class="tj-rad"><button type="button" class="b-f" data-gjor="start" data-id="j2" data-k="prim-j2">Start jobben</button><button type="button" class="b-l" data-apne="j2" data-k="apne-j2" aria-label="Åpne Feilsøking på kjøkkenet">Åpne</button></div></article></div>
+<nav class="t-meny" aria-label="Meny på telefonen"><button type="button" data-tlf="dag" data-k="tlf-dag" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-dag"/></svg><span>Min dag</span></button><button type="button" data-tlf="uke" data-k="tlf-uke"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-kal"/></svg><span>Kalender</span></button><button type="button" data-tlf="skj" data-k="tlf-skj"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-skj"/></svg><span>Skjema</span></button></nav></div><figcaption class="etikett">Telefonen · <span data-folk>Montør</span></figcaption></figure>
+</div>
+</div>
+<p id="sim-status" class="sim-status" role="status">Ingenting er gjort ennå.</p>
+<div class="p-styring">
+<fieldset class="deler"><legend class="etikett">Slå deler av og på</legend><div><label class="bryter"><input type="checkbox" role="switch" data-del="tavle" checked><i aria-hidden="true"></i><span>Tavle</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="tilbud" checked><i aria-hidden="true"></i><span>Tilbud</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="skjema" checked><i aria-hidden="true"></i><span>Skjema</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="vare" checked><i aria-hidden="true"></i><span>Materialliste</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="regn"><i aria-hidden="true"></i><span>Tripletex</span></label></div><p class="p-liten">Alltid med: kalender, min dag, kunder, roller.</p></fieldset>
+<fieldset class="deler p-kb"><legend class="etikett">Kan bygges</legend><div><label class="bryter"><input type="checkbox" role="switch" data-del="post"><i aria-hidden="true"></i><span>E-post-innboks</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="ai"><i aria-hidden="true"></i><span>AI-utkast</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="minn"><i aria-hidden="true"></i><span>Påminnelser</span></label></div><p class="p-liten">Finnes ikke ennå. Vi bygger det hvis dere trenger det.</p></fieldset>
+<div class="p-kol"><fieldset class="rolle"><legend class="etikett">Vis som</legend><div><input type="radio" name="rolle" id="r-leder" value="leder" checked><label for="r-leder">Leder</label><input type="radio" name="rolle" id="r-montor" value="montor"><label for="r-montor" data-folk>Montør</label><input type="radio" name="rolle" id="r-larling" value="larling"><label for="r-larling">Lærling</label></div><p class="p-liten" id="p-rolletekst">Lederen sitter på kontoret og ser alt. Telefonen ved siden av er den montøren har med seg ut.</p></fieldset>
+<fieldset class="p-valg p-ord"><legend class="etikett">Hva kaller dere det?</legend><div><label class="p-radio"><input type="radio" name="ord" value="jobb" checked><span>Jobb</span></label><label class="p-radio"><input type="radio" name="ord" value="oppdrag"><span>Oppdrag</span></label><label class="p-radio"><input type="radio" name="ord" value="prosjekt"><span>Prosjekt</span></label><label class="p-radio"><input type="radio" name="ord" value="serviceordre"><span>Serviceordre</span></label></div></fieldset>
+</div>
+</div>
+<p class="p-merknad">Dette er en forenklet prøveutgave med oppdiktede data, ikke selve verktøyet. Rollene er et eksempel: dere bestemmer selv hvem som ser hva.</p>
+</section>
+<section class="p-send sim-js" id="send" aria-labelledby="h-send">
+<div class="marg" aria-hidden="true"><b>02</b></div>
+<p class="etikett merke"><b>02</b><span>Send oss dette oppsettet</span></p>
+<h2 id="h-send">Vil dere ha det slik?</h2>
+<p class="f-kontakt-tekst">Knappen åpner e-postprogrammet deres med teksten under. Dere kan endre den, og ingenting sendes før dere selv trykker send.</p>
+<pre class="p-brev" id="p-brev" tabindex="0" aria-label="Teksten som legges i e-posten">Hei!
+
+Vi har prøvd prøveutgaven på ihlerdigital.no og vil gjerne ha en demo med dette oppsettet:
+
+Firma: (skriv firmanavnet her)
+Fag: Elektriker
+Farge: Blå
+Vi sier: jobb
+Deler: Kalender, Min dag, Kunder, Tavle, Tilbud, Skjema, Materialliste
+
+Hilsen
+</pre>
+<p class="p-til etikett">Til: support@ihlerdigital.no · Emne: Demo</p>
+<p class="f-klemme"><a class="knapp-merke f-stor" id="p-send" href="mailto:support@ihlerdigital.no?subject=Demo&amp;body=Hei!%0D%0A%0D%0AVi%20har%20pr%C3%B8vd%20pr%C3%B8veutgaven%20p%C3%A5%20ihlerdigital.no%20og%20vil%20gjerne%20ha%20en%20demo%20med%20dette%20oppsettet%3A%0D%0A%0D%0AFirma%3A%20(skriv%20firmanavnet%20her)%0D%0AFag%3A%20Elektriker%0D%0AFarge%3A%20Bl%C3%A5%0D%0AVi%20sier%3A%20jobb%0D%0ADeler%3A%20Kalender%2C%20Min%20dag%2C%20Kunder%2C%20Tavle%2C%20Tilbud%2C%20Skjema%2C%20Materialliste%0D%0A%0D%0AHilsen%0D%0A">Send oss dette oppsettet</a></p>
+</section>
+</main>
+<footer class="fot">
+<div class="fot-inn">
+<img src="/bilder/merke/logo-mork.svg" alt="Ihler Digital" width="158" height="24" loading="lazy">
+<p class="etikett">Ål · Hallingdal · Org.nr&nbsp;935&nbsp;436&nbsp;389</p>
+<nav aria-label="Bunnmeny"><a href="/apper/">Alle apper og personvern</a><a href="mailto:support@ihlerdigital.no">support@ihlerdigital.no</a></nav>
+</div>
+</footer>
+</body>
+</html>

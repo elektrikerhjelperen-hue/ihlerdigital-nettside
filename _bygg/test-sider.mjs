@@ -7,18 +7,18 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { start } from './server.mjs';
 
-const kand = [process.env.PLAYWRIGHT_DIR, '/tmp/pw660', process.cwd()].filter(Boolean);
+const kand = [process.env.PLAYWRIGHT_DIR, '/Users/kristian/Apper/Radoninspektoren', '/tmp/pw660', process.cwd()].filter(Boolean);
 let chromium;
 for (const k of kand) { try { ({ chromium } = createRequire(k + '/node_modules/')('playwright-core')); break; } catch {} }
 if (!chromium) throw new Error('Fant ikke playwright-core. Sett PLAYWRIGHT_DIR.');
 
 const ut = process.argv[2];
-const SIDER = Object.keys(JSON.parse(fs.readFileSync(new URL('./lenker-grunnlinje.json', import.meta.url), 'utf8')).sider);
+const SIDER = Object.keys(JSON.parse(fs.readFileSync(new URL('./lenker-grunnlinje.json', import.meta.url), 'utf8')).sider).concat('/prov/');
 const BREDDER = [320, 390, 768, 1024, 1440];
 const BILDER = { '/': 'forside', '/elektrikerhjelpen/': 'elektrikerhjelpen', '/prosjektmappa/': 'prosjektmappa', '/apper/': 'alle-apper', '/404.html': '404' };
 
 const { srv, base } = await start();
-const nett = await chromium.launch({ channel: 'chrome' });
+const nett = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] });
 const feil = [];
 for (const modus of ['light', 'dark']) {
   for (const b of BREDDER) {
@@ -33,7 +33,7 @@ for (const modus of ['light', 'dark']) {
         if (document.documentElement.scrollWidth > innerWidth + 1) f.push(`vannrett rulling: ${document.documentElement.scrollWidth} > ${innerWidth}`);
         for (const i of document.images) { if (!i.hasAttribute('alt')) f.push('bilde uten alt: ' + i.src); if (i.complete && i.naturalWidth === 0) f.push('ødelagt bilde: ' + i.src); }
         // Kontrast: synlig tekst mot første ugjennomsiktige bakgrunn oppover.
-        const rgb = (s) => { const m = s.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 0]; return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 }; };
+        const rgb = (s) => { const m = s.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 0], k = s.startsWith('color(') ? 255 : 1; return { r: m[0] * k, g: m[1] * k, b: m[2] * k, a: m.length > 3 ? m[3] : 1 }; };
         const lum = ({ r, g, b }) => { const c = [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
         const bak = (e) => { for (; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.a > 0.5) return c; } return rgb(getComputedStyle(document.body).backgroundColor); };
         const sett = new Set();

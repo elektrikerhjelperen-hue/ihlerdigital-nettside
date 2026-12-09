@@ -8,6 +8,7 @@ import os from 'node:os';
 import { firma, apper } from './data.mjs';
 import { TRINN, trinnSvg, SNITT } from './tegninger.mjs';
 import { MINI, MINI_CSS } from './mini.mjs';
+import { provSide, PROV_HODE } from './prov.mjs';
 
 const ROT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const les = (p) => fs.readFileSync(path.join(ROT, p), 'utf8');
@@ -43,7 +44,7 @@ const HODE = (o) => `<!doctype html>
 <link rel="preload" href="/fonter/bigshoulders.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonter/schibsted.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">${o.stil ? `\n<style>${o.stil}</style>` : ''}
-<script src="/skript.js" defer></script>
+<script src="/skript.js" defer></script>${o.ekstra ? '\n' + o.ekstra : ''}
 </head>
 <body class="${o.klasse || ''}">
 <a class="hopp" href="#innhold">Hopp til innholdet</a>
@@ -137,6 +138,7 @@ ${TILBUD.map(([b, t, x], i) => `<li class="vis" style="--i:${i % 3}"><b aria-hid
 ${marg('02')}
 <div class="f-hode">${merke('02', 'Skreddersydd')}<h2 id="h-tilpass"><span>Deres navn.</span> <span>Deres farger.</span> <span>Deres skjemaer.</span></h2><p>Alle starter med den samme startpakken. Så tilpasser vi den til firmaet. Prøv selv:</p></div>
 ${MINI}
+<p class="f-prov"><a class="knapp-merke" href="/prov/">Prøv hele verktøyet</a><span>Kontor og telefon side om side, med deres firmanavn.</span></p>
 <ul class="f-punkter">
 ${TILPASS.map(([k, t, x]) => `<li class="p-${k}"><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
 </ul>
@@ -176,6 +178,9 @@ ${merke('06', 'Kontakt')}
 </main>
 ` + FOT();
 skriv('index.html', forside);
+
+// ---- Prøveutgaven (jobb 1480): kontor og telefon side om side. Innholdet lages i prov.mjs. ----
+skriv('prov/index.html', HODE({ tittel: 'Prøv verktøyet – Ihler Digital', beskrivelse: 'Prøv en forenklet utgave av prosjekteringsverktøyet: kontor og telefon side om side, satt opp med deres firmanavn, fag og farge. Oppdiktede data.', klasse: 'hjem', ekstra: PROV_HODE }) + provSide({ merke, marg, DEMO, epost: firma.epost }) + FOT());
 
 // ---- Alle apper (lite synlig, bare fra footeren) ------------------------------
 const harPersonvern = (slug) => finnes(`${slug}/personvern/index.html`);
