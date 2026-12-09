@@ -2,12 +2,14 @@
 // «Send» lager lenken kunden åpner (t.html#nøkkel). Ingen e-post/SMS sendes herfra (krever leverandør – venter på Kristian).
 import { $, el, vis as melding, feiltekst, bekreft, debounce, ikon } from './ui.js';
 import { SERVER } from './config.js';
-import { S, hentKunder, lagreKunde, hentPrisliste, lagreTilbud, sendTilbud, forkastTilbud } from './data.js';
+import { S, hentKunder, lagreKunde, hentPrisliste, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud } from './data.js';
 import { kr, tolkTale, isoIdag, plussDager, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer } from './tilbudlogikk.js';
 import { fullAdresse } from './tid.js';
 import { tilbudArk, arkData, pdfKnapp } from './tilbudvis.js';
 
 import { stillhetsvakt } from './talestopp.js';
+/** «9. desember» (Oslo-tid i nettleseren). */
+const datoNorskKort = (iso) => new Date(iso).toLocaleDateString('nb-NO', { day: 'numeric', month: 'long' });
 const SR = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null;
 export const kanLytte = () => !!SR;
 
@@ -303,8 +305,8 @@ function forhandsvis(d, t) {
   d.scrollTop = 0;
 }
 
-/** Sendt/åpnet/akseptert tilbud: lenken (kopier), PDF og arket. */
-function visSendt(t, dEnd = null) {
+/** Sendt/åpnet/akseptert/trukket tilbud: lenken (kopier), PDF, arket og «Trekk tilbake» (sendt, ikke godtatt). */
+function visSendt(t, dEnd = null, { beskjed = 'Lenken er klar.' } = {}) {
   const d = dEnd ?? dialog();
   const ny = !dEnd;
   const p = ny ? new Promise((los) => {
@@ -315,11 +317,14 @@ function visSendt(t, dEnd = null) {
   const data = arkData(t, { firmaNavn: S.firma.firma_navn, lenke });
   const st = tilbudStatus(t);
   const lenkeFelt = el('input', { id: 't-lenke', readonly: true, verdi: lenke, 'aria-label': 'Lenken til kunden' });
+  const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+  const trukket = t.status === 'trukket';
   d.replaceChildren(
     el('div', { klasse: 'innhold' },
       el('h2', {}, `Tilbud ${t.nummer} `, el('span', { klasse: `status ${st}`, tekst: STATUS[st] })),
       el('p', { klasse: 'muted', tekst: `${t.kunde_navn ?? ''} · ${kr(t.sum_ore)}` }),
-      lenke ? el('div', { klasse: 'lenkeboks' },
+      trukket ? el('p', { klasse: 'varsel', id: 't-trukket', tekst: `Trukket ${datoNorskKort(t.trukket_tid)}. Kunden ser at tilbudet er trukket.` }) : '',
+      lenke && !trukket ? el('div', { klasse: 'lenkeboks' },
         SERVER.test ? el('span', { klasse: 'testmerke', tekst: 'Test: ingen e-post/SMS sendt' }) : '',
         lenkeFelt,
         el('div', { klasse: 'handlinger' },
@@ -330,11 +335,28 @@ function visSendt(t, dEnd = null) {
             },
           }),
           pdfKnapp(data))) : '',
-      tilbudArk(data)),
+      trukket ? el('div', { klasse: 'handlinger' }, pdfKnapp(data)) : '',
+      tilbudArk(data),
+      feil,
+      t.status === 'sendt' && kanTilbud() ? el('button', {
+        type: 'button', klasse: 'lenke fare-lenke', id: 't-trekk', tekst: 'Trekk tilbake',
+        onclick: async (ev) => {
+          const knapp = ev.currentTarget; // før await: currentTarget er null etterpå
+          if (!await bekreft('Trekke tilbake tilbudet?', 'Kunden kan ikke lenger godta det, og lenken sier at det er trukket. Det kan ikke angres – lag et nytt tilbud om det trengs.', 'Trekk tilbake', 'Avbryt', { fare: true })) return;
+          knapp.disabled = true; feil.hidden = true;
+          try {
+            const rad = await trekkTilbud(t);
+            visSendt(rad, d, { beskjed: 'Tilbudet er trukket tilbake.' });
+          } catch (e) {
+            feil.textContent = e?.message === 'Kunden har alt godtatt tilbudet' ? 'Kunden har alt godtatt tilbudet. Det kan ikke trekkes.' : feiltekst(e);
+            feil.hidden = false; knapp.disabled = false;
+          }
+        },
+      }) : ''),
     el('div', { klasse: 'knapper' },
       el('button', { type: 'button', klasse: 'knapp gul lagre', tekst: 'Ferdig', onclick: () => lukkMed(d, { tilbud: t }) })));
   if (ny && !d.open) d.showModal();
   d.scrollTop = 0;
-  if (!ny) melding('Lenken er klar.');
+  if (!ny) melding(beskjed);
   return p;
 }

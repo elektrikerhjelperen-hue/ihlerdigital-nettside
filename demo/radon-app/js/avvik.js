@@ -2,6 +2,7 @@
 // Den som meldte ser sine egne under «Mine avvik» i dialogen. Ingen egen fane for ansatte.
 import { $, el, vis as melding, feiltekst, ikon, gjor } from './ui.js';
 import { S, niva, hentAvvik, lukkAvvik, meldAvvik, hentAvtaler, medlem, visningsnavn } from './data.js';
+import { lagreMedNett, VENT_TEKST } from './utboks.js';
 import { nedskaler } from './bilder.js';
 import { hentFil } from './api.js';
 import { dagStart, pluss, datoKort, klokke } from './tid.js';
@@ -55,6 +56,8 @@ export async function meldAvvikDialog({ kunde = null, kundeNavn = '', avtale = n
 
   const tekst = el('textarea', { id: 'avvik-tekst', rows: 5, maxlength: 2000, required: true, 'aria-label': 'Hva skjedde?', placeholder: 'Hva skjedde? Hvor? Skrev du noe galt, skriv bare videre.', enterkeyhint: 'enter' });
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+  const venter = el('p', { klasse: 'sjekktale', role: 'status', id: 'avvik-venter', hidden: true, tekst: VENT_TEKST });
+  const avbrytNett = new AbortController();
   const send = el('button', { type: 'submit', klasse: 'knapp gul', id: 'avvik-send' }, ikon('send'), 'Send');
   const mik = SR ? el('button', { type: 'button', klasse: 'knapp lys mik', id: 'avvik-mik', 'aria-label': 'Snakk inn' }, ikon('mikrofon'), el('span', { tekst: 'Snakk' })) : '';
   const settMik = (pa) => { if (!mik) return; mik.classList.toggle('lytter', pa); mik.querySelector('span').textContent = pa ? 'Ferdig – trykk her' : 'Snakk'; };
@@ -101,7 +104,7 @@ export async function meldAvvikDialog({ kunde = null, kundeNavn = '', avtale = n
     for (const [id, navn] of liste) if (id !== kunde) kundeValg.append(el('option', { value: id, tekst: navn }));
   });
 
-  const lukk = (v) => { stoppLytting(); if (d.open) d.close(); frigi(urlerDialog); svar(v); };
+  const lukk = (v) => { avbrytNett.abort(); stoppLytting(); if (d.open) d.close(); frigi(urlerDialog); svar(v); };
   const skjema = el('form', {
     id: 'avvik-skjema',
     onsubmit: async (ev) => {
@@ -114,10 +117,16 @@ export async function meldAvvikDialog({ kunde = null, kundeNavn = '', avtale = n
       send.disabled = true;
       const kundeId = kundeValg.value || null;
       try {
-        await meldAvvik(forsok, { tekst: t, kunde: kundeId, avtale: kundeId && kundeId === kunde ? avtale : null, bilde });
+        // Uten nett (jobb 1335): dialogen blir stående med teksten og bildet og sender selv når nettet er tilbake (samme id,
+        // så et forsøk der bare svaret ble borte gir ett avvik). Lukkes dialogen, sendes ingenting.
+        await lagreMedNett(() => meldAvvik(forsok, { tekst: t, kunde: kundeId, avtale: kundeId && kundeId === kunde ? avtale : null, bilde }),
+          { signal: avbrytNett.signal, vedVent: () => { venter.hidden = false; } });
+        venter.hidden = true;
         melding('Avviket er meldt.');
         lukk(true);
       } catch (e) {
+        venter.hidden = true;
+        if (e?.avbrutt) return;
         send.disabled = false;
         if (forsok.meldt) {
           // Teksten er meldt, bildet kom ikke fram. Nytt trykk prøver bare bildet (samme avvik).
@@ -135,7 +144,7 @@ export async function meldAvvikDialog({ kunde = null, kundeNavn = '', avtale = n
     el('div', { klasse: 'avvik-topp' }, el('h2', { tekst: 'Meld avvik' }), avbryt, send),
     el('div', { klasse: 'innhold' },
       el('div', { klasse: 'avvik-felt' }, tekst, mik),
-      feil,
+      feil, venter,
       el('div', { klasse: 'avvik-valg' }, bildeKnapp, bildeInput, kundeValg),
       forhand,
       el('button', { type: 'button', klasse: 'knapp lys', id: 'avvik-mine', tekst: alleAvvik() ? 'Alle avvik' : 'Mine avvik', onclick: () => { lukk(false); location.hash = 'avvik'; } })));

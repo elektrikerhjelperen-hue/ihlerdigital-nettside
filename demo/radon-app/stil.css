@@ -337,7 +337,7 @@ input,select{min-height:48px}
 .status.akseptert{background:var(--gronn);color:#fff}
 .status.planlagt{background:var(--gronn-lys);color:var(--gronn)}
 .status.utlopt{background:var(--rod-lys);color:var(--rod)}
-.status.utkast{background:var(--dempet);color:var(--gra)}
+.status.utkast,.status.trukket{background:var(--dempet);color:var(--gra)}
 .status.snart{background:var(--oransje-lys,#ffe8cc);color:var(--oransje,#9a5000)}
 :root[data-tema=mork] .status.apnet{background:#1d2a4a;color:#a9c4ff}
 :root[data-tema=mork] .status.akseptert{color:#111}
@@ -700,3 +700,15 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 .datonav + .rad,.mhode .dato{overflow-wrap:normal}
 #avvik-mine,.o-avvikknapp{min-height:44px}
 .bilderute>.muted{grid-column:1/-1}
+#eksport-logg h3{margin:14px 0 4px;font-size:.95rem}
+.eksport-logg{margin:0;padding-left:1.1em;color:var(--gra)}
+.eksport-logg li{margin:2px 0;overflow-wrap:anywhere}
+/* Bildekøen (jobb 1335): bilder som venter på nett eller ble avvist */
+.miniatyr.venter{position:relative;cursor:default;border:2px dashed var(--gul-kant)}
+.miniatyr.venter img{opacity:.75}
+.miniatyr.venter .merke{position:absolute;left:0;right:0;bottom:0;background:var(--gul-lys);color:var(--tekst);font-size:.68rem;font-weight:700;padding:2px 2px;text-align:center;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+.bildeko-linje{margin:0 0 6px}
+.bildeko-avvist{display:flex;gap:10px;align-items:flex-start;margin-top:8px;padding:8px;border:1px solid var(--linje);border-left:4px solid var(--rod);border-radius:8px}
+.bildeko-avvist img{width:64px;height:64px;object-fit:cover;border-radius:6px;flex:none}
+.bildeko-avvist .tekst{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bildeko-avvist .rad{display:flex;gap:8px;flex-wrap:wrap}

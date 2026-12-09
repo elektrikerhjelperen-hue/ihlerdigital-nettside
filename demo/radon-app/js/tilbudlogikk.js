@@ -25,13 +25,13 @@ export const plussDager = (iso, n) => {
 export const datoNorsk = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
 
 export const STATUS = Object.freeze({
-  utkast: 'Utkast', sendt: 'Sendt', apnet: 'Åpnet', akseptert: 'Godtatt', utlopt: 'Utløpt', planlagt: 'I kalenderen',
+  utkast: 'Utkast', sendt: 'Sendt', apnet: 'Åpnet', akseptert: 'Godtatt', utlopt: 'Utløpt', planlagt: 'I kalenderen', trukket: 'Trukket',
 });
 
-/** Status slik oversikten viser den: utkast, sendt, apnet, akseptert, planlagt (akseptert + avtale), utlopt. */
+/** Status slik oversikten viser den: utkast, sendt, apnet, akseptert, planlagt (akseptert + avtale), utlopt, trukket. */
 export function status(t, idag = isoIdag()) {
   if (t.status === 'akseptert') return t.avtale_id ? 'planlagt' : 'akseptert';
-  if (t.status === 'utkast') return 'utkast';
+  if (t.status === 'utkast' || t.status === 'trukket') return t.status;
   if (t.gyldig_til < idag) return 'utlopt';
   return t.apnet_tid ? 'apnet' : 'sendt';
 }

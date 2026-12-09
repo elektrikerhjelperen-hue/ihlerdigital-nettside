@@ -2,7 +2,7 @@
 // Rollene og hvilke deler som er valgfrie per ansatt, står i firmaoppsettet (serveren). Alt håndheves på serveren.
 import { $, el, vis as melding, feiltekst, bekreft } from './ui.js';
 import { gyldigEpost } from './tid.js';
-import { S, hentMedlemmer, inviter, endreMedlem, fjernMedlem, visningsnavn, hentOppsett, roller, rolle as finnRolle, rolleNavn } from './data.js';
+import { S, hentMedlemmer, inviter, endreMedlem, fjernMedlem, visningsnavn, hentOppsett, roller, rolle as finnRolle, rolleNavn, erLeder } from './data.js';
 
 /** Navnene på delene (modulene) i kjernen. */
 export const DELNAVN = { kalender: 'Kalender', kunder: 'Kunder', tilbud: 'Tilbud', sjekkliste: 'Sjekklister', bilder: 'Bilder', avvik: 'Avvik', oversikt: 'Oversikt', ansatte: 'Ansatte' };
@@ -97,7 +97,8 @@ function endreDialog(m) {
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
   const v = { navn: m.navn, rolle: m.rolle, farge: m.farge, kalender: m.kalender, tilgang: [...(m.tilgang ?? [])], ser: [...(m.ser ?? [])] };
   const navn = el('input', { id: 'e-navn', maxlength: 80, autocomplete: 'off', verdi: m.navn });
-  const rolle = el('select', { id: 'e-rolle', disabled: m.eier }, ...rolleValg(m.rolle));
+  const lasEgen = m.meg && !erLeder(); // bare en leder kan endre sin egen rolle, tilgang og innsyn (serveren sjekker det samme)
+  const rolle = el('select', { id: 'e-rolle', disabled: m.eier || lasEgen }, ...rolleValg(m.rolle));
   const fargeBoks = el('div', { klasse: 'fargevalg', role: 'group', 'aria-label': 'Farge' });
   const tilgangBoks = el('div', { klasse: 'tilgangvalg' });
   const innsynBoks = el('div', { klasse: 'tilgangvalg', id: 'e-innsyn' });
@@ -110,13 +111,13 @@ function endreDialog(m) {
     const r = finnRolle(v.rolle);
     const a = serAlleAlltid(r);
     tilgangBoks.replaceChildren(...valgbareDeler().map((d) => bryter(`e-${d}`, DELNAVN[d] ?? d, harDel(r, d, v.tilgang), {
-      disabled: !kanVelges(r, d), onchange: (e) => { v.tilgang = e.target.checked ? [...v.tilgang, d] : v.tilgang.filter((x) => x !== d); },
+      disabled: lasEgen || !kanVelges(r, d), onchange: (e) => { v.tilgang = e.target.checked ? [...v.tilgang, d] : v.tilgang.filter((x) => x !== d); },
     })));
     const kolleger = S.medlemmer.filter((x) => x.id !== m.id && x.status !== 'fjernet');
     innsynBoks.replaceChildren(
-      bryter('e-alle', 'Alle', a || v.kalender, { disabled: a, onchange: (e) => { v.kalender = e.target.checked; tegnTilgang(); } }),
+      bryter('e-alle', 'Alle', a || v.kalender, { disabled: a || lasEgen, onchange: (e) => { v.kalender = e.target.checked; tegnTilgang(); } }),
       ...(a || v.kalender ? [] : kolleger.map((x) => bryter(`e-ser-${x.id}`, visningsnavn(x), v.ser.includes(x.id), {
-        onchange: (e) => { v.ser = e.target.checked ? [...v.ser, x.id] : v.ser.filter((id) => id !== x.id); },
+        disabled: lasEgen, onchange: (e) => { v.ser = e.target.checked ? [...v.ser, x.id] : v.ser.filter((id) => id !== x.id); },
       }))));
   };
   rolle.addEventListener('change', (e) => { v.rolle = e.target.value; Object.assign(v, standardFor(v.rolle)); tegnTilgang(); });
@@ -149,6 +150,7 @@ function endreDialog(m) {
   el('div', { klasse: 'innhold' },
     el('h2', { tekst: visningsnavn(m) }),
     el('label', { for: 'e-navn', tekst: 'Navn' }), navn,
+    lasEgen ? el('p', { klasse: 'varsel', id: 'e-egen', tekst: 'Du kan endre navn og farge. Bare en leder kan endre din rolle, tilgang og hvem du ser.' }) : '',
     el('label', { for: 'e-rolle', tekst: 'Rolle' }), rolle,
     el('label', { tekst: 'Farge i kalenderen' }), fargeBoks,
     el('label', { tekst: 'Ser kalenderen til' }), innsynBoks,

@@ -231,6 +231,11 @@ export async function sendTilbud(t) {
   return rad;
 }
 export const forkastTilbud = (t) => rpc('forkast_tilbud', { p_firma: F(), p_id: t.id, p_versjon: t.versjon });
+/** Trekk tilbake et sendt (ikke godtatt) tilbud: lenken sier at det er trukket, og kunden kan ikke godta det. */
+export async function trekkTilbud(t) {
+  const [rad] = await rpc('trekk_tilbud', { p_firma: F(), p_id: t.id, p_versjon: t.versjon });
+  return rad;
+}
 export async function tilbudIKalender(t, avtaleId) {
   const [rad] = await rpc('tilbud_i_kalender', { p_firma: F(), p_id: t.id, p_avtale: avtaleId });
   return rad;
@@ -340,24 +345,28 @@ export async function meldAvvik(forsok, { tekst, kunde = null, avtale = null, bi
   return v;
 }
 
+/** Hele eksporten. Serveren skriver hver eksport i loggen (hvem og når), i samme kall. */
 export async function hentEksport() {
   const data = await rpc('eksport', { p_firma: F() });
-  // Kundenotater (jobb 1285): egen funksjon, så en server uten den (eldre utlegg) fortsatt gir en eksport.
-  data.kundenotater = await rpc('eksport_kundenotater', { p_firma: F() }).catch(() => []);
+  // Format 2 (jobb 1308) har kundenotatene med; en eldre server (format 1) har dem i en egen funksjon (jobb 1285).
+  if (!Array.isArray(data.kundenotater)) data.kundenotater = await rpc('eksport_kundenotater', { p_firma: F() }).catch(() => []);
   return data;
 }
+/** De siste eksportene: [{ tid, navn }] (nyeste først). Bare lederen. null = en eldre server uten loggen (ingenting vises). */
+export const hentEksportLogg = () => rpc('eksport_logg', { p_firma: F() }).catch((e) => { if (e?.status === 404) return null; throw e; });
 
 // ---------------------------------------------------------------- bilder (G4): originalen uten metadata, sha256, deler
 /**
  * Legger inn et bilde (bytes = JPEG/PNG; HEIC o.l. er gjort om i bilder.js). Samme bilde på samme sted to ganger gir samme
  * rad, og en fil som alt finnes lastes ikke opp på nytt. Gir { id, sti }.
  */
-export async function leggInnFoto({ kunde, avtale = null, skjema = null, punkt = null, bytes, tekst = '', vedFramdrift }) {
+export async function leggInnFoto({ id = crypto.randomUUID(), firma = F(), kunde, avtale = null, skjema = null, punkt = null, bytes, tekst = '', vedFramdrift }) {
+  // id og firma: bildekøen (bildeko.js) sender samme id ved hvert forsøk, og alltid til firmaet bildet ble tatt i.
   const k = await klargjor(bytes);
-  const r = await rpc('ny_foto', { p_firma: F(), p_id: crypto.randomUUID(), p_kunde: kunde, p_avtale: avtale, p_skjema: skjema, p_punkt: punkt,
+  const r = await rpc('ny_foto', { p_firma: firma, p_id: id, p_kunde: kunde, p_avtale: avtale, p_skjema: skjema, p_punkt: punkt,
     p_sha256: k.sha256, p_type: k.type, p_bredde: k.bredde, p_hoyde: k.hoyde, p_bytes: k.bytes.length, p_tekst: tekst });
   if (r.klar) return r;
-  const klar = () => rpc('foto_klar', { p_firma: F(), p_id: r.id });
+  const klar = () => rpc('foto_klar', { p_firma: firma, p_id: r.id });
   try {
     if (k.bytes.length > DEL_GRENSE) await lastOppIDelerTil(r.sti, k.bytes, k.type, vedFramdrift);
     else await lastOppFil(r.sti, new Blob([k.bytes], { type: k.type }));

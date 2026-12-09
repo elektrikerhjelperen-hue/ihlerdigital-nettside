@@ -6,7 +6,7 @@ import { brukTema, merke } from './tema.js';
 import { regnskapDialog, visTilbakemelding } from './regnskap.js';
 import { claudeDialog, visForesporsel, claudePa, antallVenter, vedEndring as claudeVedEndring } from './claude.js';
 import { S, hentRegnskap, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanSkrive, kanTilbud, erLeder, erMontor, visningsnavn, medlem } from './data.js';
-import { $, el, ikon, vis, feiltekst, gjor } from './ui.js';
+import { $, el, ikon, vis, feiltekst, gjor, bekreft } from './ui.js';
 import * as kalender from './kalender.js';
 import * as kunder from './kunder.js';
 import * as mindag from './mindag.js';
@@ -19,6 +19,7 @@ import * as avvik from './avvik.js';
 import { glemBilder } from './bilder.js';
 import { glemMaler } from './data.js';
 import { glemUtboks } from './utboks.js';
+import { glemBildeko, antallUsendte, antallAvvist, settEier } from './bildeko.js';
 
 // Alle har «Min dag» og «Kalender» (kalenderen viser seg selv + dem admin har gitt innsyn i).
 const VISNINGER = {
@@ -114,13 +115,30 @@ function kobleInnlogging() {
   $('ny-epost').addEventListener('click', () => visInnlogging());
 }
 
-async function loggUt(melding = '') {
+/** Bilder som ikke er sendt (jobb 1335): spør før de forkastes. Gir true = gå videre. */
+async function slippUsendte(hva) {
+  const n = antallUsendte();
+  if (!n) return true;
+  const avvist = antallAvvist();
+  const naa = hva === 'Logge ut' ? 'Logger du ut nå' : 'Bytter du firma nå';
+  const forklaring = avvist === n ? `Serveren tok ikke imot bildene. Blir du på siden, kan du prøve igjen. ${naa}, går de tapt.`
+    : `Blir du på siden, sendes bildene når du får nett. ${naa}, går de tapt.`;
+  return bekreft(`${n === 1 ? '1 bilde er' : `${n} bilder er`} ikke sendt. ${hva} likevel?`, forklaring, hva, 'Avbryt', { fare: true });
+}
+/** Logg ut-knappene: spør først hvis noe ikke er sendt. */
+async function loggUtKnapp() { if (await slippUsendte('Logge ut')) await loggUt('', { valgt: true }); }
+
+/** valgt = brukeren trykket Logg ut (og har svart på spørsmålet om bilder). Ellers (12 timer, 401): bildene som ikke er sendt,
+ * blir liggende i minnet og sendes når samme bruker logger inn igjen (bildeko.settEier). */
+async function loggUt(melding = '', { valgt = false } = {}) {
   await loggUtServer();
+  const igjen = valgt ? 0 : antallUsendte();
+  if (igjen) melding = `${melding ? `${melding} ` : ''}${igjen === 1 ? '1 bilde er' : `${igjen} bilder er`} ikke sendt – logg inn igjen, så sendes ${igjen === 1 ? 'det' : 'de'}. Ikke lukk siden.`;
   S.firma = null; S.oppsett = null; S.medlemmer = [];
   aktiv = null;
   document.body.classList.remove('bilmodus');
   bil.settPa(false); // neste som logger inn på samme telefon starter i vanlig visning
-  glemBilder(); glemMaler(); glemUtboks();
+  glemBilder(); glemMaler(); glemUtboks(); if (valgt || !igjen) glemBildeko();
   for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
   visInnlogging(melding);
 }
@@ -171,7 +189,7 @@ function kobleMeny() {
     $('meny-knapp').setAttribute('aria-expanded', String(!$('meny').hidden));
   });
   document.addEventListener('click', (e) => { if (!$('meny').contains(e.target)) lukkMeny(); });
-  $('logg-ut').addEventListener('click', () => { lukkMeny(); loggUt(); });
+  $('logg-ut').addEventListener('click', () => { lukkMeny(); loggUtKnapp(); });
   $('meny-bil').addEventListener('click', () => { lukkMeny(); bilModus(true); });
   const bk = document.getElementById('bil-knapp'); // fast Bil-knapp i toppen (mobil, de som har Min dag)
   if (bk) { bk.append(ikon('bil'), el('span', { tekst: 'Bil' })); bk.addEventListener('click', () => bilModus(true)); }
@@ -183,10 +201,11 @@ function kobleMeny() {
   $('meny-avvik').addEventListener('click', async () => { lukkMeny(); if (await avvik.meldAvvikDialog() && aktiv === 'avvik') await oppfrisk(); });
   for (const b of document.querySelectorAll('[data-tema-knapp]')) b.addEventListener('click', () => { byttTema(); lukkMeny(); });
   $('meny-firma').addEventListener('change', async (e) => {
-    S.firma = S.oppsett.medlemskap.find((m) => m.firma_id === e.target.value) ?? S.firma;
     lukkMeny();
+    if (!await slippUsendte('Bytte firma')) { e.target.value = S.firma.firma_id; return; } // bildene hører til dette firmaet
+    S.firma = S.oppsett.medlemskap.find((m) => m.firma_id === e.target.value) ?? S.firma;
     for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
-    glemBilder(); glemMaler(); glemUtboks();
+    glemBilder(); glemMaler(); glemUtboks(); glemBildeko();
     await gjor(async () => { await hentMedlemmer(); await hentRegnskap(); byggMeny(); aktiv = null; await visRute(); });
   });
 }
@@ -228,7 +247,7 @@ function visIngenTilgang() {
   $('vis-ingen').replaceChildren(el('div', { klasse: 'kort midtboks' },
     el('h1', { tekst: 'Ingen tilgang' }),
     el('p', { klasse: 'muted', tekst: `Innlogget som ${S.oppsett?.epost ?? ''}.` }),
-    el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Logg ut', onclick: () => loggUt() })));
+    el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Logg ut', onclick: () => loggUtKnapp() })));
 }
 
 function visFirmaskjema() {
@@ -251,7 +270,7 @@ function visFirmaskjema() {
   el('label', { for: 'mitt-navn', tekst: 'Ditt navn' }), el('input', { id: 'mitt-navn', required: true, maxlength: 80, autocomplete: 'name' }),
   feil,
   el('button', { type: 'submit', klasse: 'knapp gul stor-knapp', tekst: 'Lag firma' }),
-  el('button', { type: 'button', klasse: 'lenke', tekst: 'Logg ut', onclick: () => loggUt() }));
+  el('button', { type: 'button', klasse: 'lenke', tekst: 'Logg ut', onclick: () => loggUtKnapp() }));
   sek.replaceChildren(skjema);
   visSeksjon('firma');
   skjema.querySelector('#firma-navn').focus();
@@ -304,6 +323,7 @@ async function start() {
     return;
   }
   $('testmerke-topp').hidden = !SERVER.test;
+  settEier(S.oppsett.epost); // bilder fra før en automatisk utlogging: sendes bare hvis det er samme bruker
   if (!S.firma) {
     $('topp').hidden = true; $('bunnmeny').hidden = true;
     if (S.oppsett.nye_firma) visFirmaskjema(); else { visSeksjon('ingen'); visIngenTilgang(); }

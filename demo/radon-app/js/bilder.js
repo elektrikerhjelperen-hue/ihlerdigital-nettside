@@ -7,6 +7,18 @@ import { S, kanSe, hentBilder, hentFotoer, leggInnFoto, skjulFoto, erPlanlegger,
 import { filtype } from './bildefil.js';
 import { sjekkFil, nyStorrelse, FORSOK, MAKS_BYTES } from './bildelogikk.js';
 import { datoKort, klokke } from './tid.js';
+import * as ko from './bildeko.js';
+
+// Bildekøen (jobb 1335) sender med leggInnFoto: samme id ved hvert forsøk, og firmaet bildet ble tatt i. Feiler det med noe annet
+// enn nettet, får feilen en norsk tekst (vises ved bildet med «Prøv igjen» og «Forkast»).
+ko.settSender(async (p, vedFramdrift) => {
+  try {
+    await leggInnFoto({ id: p.id, firma: p.firma, kunde: p.kunde, avtale: p.avtale, skjema: p.skjema, punkt: p.punkt, bytes: p.bytes, vedFramdrift });
+  } catch (e) {
+    if (e && typeof e === 'object') e.visGrunn = e.status != null ? feiltekst(e) : (e.message || 'Kunne ikke lagre bildet.');
+    throw e;
+  }
+});
 
 // ---------------------------------------------------------------- nedskalering (fjerner EXIF/GPS)
 
@@ -123,18 +135,18 @@ export function bildeKnapper({ kunde, avtale = null, skjema = null, punkt = null
   const lastOpp = async (filer) => {
     const liste = [...filer];
     if (!liste.length) return;
-    let ok = 0;
+    let ok = 0; let venter = 0;
     const feil = [];
     for (const [i, fil] of liste.entries()) {
       status.textContent = liste.length > 1 ? `Laster opp ${i + 1} av ${liste.length} …` : 'Laster opp …';
-      try {
-        const bytes = await lesOriginal(fil);
-        await leggInnFoto({ kunde, avtale, skjema, punkt, bytes,
-          vedFramdrift: (a) => { status.textContent = `Laster opp ${liste.length > 1 ? `${i + 1} av ${liste.length} ` : ''}… ${Math.round(a * 100)} %`; } });
-        ok++;
-      } catch (e) {
-        feil.push(e?.status != null ? feiltekst(e) : (e?.message || 'Kunne ikke lagre bildet.'));
-      }
+      let bytes;
+      try { bytes = await lesOriginal(fil); } catch (e) { feil.push(e?.message || 'Kunne ikke lese bildet.'); continue; }
+      // Køen: kommer bildet ikke fram, blir det stående ved de andre bildene («Venter på nett», eller grunnen + Prøv igjen/Forkast).
+      const r = await ko.leggTil({ kunde, avtale, skjema, punkt, bytes, type: filtype(bytes) ?? 'image/jpeg',
+        vedFramdrift: (a) => { status.textContent = `Laster opp ${liste.length > 1 ? `${i + 1} av ${liste.length} ` : ''}… ${Math.round(a * 100)} %`; } });
+      if (r.status === 'sendt') ok++;
+      else if (r.status === 'venter') venter++;
+      else if (r.status === 'avvist') feil.push(r.grunn || 'Bildet ble ikke lagret.');
     }
     status.textContent = '';
     if (ok) vedLagt?.();
@@ -142,7 +154,8 @@ export function bildeKnapper({ kunde, avtale = null, skjema = null, punkt = null
     if (feil.length) {
       const hvor = liste.length > 1 ? `${feil.length} av ${liste.length} bilder ble ikke lagret: ` : '';
       melding(`${hvor}${[...new Set(feil)].join(' ')}`, { feil: true, ms: 10000 });
-    } else if (ok) melding(ok === 1 ? 'Bildet er lagret.' : `${ok} bilder er lagret.`);
+    } else if (venter) melding(`Ingen nett. ${ko.ventetekst(venter)}`, { ms: 6000 });
+    else if (ok) melding(ok === 1 ? 'Bildet er lagret.' : `${ok} bilder er lagret.`);
   };
   const lagInput = (kamera) => {
     const inp = el('input', { type: 'file', accept: 'image/*', hidden: true, ...(kamera ? { capture: 'environment' } : { multiple: true }), 'data-bildeinput': kamera ? 'kamera' : 'fil' });
@@ -166,22 +179,77 @@ export function bildeBoks({ kunde, avtale = null, skjema = null, punkt = null, k
   if (!kanSe('bilder')) return Object.assign(el('section', { klasse: 'bildeboks', hidden: true }), { oppdater: () => {} });
   const overskrift = el('h3', { klasse: 'bildetittel', tekst: tittel });
   const rute = el('div', { klasse: 'bilderute' });
-  const boks = el('section', { klasse: 'bildeboks', 'data-bildeboks': skjema ? `${skjema}${punkt ? `/${punkt}` : ''}` : avtale ?? kunde, hidden: skjulTom }, overskrift, rute);
+  const ventelinje = el('p', { klasse: 'sjekktale bildeko-linje', role: 'status', hidden: true });
+  const avviste = el('div', { klasse: 'bildeko-avviste' });
+  const boks = el('section', { klasse: 'bildeboks', 'data-bildeboks': skjema ? `${skjema}${punkt ? `/${punkt}` : ''}` : avtale ?? kunde, hidden: skjulTom },
+    overskrift, ventelinje, rute, avviste);
   let nr = 0;
+  let rader = null; let hentefeil = '';
+  // Tegner serverens bilder + de som står i køen (fra minnet). Kalles også når køen endrer seg, uten å hente på nytt.
+  const tegn = () => {
+    const iKo = ko.usendte({ kunde, avtale, skjema, punkt }).filter((p) => !(rader ?? []).some((b) => b.id === p.id));
+    const vent = iKo.filter((p) => p.status !== 'avvist');
+    const avvist = iKo.filter((p) => p.status === 'avvist');
+    const antall = (rader?.length ?? 0) + iKo.length;
+    overskrift.textContent = antall ? `${tittel} (${antall})` : tittel;
+    boks.hidden = skjulTom && !antall && !hentefeil;
+    const n = vent.filter((p) => p.status === 'venter').length;
+    ventelinje.textContent = ko.ventetekst(n);
+    ventelinje.hidden = !n;
+    const server = (rader ?? []).map((b) => miniatyr(b, (x) => visStort(x, () => { oppdater(); vedEndring?.(); })));
+    const tom = !server.length && !vent.length && !avvist.length;
+    rute.replaceChildren(...server, ...vent.map(ventendeMiniatyr),
+      ...(hentefeil ? [el('p', { klasse: 'muted', tekst: hentefeil })] : tom && rader ? [el('p', { klasse: 'muted liten', tekst: 'Ingen bilder ennå.' })] : []));
+    avviste.replaceChildren(...avvist.map(avvistRad));
+  };
   const oppdater = async () => {
     const mitt = ++nr;
-    let rader;
-    try { rader = skjema ? (await hentFotoer({ skjema })).filter((b) => (b.punkt_id ?? null) === punkt) : await hentBilder(avtale ? { avtale } : { kunde }); } catch (e) { rute.replaceChildren(el('p', { klasse: 'muted', tekst: feiltekst(e) })); return; }
-    if (mitt !== nr) return;
-    overskrift.textContent = rader.length ? `${tittel} (${rader.length})` : tittel;
-    boks.hidden = skjulTom && !rader.length;
-    rute.replaceChildren(...(rader.length ? rader.map((b) => miniatyr(b, (x) => visStort(x, () => { oppdater(); vedEndring?.(); })))
-      : [el('p', { klasse: 'muted liten', tekst: 'Ingen bilder ennå.' })]));
+    try {
+      const r = skjema ? (await hentFotoer({ skjema })).filter((b) => (b.punkt_id ?? null) === punkt) : await hentBilder(avtale ? { avtale } : { kunde });
+      if (mitt !== nr) return;
+      rader = r; hentefeil = '';
+    } catch (e) { if (mitt !== nr) return; hentefeil = feiltekst(e); }
+    tegn();
   };
   if (kanLeggeInn) boks.append(bildeKnapper({ kunde, avtale, skjema, punkt, kompakt: !!punkt, vedLagt: () => { oppdater(); vedEndring?.(); } }).knapper);
+  const treffer = (p) => p.firma === S.firma?.firma_id
+    && (skjema ? p.skjema === skjema && (p.punkt ?? null) === (punkt ?? null) : avtale ? p.avtale === avtale : p.kunde === kunde);
+  let varTilkoblet = false;
+  const slutt = ko.lytt(({ type, post }) => {
+    if (boks.isConnected) varTilkoblet = true;
+    else if (varTilkoblet) { slutt(); return; } // boksen er tatt bort fra skjermen
+    if (post && !treffer(post)) return;
+    if (type === 'sendt' && post?.status === 'sendt') { oppdater(); vedEndring?.(); } else tegn(); // sendt: vanlig miniatyr fra serveren
+  });
   boks.oppdater = oppdater;
   oppdater();
   return boks;
+}
+
+/** Bilde i køen: miniatyr fra minnet med «Venter på nett» (eller «Sender …»). */
+function ventendeMiniatyr(p) {
+  return el('div', { klasse: `miniatyr venter${p.status === 'sender' ? ' sender' : ''}`, 'data-venter': p.id, role: 'img', 'aria-label': p.status === 'sender' ? 'Bildet sendes' : 'Bildet venter på nett' },
+    p.url ? el('img', { src: p.url, alt: '' }) : '',
+    el('span', { klasse: 'merke', tekst: p.status === 'sender' ? 'Sender …' : 'Venter på nett' }));
+}
+
+/** Bilde serveren sa nei til: grunnen, «Prøv igjen» og «Forkast» (aldri stille borte). */
+function avvistRad(p) {
+  const prov = el('button', { type: 'button', klasse: 'knapp lys', 'data-prov-igjen': p.id, tekst: 'Prøv igjen',
+    onclick: async () => {
+      prov.disabled = true;
+      const s = await ko.provIgjen(p.id);
+      if (s === 'avvist') melding(p.grunn || 'Bildet ble ikke lagret.', { feil: true });
+      else if (s === 'sendt') melding('Bildet er lagret.');
+    } });
+  return el('div', { klasse: 'bildeko-avvist', 'data-avvist': p.id },
+    p.url ? el('img', { src: p.url, alt: 'Bildet som ikke ble lagret' }) : '',
+    el('div', { klasse: 'tekst' },
+      el('strong', { tekst: 'Ikke lagret' }),
+      el('span', { klasse: 'liten', tekst: p.grunn || 'Serveren tok ikke imot bildet.' }),
+      el('div', { klasse: 'rad' }, prov,
+        el('button', { type: 'button', klasse: 'knapp lys', 'data-forkast': p.id, tekst: 'Forkast',
+          onclick: async () => { if (await bekreft('Forkaste bildet?', 'Bildet er ikke lagret og blir borte.', 'Forkast', 'Avbryt', { fare: true })) ko.forkast(p.id); } }))));
 }
 
 /** Kan jeg ta bilde på avtalen? Egen avtale, eller en jeg kan planlegge for (samme regel som serveren). */

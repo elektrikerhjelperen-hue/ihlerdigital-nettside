@@ -68,10 +68,25 @@ export function feltTekst(s) {
 }
 export const linjeTekst = (linjer) => (linjer ?? []).map((l) => `${l.antall} × ${l.navn ?? ''} (${kroner(l.pris_ore)} kr)`).join(' | ');
 
-export const bildeFil = (b) => `bilder/${b.id}.jpg`;
+/** Filnavnet i zip-en (png beholder .png; alt annet er JPEG). */
+export const bildeFil = (b) => `bilder/${b.id}.${b.type === 'image/png' ? 'png' : 'jpg'}`;
 export const avvikBildeFil = (v) => `avvik-bilder/${v.id}.jpg`;
 
-const STATUS_TILBUD = { utkast: 'Utkast', sendt: 'Sendt', akseptert: 'Godtatt' };
+const STATUS_TILBUD = { utkast: 'Utkast', sendt: 'Sendt', akseptert: 'Godtatt', trukket: 'Trukket' };
+const STATUS_SKJEMA = { utkast: 'Utkast', levert: 'Levert', godkjent: 'Godkjent' };
+const SLAG_SKJEMA = { sluttkontroll: 'Sluttkontroll', befaring: 'Befaring' };
+const STATUS_UTKAST = { venter: 'Venter', bekreftet: 'Bekreftet', forkastet: 'Forkastet' };
+const STATUS_SENDING = { sender: 'Sender', sendt: 'Sendt', feil: 'Feil' };
+/** Skjema: «Sendt tilbake» når det er sendt tilbake etter siste levering (status er da utkast igjen). */
+export function skjemaStatus(r) {
+  if (r.status === 'utkast' && r.tilbake && (!r.levert || new Date(r.tilbake) >= new Date(r.levert))) return 'Sendt tilbake';
+  return STATUS_SKJEMA[r.status] ?? r.status ?? '';
+}
+/** Mal: «Dør lukket (bilde) | …» og «Isolasjon (MΩ) | …». */
+const malPunkter = (r) => (r.punkter ?? []).map((p) => `${p.tekst}${p.bilde ? ' (bilde)' : ''}`).join(' | ');
+const malFelt = (r) => (r.felt ?? []).map((f) => `${f.navn}${f.enhet ? ` (${f.enhet})` : ''}`).join(' | ');
+/** Utkast fra Claude: feltene som «navn: Ola | adresse: …» (verdier som ikke er tekst, som JSON). */
+export const dataTekst = (d) => Object.entries(d ?? {}).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(' | ');
 
 /** Kolonnene i hvert regneark. verdi(rad) gir det som står i cella. */
 export const ARK = {
@@ -112,11 +127,34 @@ export const ARK = {
     { navn: 'Tiltak', verdi: (r) => r.tiltak }, { navn: 'Lukket', verdi: (r) => tidCsv(r.lukket) }, { navn: 'Lukket av', verdi: (r) => r.lukket_av },
     { navn: 'Bilde', verdi: (r) => (r.bilde_sti ? avvikBildeFil(r) : '') }, { navn: 'Slettet', verdi: (r) => tidCsv(r.slettet) },
   ],
+  skjema: [
+    { navn: 'Id', verdi: (r) => r.id }, { navn: 'Navn', verdi: (r) => r.navn || SLAG_SKJEMA[r.slag] || '' },
+    { navn: 'Slag', verdi: (r) => SLAG_SKJEMA[r.slag] ?? 'Fritt skjema' }, { navn: 'Mal-id', verdi: (r) => r.mal_id },
+    { navn: 'Status', verdi: skjemaStatus },
+    { navn: 'Avtale-id', verdi: (r) => r.avtale_id }, { navn: 'Avtale start', verdi: (r) => tidCsv(r.avtale_start) },
+    { navn: 'Kunde-id', verdi: (r) => r.kunde_id }, { navn: 'Kunde', verdi: (r) => r.kunde },
+    { navn: 'Punkter', verdi: punktTekst }, { navn: 'Felt', verdi: feltTekst }, { navn: 'Merknad', verdi: (r) => r.notat },
+    { navn: 'Hoppet over', verdi: (r) => jaNei(r.hoppet_over) }, { navn: 'Begrunnelse', verdi: (r) => r.begrunnelse },
+    { navn: 'Ferdig', verdi: (r) => tidCsv(r.ferdig) }, { navn: 'Ferdig av', verdi: (r) => r.ferdig_av },
+    { navn: 'Levert', verdi: (r) => tidCsv(r.levert) }, { navn: 'Levert av', verdi: (r) => r.levert_av },
+    { navn: 'Godkjent', verdi: (r) => tidCsv(r.godkjent) }, { navn: 'Godkjent av', verdi: (r) => r.godkjent_av },
+    { navn: 'Sendt tilbake', verdi: (r) => tidCsv(r.tilbake) }, { navn: 'Sendt tilbake av', verdi: (r) => r.tilbake_av },
+    { navn: 'Grunn', verdi: (r) => r.tilbake_grunn },
+    { navn: 'Opprettet', verdi: (r) => tidCsv(r.opprettet) }, { navn: 'Endret', verdi: (r) => tidCsv(r.endret) }, { navn: 'Slettet', verdi: (r) => tidCsv(r.slettet) },
+  ],
+  skjemamaler: [
+    { navn: 'Id', verdi: (r) => r.id }, { navn: 'Navn', verdi: (r) => r.navn || SLAG_SKJEMA[r.slag] || '' },
+    { navn: 'Slag', verdi: (r) => SLAG_SKJEMA[r.slag] ?? 'Fritt skjema' }, { navn: 'I bruk', verdi: (r) => jaNei(r.aktiv && !r.skjult) },
+    { navn: 'Spørsmål', verdi: malPunkter }, { navn: 'Felt', verdi: malFelt },
+    { navn: 'Opprettet', verdi: (r) => tidCsv(r.opprettet) }, { navn: 'Endret', verdi: (r) => tidCsv(r.endret) }, { navn: 'Skjult', verdi: (r) => tidCsv(r.skjult) },
+  ],
   bilder: [
     { navn: 'Fil', verdi: (r) => (r.med_fil ? bildeFil(r) : '') }, { navn: 'Id', verdi: (r) => r.id },
     { navn: 'Kunde-id', verdi: (r) => r.kunde_id }, { navn: 'Kunde', verdi: (r) => r.kunde }, { navn: 'Avtale-id', verdi: (r) => r.avtale_id },
+    { navn: 'Skjema-id', verdi: (r) => r.skjema_id }, { navn: 'Spørsmål-id', verdi: (r) => r.punkt_id },
     { navn: 'Tekst', verdi: (r) => r.tekst }, { navn: 'Tatt av', verdi: (r) => r.tatt_av }, { navn: 'Tatt', verdi: (r) => tidCsv(r.tatt) },
     { navn: 'Bredde', verdi: (r) => r.bredde }, { navn: 'Høyde', verdi: (r) => r.hoyde }, { navn: 'Bytes', verdi: (r) => r.bytes },
+    { navn: 'Type', verdi: (r) => r.type }, { navn: 'SHA-256', verdi: (r) => r.sha256 },
     { navn: 'Skjult', verdi: (r) => tidCsv(r.skjult) },
   ],
   kundenotater: [
@@ -133,7 +171,34 @@ export const ARK = {
     { navn: 'Beskrivelse', verdi: (r) => r.beskrivelse }, { navn: 'Pris kr inkl. mva', verdi: (r) => kroner(r.pris_ore) },
     { navn: 'Avtaletype', verdi: (r) => typeNavn(r.avtale_type) }, { navn: 'Slettet', verdi: (r) => tidCsv(r.slettet) },
   ],
+  eksport_logg: [
+    { navn: 'Eksportert', verdi: (r) => tidCsv(r.tid) }, { navn: 'Av', verdi: (r) => r.navn },
+  ],
+  // Bare med i zip-en når firmaet har slike data (Claude og Tripletex er av som standard).
+  claude_tilkoblinger: [
+    { navn: 'Id', verdi: (r) => r.id }, { navn: 'Hvem', verdi: (r) => r.navn }, { navn: 'Klient', verdi: (r) => r.klient_navn },
+    { navn: 'Koblet til', verdi: (r) => tidCsv(r.opprettet) }, { navn: 'Sist brukt', verdi: (r) => tidCsv(r.sist_brukt) },
+    { navn: 'Koblet fra', verdi: (r) => tidCsv(r.tilbakekalt) }, { navn: 'Koblet fra av', verdi: (r) => r.tilbakekalt_av },
+  ],
+  claude_utkast: [
+    { navn: 'Id', verdi: (r) => r.id }, { navn: 'Slag', verdi: (r) => r.slag }, { navn: 'Innhold', verdi: (r) => dataTekst(r.data) },
+    { navn: 'Begrunnelse', verdi: (r) => r.begrunnelse }, { navn: 'Status', verdi: (r) => STATUS_UTKAST[r.status] ?? r.status },
+    { navn: 'Laget for', verdi: (r) => r.laget_av }, { navn: 'Laget', verdi: (r) => tidCsv(r.opprettet) },
+    { navn: 'Behandlet', verdi: (r) => tidCsv(r.behandlet) }, { navn: 'Behandlet av', verdi: (r) => r.behandlet_av },
+  ],
+  regnskap_sendinger: [
+    { navn: 'Id', verdi: (r) => r.id }, { navn: 'Avtale-id', verdi: (r) => r.avtale_id }, { navn: 'Kunde', verdi: (r) => r.kunde },
+    { navn: 'Status', verdi: (r) => STATUS_SENDING[r.status] ?? r.status }, { navn: 'Id i Tripletex', verdi: (r) => r.tripletex_id },
+    { navn: 'Feil', verdi: (r) => r.feil }, { navn: 'Forsøk', verdi: (r) => r.forsok }, { navn: 'Sendt av', verdi: (r) => r.laget_av },
+    { navn: 'Første forsøk', verdi: (r) => tidCsv(r.laget) }, { navn: 'Sendt', verdi: (r) => tidCsv(r.sendt) },
+  ],
+  regnskap_kunder: [
+    { navn: 'Kunde-id', verdi: (r) => r.kunde_id }, { navn: 'Kunde', verdi: (r) => r.kunde },
+    { navn: 'Id i Tripletex', verdi: (r) => r.tripletex_id }, { navn: 'Koblet', verdi: (r) => tidCsv(r.laget) },
+  ],
 };
+/** Regneark som bare tas med når det finnes rader. */
+export const VALGFRIE_ARK = ['claude_tilkoblinger', 'claude_utkast', 'regnskap_sendinger', 'regnskap_kunder'];
 
 /** Bildene som skal med som filer: { navn i zip, sti i bøtta, bytes }. */
 export function bildeliste(data) {
@@ -148,14 +213,17 @@ export const GRENSE_MAKS = 1500 * 1024 * 1024; // over dette: for mye for minnet
 
 /** Tekstfilene i zip-en: ett regneark per type + data.json + LES-MEG.txt. */
 export function tekstfiler(data) {
-  const filer = Object.entries(ARK).map(([navn, kol]) => ({ navn: `${navn}.csv`, tekst: lagCsv(data[navn] ?? [], kol) }));
+  const ark = Object.entries(ARK).filter(([navn]) => !VALGFRIE_ARK.includes(navn) || (data[navn] ?? []).length);
+  const filer = ark.map(([navn, kol]) => ({ navn: `${navn}.csv`, tekst: lagCsv(data[navn] ?? [], kol) }));
   filer.push({ navn: 'data.json', tekst: `${JSON.stringify(data, null, 1)}\n` });
-  const ant = Object.keys(ARK).map((n) => `${n}: ${(data[n] ?? []).length}`).join('\r\n');
+  const ant = ark.map(([n]) => `${n}: ${(data[n] ?? []).length}`).join('\r\n');
   filer.push({
     navn: 'LES-MEG.txt',
     tekst: `Eksport fra ${FIRMA.navn}\r\nFirma: ${data.firma?.navn ?? ''}\r\nLaget: ${tidCsv(data.eksportert)}\r\n\r\n`
-      + 'Regnearkene (.csv) åpnes i Excel (semikolon, UTF-8). data.json har alt samlet. Bildene ligger i bilder/ og avvik-bilder/.\r\n'
-      + 'Rader med «Slettet» er slettet i appen, men tatt med her.\r\n\r\n'
+      + 'Regnearkene (.csv) åpnes i Excel (semikolon, UTF-8). data.json har alt samlet, også oppsettet (roller, avtaletyper, deler).\r\n'
+      + 'Bildene ligger i bilder/ (også bilder i skjema: se Skjema-id i bilder.csv) og avvik-bilder/.\r\n'
+      + 'skjema.csv har alle skjema (sluttkontroll, befaring og egne skjema); sjekklister.csv er bare sluttkontroll og befaring.\r\n'
+      + 'Rader med «Slettet» er slettet i appen, men tatt med her. Bilder som aldri ble ferdig lastet opp, finnes ikke og er ikke med.\r\n\r\n'
       + `Antall rader:\r\n${ant}\r\n`,
   });
   return filer;
@@ -166,6 +234,12 @@ export function zipNavn(firma, d = new Date()) {
   const slug = String(firma ?? '').toLowerCase().replaceAll('æ', 'ae').replaceAll('ø', 'o').replaceAll('å', 'a')
     .normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'firma';
   return `${FIRMA.filnavn}-eksport-${slug}-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.zip`;
+}
+
+/** Loggen: «Eksportert av Anne Leder 9. desember 2026 kl. 10:59». mnd = månedsnavnene (tid.js). */
+export function eksportLoggTekst(r, mnd) {
+  const d = new Date(r.tid);
+  return `Eksportert av ${r.navn || 'ukjent'} ${d.getDate()}. ${mnd[d.getMonth()]} ${d.getFullYear()} kl. ${p2(d.getHours())}:${p2(d.getMinutes())}`;
 }
 
 export const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0).replace('.', ',')} MB`;

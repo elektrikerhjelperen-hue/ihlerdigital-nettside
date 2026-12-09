@@ -34,6 +34,7 @@ function vis(t) {
   }
   document.title = `Tilbud ${t.nummer} – ${t.firma_navn}`;
   if ('tema' in t) { tema = t.tema; brukTema(tema); }
+  if (t.tilgjengelig === false) { visUtilgjengelig(t); return; }
   const data = arkData(t, { lenke: location.href });
   let topp;
   if (t.status === 'akseptert') {
@@ -49,6 +50,7 @@ function vis(t) {
         if (!await bekreft('Godta tilbudet?', `${t.firma_navn} får beskjed og tar kontakt for å avtale tid.`, 'Godta', 'Avbryt')) return;
         knapp.disabled = true;
         try { vis(await rpc('godta_tilbud', { p_token: token })); } catch (e) {
+          if (e.message === 'tilbudet er trukket tilbake') { vis({ ...t, status: 'trukket', tilgjengelig: false }); return; }
           melding(e.message === 'tilbudet er utløpt' ? 'Tilbudet er utløpt.' : 'Det gikk ikke. Prøv igjen.', { feil: true });
           knapp.disabled = false;
         }
@@ -56,11 +58,27 @@ function vis(t) {
     });
   }
   hoved.replaceChildren(
-    el('div', { klasse: 'kundetopp' }, ...(temaVariabler(tema).logo ? merke(tema, { bakgrunn: 'mork', under: t.firma_navn }) : merke(null, { bakgrunn: 'mork', reserveNavn: t.firma_navn ?? 'Tilbud' }))),
-    SERVER.test ? el('p', { klasse: 'testmerke', tekst: 'Testbasen – bare oppdiktede data' }) : '',
+    ...kundetopp(t),
     topp,
     tilbudArk(data),
     el('div', { klasse: 'handlinger' }, pdfKnapp(data, { tekst: 'Last ned PDF' })));
+}
+
+/** Firmaets merke øverst (og testmerket på testbasen). */
+const kundetopp = (t) => [
+  el('div', { klasse: 'kundetopp' }, ...(temaVariabler(tema).logo ? merke(tema, { bakgrunn: 'mork', under: t.firma_navn }) : merke(null, { bakgrunn: 'mork', reserveNavn: t.firma_navn ?? 'Tilbud' }))),
+  SERVER.test ? el('p', { klasse: 'testmerke', tekst: 'Testbasen – bare oppdiktede data' }) : '',
+];
+
+/** Trukket tilbud, eller lenken er for gammel: bare firmanavn og tilbudsnummer (serveren gir ikke mer). */
+function visUtilgjengelig(t) {
+  const trukket = t.status === 'trukket';
+  $('kunde').replaceChildren(
+    ...kundetopp(t),
+    el('div', { klasse: 'kort midtboks', id: trukket ? 'trukket' : 'utilgjengelig' },
+      el('h1', { tekst: `Tilbud ${t.nummer}` }),
+      el('p', { tekst: trukket ? 'Tilbudet er trukket tilbake.' : 'Tilbudet er ikke lenger tilgjengelig.' }),
+      el('p', { klasse: 'muted', tekst: `Ta kontakt med ${t.firma_navn}.` })));
 }
 
 (async () => {
@@ -73,5 +91,5 @@ function vis(t) {
   }
   vis(t);
   // «Åpnet» merkes når siden faktisk vises (ikke når en SMS-/chat-app lager forhåndsvisning av lenken).
-  if (t?.status === 'sendt') rpc('merk_apnet', { p_token: token }).catch(() => {});
+  if (t?.status === 'sendt' && t.tilgjengelig !== false) rpc('merk_apnet', { p_token: token }).catch(() => {});
 })();

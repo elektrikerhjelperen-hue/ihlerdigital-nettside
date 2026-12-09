@@ -8,7 +8,7 @@ import { arbeidsType } from './typer.js';
 import { nyttTilbud, apneTilbud, lastVarer, prisliste, kanLytte } from './tilbudskjema.js';
 import { settOppTilbud } from './avtaledialog.js';
 
-const FILTER = [['sendt', 'Sendt'], ['apnet', 'Åpnet'], ['akseptert', 'Godtatt'], ['utloper', 'Utløper']];
+const FILTER = [['sendt', 'Sendt'], ['apnet', 'Åpnet'], ['akseptert', 'Godtatt'], ['utloper', 'Utløper'], ['trukket', 'Trukket']];
 const T = { rot: null, liste: [], filter: null, nokkel: '' };
 
 export function nullstill() { T.rot = null; T.liste = []; T.filter = null; T.nokkel = ''; }
