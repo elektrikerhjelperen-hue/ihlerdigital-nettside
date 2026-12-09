@@ -334,6 +334,7 @@ svg .t-tomrer{stroke:var(--tre);stroke-width:1}
 p,li,dd{text-wrap:pretty}
 
 /* B: Elektrikerhjelpen – det gule båndet */
+.kurs,.apphelt{position:relative;z-index:1;padding-block:clamp(48px,7vw,110px);background:var(--bg);color:var(--ink);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax);
   --s1:var(--ink);--s2:var(--ink);--s3:var(--ink);--s4:var(--ink);--s5a:var(--ink);--s5b:transparent;--c:var(--ink)}
 .apphelt .akse{--c:var(--ink)}
 .el{--bg:var(--gul);--ink:#14161a;--blekk:#14161a;--dempet:#3d3a2c;--strek:#14161a40;--merk:#14161a}

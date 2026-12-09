@@ -28,7 +28,7 @@ Bygger på designpakken i `~/Apper-filer/Grunnmur/ihler-digital-design/` (README
 - **Undersidene** (appsider, /apper/, personvern, 404) har samme ryggrad i margen i stedet for den stiplede akselinja, og avgreninger i stedet for aksebobler. Innholdet er urørt. `demo/` og `kontor/` er egne sider og bygges ikke herfra.
 
 ### Skript
-`/skript.js` er eget, lokalt og uten rammeverk (ca. 5 kB). Det gjør tre ting: tenner lederne etter rulling, lar bryterne følge firmaet i miniutgaven, og tar én rolig runde gjennom firmaene første gang miniutgaven kommer til syne (stopper ved første trykk). Ingen sporing, ingen informasjonskapsler, ingen lagring, ingen nettverkskall. Dette sjekkes av `test-forside.mjs`.
+`/skript.js` er eget, lokalt og uten rammeverk (ca. 5 kB). Det gjør tre ting: tenner lederne etter rulling, lar bryterne følge firmaet i miniutgaven, og tar én rolig runde gjennom firmaene første gang miniutgaven kommer til syne (stopper ved første trykk). Ingen sporing, ingen informasjonskapsler, ingen lagring, ingen nettverkskall. Dette sjekkes av `test-forside.mjs`. I hodet står i tillegg én fast linje som setter klassen `js` før første tegning, så lederne ikke blaffer. Laster ikke skriptet, er lederne svake og avgreningene skjult, men all tekst og miniutgaven virker som før. Uten `:has()` (eldre nettlesere) viser miniutgaven Standard fast.
 
 ### Forrige utgave: designpakken (9.12.2026, jobb 1381 og 1457)
 Samme innhold, men som en ryddig standardside: femlederen som tynn linje øverst og som stor figur i hodet, seks kort i rutenett, og ingen skript.
