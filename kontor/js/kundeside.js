@@ -1,14 +1,14 @@
 // Kundesiden (jobb 1135): faner for oppgaver, skjema, bilder/tegninger og Tripletex; visningene «Alle kunder», «Til godkjenning»
 // og «Skjemamaler»; panel for ett skjema og for en mal; visning av ett bilde med punktene. All tekst med textContent.
 import { ikon } from './ikoner.js';
-import { $, el, vis, gjor, feiltekst, bekreft, tidKort } from './ui.js';
+import { $, el, vis, gjor, feiltekst, bekreft, tidKort, registrerUlagret } from './ui.js';
 import { lager, synlig, antallAapne, harNivaa } from './data.js';
 import {
   PUNKTTYPER, punktType, bildePakrevd, svarFor, navnPaa, antallAvvik, skjemaStatus, skjemaForKunde, tilGodkjenning, synligeMaler,
   kanGodkjenne, kanLageMaler, godkjenn, lagreMal, slettMal,
   bilderForKunde, erPdf, bildeKommentar, bildeTid, filAdresse, fil,
   tt, tripletexKoblet, kundeITripletex, kanSende, hentSendinger, sendingerFor, send, kvittering, tripletexFeil,
-  skjemaDok, bildeDok, kundeDok, dokumenterForKunde, lagSkjemaPdf, kanSendesSkjema,
+  skjemaDok, bildeDok, kundeDok, dokumenterForKunde, lagSkjemaPdf, kanSendesSkjema, kanSendesKomplett, manglendeBilder, manglendeKravBilder, manglerBilder,
 } from './dok.js';
 import { kobleKnapp, nyeKnapp, kanKobleKunder } from './ttkunder.js';
 import { lesPunkter, telling, tellingTekst, SYMBOLER, kursFarge } from './punkter.js';
@@ -113,10 +113,13 @@ async function sendAlt(k) {
   // Ikke sendt: verken denne utgaven eller en annen utgave av dokumentet (f.eks. fra appen). Det sendes én for én med «Send på nytt».
   for (const d of alle) { const { egen, annen } = await kvittering(d); if (egen?.status !== 'sendt' && !annen) usendt.push(d); else sendtFor.push(d); }
   const venter = skjemaForKunde(k.id).filter((u) => u.status !== 'pagaar' && !kanSendesSkjema(u));
-  if (!usendt.length) { vis(`Alt er sendt til Tripletex fra før.${venter.length ? ` ${flertall(venter.length, 'skjema venter', 'skjema venter')} på godkjenning.` : ''}`, { ms: 5000 }); return; }
+  // B1 (jobb 1355): skjema som mangler bilde eller signatur sendes ikke; de andre dokumentene går som før.
+  const venterBilder = skjemaForKunde(k.id).filter((u) => kanSendesSkjema(u) && manglerBilder(u));
+  if (!usendt.length) { vis(`Alt som kan sendes, er sendt til Tripletex fra før.${venter.length ? ` ${flertall(venter.length, 'skjema venter', 'skjema venter')} på godkjenning.` : ''}${venterBilder.length ? ` ${flertall(venterBilder.length, 'skjema venter', 'skjema venter')} på bilder.` : ''}`, { ms: 5000 }); return; }
   const tekst = [`Sendes nå til kundens dokumentarkiv i Tripletex:\n${usendt.map((d) => `• ${d.filnavn}`).join('\n')}`,
     sendtFor.length ? `Sendt fra før (sendes ikke igjen):\n${sendtFor.map((d) => `• ${d.filnavn}`).join('\n')}` : '',
-    venter.length ? `Venter på godkjenning (sendes ikke):\n${venter.map((u) => `• ${u.tittel}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
+    venter.length ? `Venter på godkjenning (sendes ikke):\n${venter.map((u) => `• ${u.tittel}`).join('\n')}` : '',
+    venterBilder.length ? `Venter på bilder (sendes ikke):\n${venterBilder.map((u) => `• ${u.tittel}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
   if (!(await bekreft(`Sende ${flertall(usendt.length, 'dokument', 'dokumenter')} til Tripletex?`, tekst, 'Send'))) return;
   let ok = 0; const feil = [];
   for (const d of usendt) {
@@ -162,7 +165,7 @@ export function skjemaRad(u, { visKunde = false } = {}) {
     el('div', { klasse: 'hoyre' },
       a ? el('span', { klasse: 'avvik', tekst: `${a} AVVIK` }) : null,
       statusBrikke(u),
-      kanSendesSkjema(u) ? sendKnapp(skjemaDok(u)) : null));
+      kanSendesKomplett(u) ? sendKnapp(skjemaDok(u)) : null));
 }
 
 export function skjemaFane(k) {
@@ -289,7 +292,8 @@ export function lukkDokPanel() {
   document.querySelectorAll('.rad.valgt').forEach((r) => r.classList.remove('valgt'));
 }
 
-const avtrykk = (u) => `${u.versjon}|${(u.punkter ?? []).map((p) => svarFor(u, p.id)?.versjon ?? 0).join('.')}`;
+// Med antall bilder som mangler: når bildet kommer, tegnes skjemaet på nytt og merkingen forsvinner av seg selv.
+const avtrykk = (u) => `${u.versjon}|${(u.punkter ?? []).map((p) => svarFor(u, p.id)?.versjon ?? 0).join('.')}|${manglendeBilder(u)}`;
 
 /** Kalles etter hver henting: tegner skjemaet på nytt bare når det er endret, og ikke mens noen skriver merknad. */
 export function oppdaterDokPanel() {
@@ -324,6 +328,7 @@ export function aapneSkjema(id) {
     const merknad = el('textarea', { id: 's-merknad', placeholder: 'Merknad (valgfritt)', maxlength: '1000' });
     handling.append(el('label', { for: 's-merknad', tekst: 'Merknad' }), merknad,
       el('button', { type: 'button', klasse: 'hoved', 'data-test': 'godkjenn', tekst: a ? `Godkjenn med ${flertall(a, 'avvik', 'avvik')}` : 'Godkjenn skjemaet', onclick: async (e) => {
+        if (manglerBilder(u) && !(await bekreft('Bildene er ikke kommet. Godkjenn likevel?', `${mangelTekst(u)} Godkjenner du nå, blir PDF-en laget uten dem.`, 'Godkjenn likevel', 'Vent', { standardNei: true }))) return;
         e.target.disabled = true;
         try {
           await godkjenn(u, merknad.value.trim());
@@ -340,14 +345,21 @@ export function aapneSkjema(id) {
   // Uten Tripletex-knapp/-tekst er siste ledd null: DOM-ens append ville skrevet «null» (jobb 1173), så filtrer.
   handling.append(...[
     el('button', { type: 'button', klasse: 'knapp', 'data-test': 'skjema-pdf', tekst: 'Last ned PDF', onclick: () => gjor(async () => lastNed(new Blob([await lagSkjemaPdf(u)], { type: 'application/pdf' }), skjemaDok(u).filnavn)) }),
-    kanSendesSkjema(u) ? sendKnapp(skjemaDok(u)) : u.status === 'levert' && tripletexKoblet() ? el('span', { klasse: 'liten', tekst: 'Kan sendes til Tripletex når det er godkjent.' }) : null].filter(Boolean));
+    kanSendesSkjema(u) && manglerBilder(u) && tripletexKoblet() ? el('span', { klasse: 'liten', 'data-test': 'venter-bilder', tekst: 'Venter på bilder før det kan sendes til Tripletex.' }) : kanSendesKomplett(u) ? sendKnapp(skjemaDok(u)) : u.status === 'levert' && tripletexKoblet() ? el('span', { klasse: 'liten', tekst: 'Kan sendes til Tripletex når det er godkjent.' }) : null].filter(Boolean));
+  const mangel = manglerBilder(u) ? el('p', { klasse: 'feil', role: 'status', 'data-test': 'mangler-bilder', tekst: mangelTekst(u) }) : null;
   visPanel([
     el('h2', { tekst: u.tittel }),
+    ...(mangel ? [mangel] : []),
     el('p', {}, statusBrikke(u), ' ', a ? el('span', { klasse: 'avvik', tekst: `${a} AVVIK` }) : el('span', { klasse: 'liten', tekst: 'Ingen avvik' })),
     info, handling, el('h3', { tekst: 'Punkter' }), el('ol', { klasse: 'punkter' }, ...punkter)]);
   document.querySelectorAll('.rad.valgt').forEach((r) => r.classList.remove('valgt'));
   document.querySelector(`.rad[data-skjema="${CSS.escape(id)}"]`)?.classList.add('valgt');
   if (lukketFor) $('panel').scrollTop = 0;
+}
+
+function mangelTekst(u) {
+  const n = manglendeBilder(u); const m = manglendeKravBilder(u);
+  return [n ? `${flertall(n, 'bilde er', 'bilder er')} ikke kommet fra telefonen ennå.` : null, m ? `${flertall(m, 'påkrevd bilde eller signatur', 'påkrevde bilder eller signaturer')} mangler.` : null].filter(Boolean).join(' ');
 }
 
 function punktVisning(u, p, nr) {
@@ -370,7 +382,7 @@ function punktVisning(u, p, nr) {
     li.append(el('div', { klasse: 'smaabilder' }, ...bilder.map((b) => el('button', { type: 'button', klasse: `smaabilde${t === 'signatur' ? ' signatur' : ''}`, 'aria-label': t === 'signatur' ? 'Signatur' : 'Bilde', onclick: () => visBilde(b.id) },
       bildeEl(b.miniatyr_sti || b.fil_sti, t === 'signatur' ? 'Signatur' : 'Bilde')))));
   } else if ((sv?.bilder ?? []).length) {
-    li.append(el('div', { klasse: 'liten', tekst: 'Bildet er ikke synket til serveren ennå.' }));
+    li.append(el('div', { klasse: 'liten', tekst: 'Bildet er ikke kommet fra telefonen ennå.' }));
   }
   // «Bilde påkrevd» (jobb 1166): eldre apper krever ikke bildet, så kontoret ser det her før godkjenning.
   if (bildePakrevd(p) && !(sv?.bilder ?? []).length) li.append(el('div', { klasse: 'svar avvik', 'data-test': 'mangler-pakrevd-bilde', tekst: 'Påkrevd bilde mangler' }));
@@ -380,6 +392,12 @@ function punktVisning(u, p, nr) {
 }
 
 // ---------------------------------------------------------------- panel: en mal
+
+// B2 (jobb 1355): merknaden som er skrevet ved godkjenning, så det kan advares om, lagres og legges tilbake etter ny innlogging.
+registrerUlagret('merknad', {
+  hent: () => (aapentSkjema && $('s-merknad')?.value ? { id: aapentSkjema, tekst: $('s-merknad').value } : null),
+  gjenopprett: (d) => { if (lager.utfyllinger.has(d.id)) { aapneSkjema(d.id); if ($('s-merknad')) $('s-merknad').value = d.tekst; } },
+});
 
 export function aapneMal(id) {
   const m = id ? lager.maler.get(id) : null;

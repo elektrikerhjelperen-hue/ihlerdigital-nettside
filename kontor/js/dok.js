@@ -31,6 +31,24 @@ export function skjemaStatus(u) {
   return { kode: 'pagaar', tekst: 'Fylles ut' };
 }
 
+/** Bilder skjemasvarene peker på, men som ikke er kommet til serveren (ingen rad, rad uten fil, eller slettet). */
+export function manglendeBilder(u) {
+  let n = 0;
+  for (const p of u.punkter ?? []) for (const id of svarFor(u, p.id)?.bilder ?? []) {
+    const b = lager.bilder.get(id);
+    if (!b?.fil_sti || b.slettet_tid) n++;
+  }
+  return n;
+}
+
+/** Punkter som krever bilde/signatur og ikke har noe svar med bilde ennå (signatur, eller «Bilde påkrevd»). */
+export function manglendeKravBilder(u) {
+  return (u.punkter ?? []).filter((p) => (punktType(p) === 'signatur' || bildePakrevd(p)) && !(svarFor(u, p.id)?.bilder ?? []).length).length;
+}
+
+/** Skjemaet er ikke komplett for sending/PDF: bilder som ikke er kommet, eller påkrevd bilde/signatur som mangler. */
+export const manglerBilder = (u) => manglendeBilder(u) + manglendeKravBilder(u) > 0;
+
 export const skjemaForKunde = (kundeId) => [...lager.utfyllinger.values()]
   .filter((u) => u.kunde_id === kundeId && synlig(u))
   .sort((a, b) => String(b.levert_tid ?? b.laget_tid).localeCompare(String(a.levert_tid ?? a.laget_tid)));
@@ -307,6 +325,9 @@ export function kundeDok(kundeId) {
 /** Et skjema sendes bare når det er ferdig: godkjent, eller levert uten krav om godkjenning (ikke før avvik er godkjent). */
 export const kanSendesSkjema = (u) => u.status === 'godkjent' || (u.status === 'levert' && !u.krever_godkjenning);
 
+/** Klart til Tripletex: ferdig (godkjent/levert) og uten bilder eller signatur som mangler. */
+export const kanSendesKomplett = (u) => kanSendesSkjema(u) && !manglerBilder(u);
+
 /** Bilder som bare hører til et skjemasvar (de er med i skjema-PDF-en og sendes ikke for seg). */
 export function skjemaBilder() {
   const s = new Set();
@@ -318,7 +339,7 @@ export function skjemaBilder() {
 export function dokumenterForKunde(kundeId) {
   const iSkjema = skjemaBilder();
   return [
-    ...skjemaForKunde(kundeId).filter(kanSendesSkjema).map(skjemaDok),
+    ...skjemaForKunde(kundeId).filter(kanSendesKomplett).map(skjemaDok),
     ...bilderForKunde(kundeId).filter((b) => !iSkjema.has(b.id)).map(bildeDok),
   ];
 }
@@ -420,7 +441,7 @@ export async function lagSkjemaPdf(u) {
     for (const bid of sv?.bilder ?? []) {
       const b = lager.bilder.get(bid);
       if (b?.fil_sti && !b.slettet_tid) await bildeInn(fl, b, t === 'signatur' ? 70 : 200);
-      else fl.avsnitt('(bildet er ikke synket til serveren ennå)', { str: 9, rgb: GRA, innrykk: 14 });
+      else fl.avsnitt('(bildet er ikke kommet fra telefonen ennå)', { str: 9, rgb: GRA, innrykk: 14 });
     }
     if (sv?.svart_av || sv?.enhet_tid) fl.avsnitt([sv.svart_av ? navnPaa(sv.svart_av) : null, tidTekst(sv.enhet_tid)].filter(Boolean).join(' · '), { str: 8, rgb: GRA, innrykk: 14 });
     fl.luft(6);

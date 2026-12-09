@@ -156,7 +156,7 @@ export async function flyttJobb(id, { dag, tid, rad }) {
     const o2 = lager.oppgaver.get(id);
     const satt = { frist: frist(o2)?.getTime() ?? null, tidFra: o2.data?.tidFra ?? null, tidTil: o2.data?.tidTil ?? null, montor: tildeltTil(o2) };
     const hvor = [datoKort(frist(o2)), tidFor(o2).heleDagen ? null : tidTekst(o2), montorEndres ? (nyMontor ? montor(nyMontor)?.navn : 'ikke tildelt') : null].filter(Boolean).join(', ');
-    vis(`Flyttet: ${hvor}.${montorEndres && nyMontor ? ' Varsel er sendt.' : ''}`, {
+    vis(`Flyttet: ${hvor}.${montorEndres && nyMontor ? ' Varsel sendes.' : ''}`, {
       // Angre setter bare tilbake felt som fortsatt har verdien flyttingen satte (en annen kan ha endret dem siden).
       angre: async () => {
         const n = lager.oppgaver.get(id);

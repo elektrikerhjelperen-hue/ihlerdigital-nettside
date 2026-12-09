@@ -35,8 +35,25 @@ export function hentOkt() {
   return okt;
 }
 
+let varselAapen = false; // mens «Du blir logget ut»-dialogen står oppe, forlenger ikke musebevegelser økta (bare «Fortsett»)
+export const settVarselAapen = (v) => { varselAapen = v; };
+export const VARSEL_FOR_MS = 2 * 60 * 1000;
+
+/** Under 2 minutter igjen av økta: { grunn: 'tid'|'stille', sek }. 'tid' (8 t) kan ikke forlenges. */
+export function snartUtlopt(naa = Date.now()) {
+  if (!okt || utloptGrunn(naa)) return null;
+  const tid = okt.start + MAKS_OKT_MS - naa;
+  const stille = okt.sist + MAKS_STILLE_MS - naa;
+  if (tid <= VARSEL_FOR_MS) return { grunn: 'tid', sek: Math.max(1, Math.ceil(tid / 1000)) };
+  if (stille <= VARSEL_FOR_MS) return { grunn: 'stille', sek: Math.max(1, Math.ceil(stille / 1000)) };
+  return null;
+}
+
+/** «Fortsett»: nullstiller 30-minuttersklokka. */
+export function forlengStille() { if (okt) { okt.sist = Date.now(); lagre(); } }
+
 export function merkAktiv() {
-  if (!okt) return;
+  if (!okt || varselAapen) return;
   const naa = Date.now();
   if (naa - okt.sist > 15_000) { okt.sist = naa; lagre(); }
 }
@@ -211,7 +228,20 @@ export function tripletexMaterialliste(kropp) {
 
 export const rpc = (navn, param = {}) => kall('POST', `/rest/v1/rpc/${navn}`, { kropp: param });
 
-/** send-push etter tildeling. Feil her stopper ingenting (som i appen). */
-export async function sendPush() {
-  try { return await kall('POST', '/functions/v1/send-push', { kropp: {} }); } catch { return null; }
+// B3 (jobb 1355): feil fra send-push skal ikke svelges. Den som kalte får beskjed (vedPushFeil), og ett nytt forsøk gjøres ved neste henting.
+let pushVenter = false;
+let pushLytter = null;
+export function vedPushFeil(fn) { pushLytter = fn; }
+export const pushVenterNaa = () => pushVenter;
+
+/** send-push etter tildeling. Feil her stopper ingenting (som i appen), men brukeren får beskjed og det prøves én gang til. */
+export async function sendPush({ hvem = 'montøren', nyttForsok = false } = {}) {
+  if (nyttForsok) pushVenter = false; // bare ett nytt forsøk, også når flere hentinger overlapper
+  try { const r = await kall('POST', '/functions/v1/send-push', { kropp: {} }); pushVenter = false; return r; } catch (e) {
+    // Utløpt økt er ikke et varselproblem (brukeren logges ut uansett).
+    if (nyttForsok) { pushVenter = false; try { pushLytter?.(hvem, e, true); } catch { /* */ } return null; }
+    pushVenter = true;
+    if (e?.kode !== 'utlopt' && e?.kode !== 'ingen_okt') { try { pushLytter?.(hvem, e); } catch { /* */ } }
+    return null;
+  }
 }

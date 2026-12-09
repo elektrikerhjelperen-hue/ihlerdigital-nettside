@@ -1,7 +1,7 @@
 // Elektrikerhjelpen Kontor – oversikten for installatør og kontor. All tekst settes med textContent (aldri innerHTML med data).
 import { SERVER } from './config.js';
 import {
-  hentOkt, sendKode, bekreftKode, loggUtServer, merkAktiv, utloptGrunn, vedUtlogget,
+  hentOkt, sendKode, bekreftKode, loggUtServer, merkAktiv, utloptGrunn, vedUtlogget, vedPushFeil, snartUtlopt, forlengStille, settVarselAapen,
 } from './api.js';
 import {
   lager, vedEndring, tom, mineBedrifter, velgBedrift, sjekkTilgangIgjen, hentEndringer, HENT_HVERT_MS, ANGRE_DAGER,
@@ -25,7 +25,7 @@ import { tomAppData, appFaner, appFaneInnhold, hentAppData, romkartForslagFor } 
 import {
   settOppMl, tomMl, hentMl, mlPaa, antallVentende, materiellVisning, materiellTittel, mlVisning, mlTittel, skjemaKort, bedriftKort, slippUendret, harUlagret,
 } from './materialliste.js';
-import { skjemaerVisning, settOppSkjemaer, tomSkjemaer } from './skjemaer.js';
+import { skjemaerVisning, settOppSkjemaer, tomSkjemaer, malUtkastUlagret, lagreMalUtkast, settMalUtkast } from './skjemaer.js';
 import { dokumenterVisning, antallDokumenter, kundeDokumenter } from './dokumenter.js';
 import { dagStart, fraSekunder } from './flett.js';
 import { settOppKalender, kalenderVisning, kalenderTittel, tomKalender } from './kalender.js';
@@ -33,7 +33,7 @@ import { tidFor, tidTekst, klokkeslett, tidFraSkjema } from './kalendertid.js';
 import { settOppMontorer, montorerVisning, montorerTittel, tomMontorer, hentMontorer, antallMed } from './montorer.js';
 import {
   $, el, DAG, DAG_LANG, MND, MND_LANG, idag, pluss, sammeDag, p2, klokke, datoKort, datoLang, tidKort, isoDag, fraIsoDag,
-  vis, feiltekst, gjor, bekreft,
+  vis, feiltekst, gjor, bekreft, registrerUlagret, samleUlagret, harUlagretTekst, lagreAltUlagret, gjenopprettUlagret,
 } from './ui.js';
 
 // ---------------------------------------------------------------- innlogging og økt
@@ -42,8 +42,18 @@ let hentTimer = null;
 let tidTimer = null;
 let runde = 0;
 
+// B2: nektet fornying (grunn «borte»): det som står i åpne felt holdes i minnet (ikke i nettleserens lager) og legges tilbake
+// når samme bruker logger inn igjen. Annen bruker: kastes. Alle andre utloggingsgrunner laster siden på nytt som før.
+let bevart = null;
+let utloggerer = false; // settes med en gang, så flere nektede kall samtidig ikke gir flere utloggingsrunder
+
 async function loggUt(grunn) {
-  clearInterval(hentTimer); clearInterval(tidTimer);
+  if (utloggerer) return;
+  utloggerer = true;
+  const ulagret = grunn === 'borte' ? samleUlagret() : {};
+  const behold = Object.keys(ulagret).length > 0 && brukerId() ? { bruker: brukerId(), bedrift: lager.bedrift?.id ?? null, data: ulagret } : null;
+  lukkUtloggingVarsel();
+  clearInterval(hentTimer); if (!behold) clearInterval(tidTimer);
   // Skjul og tøm skjermen med en gang (før nettkallet), så ingen kundedata står igjen på en felles PC.
   $('hoved').hidden = true; $('velg').hidden = true;
   for (const id of ['liste', 'kundekort', 'panel', 'nav-deler', 'nav-visninger', 'dialog']) $(id).replaceChildren();
@@ -53,12 +63,21 @@ async function loggUt(grunn) {
   tom();
   tomFiler();
   await loggUtServer();
+  if (behold) {
+    // Ingen ny lasting: skjermen er tømt, innloggingen vises, og teksten venter i minnet.
+    bevart = behold; valgt = null;
+    visInnlogging();
+    $('ut-melding').textContent = 'Innloggingen gikk ut. Logg inn igjen, så får du tilbake det du skrev.'; $('ut-melding').hidden = false;
+    return;
+  }
   // Ny lasting tømmer alt i minnet. Grunnen står i adressen (ikke data).
   location.replace(location.pathname + (grunn ? `?ut=${grunn}` : ''));
 }
 
 function visInnlogging() {
   $('hoved').hidden = true; $('velg').hidden = true; $('innlogging').hidden = false;
+  // Tilbake til første steg (e-post), også når innloggingen vises etter en utlogging uten ny lasting.
+  $('skjema-epost').hidden = false; $('skjema-kode').hidden = true; $('kode').value = '';
   $('testmerke').hidden = !SERVER.test;
   const grunn = new URLSearchParams(location.search).get('ut');
   const tekst = { tid: 'Du ble logget ut etter 8 timer.', stille: 'Du ble logget ut etter 30 minutter uten bruk.', borte: 'Innloggingen gikk ut. Logg inn igjen.', tilgang: 'Du har ikke tilgang til bedriften lenger.' }[grunn];
@@ -124,6 +143,8 @@ function visIngenTilgang(andre) {
 }
 
 async function etterInnlogging() {
+  utloggerer = false;
+  if (bevart && bevart.bruker !== brukerId()) bevart = null; // annen bruker: teksten kastes med en gang
   let svar;
   try { svar = await mineBedrifter(); } catch (e) { if (e.status === 401) return loggUt('borte'); throw e; }
   const { bedrifter, andre } = svar;
@@ -156,6 +177,7 @@ async function aapneBedrift(m, andre = []) {
   await gjor(async () => { await hentTripletex(); tegn(); });
   // Jobb 1292: Materialliste til Tripletex (av/på og listene). Feil her stopper ingenting.
   await hentMl().catch(() => {}); tegn();
+  if (bevart) { const b = bevart; bevart = null; if (b.bruker === brukerId() && b.bedrift === lager.bedrift?.id) await gjenopprettUlagret(b.data); }
   clearInterval(hentTimer);
   hentTimer = setInterval(async () => {
     const g = utloptGrunn();
@@ -183,12 +205,57 @@ function oppdatertTid(feil) {
   if (lager.sistHentet) o.textContent = `Oppdatert ${klokke(lager.sistHentet)} ✓`;
 }
 
+// B2: 2 minutter før utlogging på tid (30 min uten bruk / 8 timer): spør, slik at det som er skrevet ikke bare forsvinner.
+let varselDialog = null;
+let varselKlokke = null;
+function lukkUtloggingVarsel() {
+  clearInterval(varselKlokke); varselKlokke = null;
+  settVarselAapen(false);
+  if (varselDialog?.open) varselDialog.close();
+  varselDialog?.remove(); varselDialog = null;
+}
+function sjekkUtloggingVarsel() {
+  const n = snartUtlopt();
+  if (!n) { if (varselDialog) lukkUtloggingVarsel(); return; }
+  if (varselDialog) return;
+  if (!varselDialog) {
+    varselDialog = el('dialog', { id: 'dialog-utlogging', 'data-test': 'utlogging-varsel' });
+    document.body.append(varselDialog);
+  }
+  settVarselAapen(true);
+  const tekst = el('p', { 'data-test': 'utlogging-tekst' });
+  const status = el('p', { klasse: 'liten', 'data-test': 'utlogging-status' });
+  const grunn = n.grunn;
+  const oppdater = () => {
+    const nu = snartUtlopt();
+    if (!nu) { lukkUtloggingVarsel(); return; }
+    const min = Math.floor(nu.sek / 60); const sek = nu.sek % 60;
+    tekst.textContent = `${nu.sek > 90 ? 'Du blir logget ut om 2 minutter' : `Du blir logget ut om ${min ? `${min} min ` : ''}${sek} sek`}${grunn === 'tid' ? ' (8 timer er grensen, den kan ikke forlenges).' : ' fordi du ikke har brukt siden på en stund.'}`;
+  };
+  const lagreKnapp = (tekstKnapp, loggUtEtter) => el('button', { type: 'button', klasse: grunn === 'tid' ? 'hoved' : 'knapp', 'data-test': loggUtEtter ? 'utlogging-lagre-ut' : 'utlogging-lagre', tekst: tekstKnapp, onclick: async (e) => {
+    e.target.disabled = true;
+    const feilet = await lagreAltUlagret();
+    if (feilet) { status.textContent = `${feilet === 1 ? 'Ett felt' : `${feilet} felt`} ble ikke lagret. Rett det og prøv igjen.`; e.target.disabled = false; return; }
+    if (loggUtEtter) { lukkUtloggingVarsel(); loggUt(grunn); } else { status.textContent = 'Lagret.'; e.target.disabled = false; }
+  } });
+  varselDialog.replaceChildren(el('h2', { tekst: 'Du blir logget ut om 2 minutter' }), tekst, status,
+    el('div', { klasse: 'knapper' },
+      ...(grunn === 'stille'
+        ? [el('button', { type: 'button', klasse: 'hoved', 'data-test': 'utlogging-fortsett', tekst: 'Fortsett', onclick: () => { forlengStille(); lukkUtloggingVarsel(); } }), lagreKnapp('Lagre og logg ut', true)]
+        : [lagreKnapp('Lagre nå', false)])));
+  oppdater();
+  clearInterval(varselKlokke); varselKlokke = setInterval(oppdater, 1000);
+  varselDialog.addEventListener('cancel', (ev) => ev.preventDefault());
+  varselDialog.showModal();
+  varselDialog.querySelector('button').focus();
+}
+
 function startTidsvakt() {
   for (const t of ['pointerdown', 'keydown', 'wheel', 'mousemove', 'touchstart']) {
     window.addEventListener(t, merkAktiv, { passive: true });
   }
   clearInterval(tidTimer);
-  tidTimer = setInterval(() => { const g = utloptGrunn(); if (g) loggUt(g); }, 15_000);
+  tidTimer = setInterval(() => { const g = utloptGrunn(); if (g) loggUt(g); else sjekkUtloggingVarsel(); }, 5_000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     const g = utloptGrunn();
@@ -721,7 +788,7 @@ async function flyttMontor(id, medlemId) {
   if (for_ === medlemId) return;
   await gjor(async () => {
     await tildel(id, medlemId);
-    vis(`Tildelt ${montor(medlemId)?.navn ?? 'montøren'}. Varsel er sendt.`, { angre: () => tildel(id, for_) });
+    vis(`Tildelt ${montor(medlemId)?.navn ?? 'montøren'}. Varsel sendes.`, { angre: () => tildel(id, for_) });
   });
 }
 
@@ -954,6 +1021,47 @@ function oppdaterPanelStatus() {
   }
 }
 
+// B2: ulagret tekst i jobbpanelet og i «Ny kunde»-dialogen.
+let kundeDialogNy = false;
+let lukkKundeDialog = null;
+function registrerUlagretApp() {
+  registrerUlagret('jobb', {
+    hent: () => {
+      if (!valgt || !$('p-tekst') || !panelVed) return null;
+      const na = panelVerdier();
+      return Object.keys(na).some((n) => na[n] !== panelVed[n]) ? { id: valgt, verdier: na } : null;
+    },
+    lagre: async (d) => { if (valgt === d.id) await lagrePanel(d.id); },
+    gjenopprett: (d) => {
+      if (!lager.oppgaver.has(d.id)) return;
+      aapnePanel(d.id);
+      for (const [felt, inn] of [['tekst', 'p-tekst'], ['notat', 'p-notat'], ['kunde', 'p-kunde'], ['montor', 'p-montor'], ['frist', 'p-frist'], ['fra', 'p-fra'], ['til', 'p-til'], ['liste', 'p-liste']]) if ($(inn) && d.verdier[felt] !== panelVed?.[felt]) $(inn).value = d.verdier[felt];
+    },
+  });
+  registrerUlagret('mal', {
+    hent: malUtkastUlagret,
+    lagre: lagreMalUtkast,
+    gjenopprett: (d) => { gaaTil({ type: 'skjemaer' }); settMalUtkast(d); },
+  });
+  registrerUlagret('kunde', {
+    hent: () => {
+      if (!kundeDialogNy || !$('dialog').open || !$('k-navn')) return null;
+      const v = { navn: $('k-navn').value, adresse: $('k-adresse').value, telefon: $('k-telefon').value, epost: $('k-epost').value, notater: $('k-notater').value };
+      return Object.values(v).some((x) => x.trim()) ? v : null;
+    },
+    lagre: async (v) => {
+      if (!v.navn.trim() || !$('k-navn')) throw new Error('Kunden må ha et navn.');
+      const k = await nyKunde(v);
+      lukkKundeDialog?.(k); // dialogen lukkes, så kunden ikke kan lages to ganger
+    },
+    gjenopprett: async (v) => {
+      const lovende = kundeDialog();
+      for (const [felt, inn] of [['navn', 'k-navn'], ['adresse', 'k-adresse'], ['telefon', 'k-telefon'], ['epost', 'k-epost'], ['notater', 'k-notater']]) if ($(inn)) $(inn).value = v[felt];
+      lovende.then((k) => { if (k) gaaTil({ type: 'kunde', id: k.id }); });
+    },
+  });
+}
+
 function lukkPanel() {
   lukkDokPanel();
   valgt = null;
@@ -993,17 +1101,23 @@ function lagrePanel(id) {
   if (tidFeil && !Object.keys(e).length && !montorEndret) { vis(tidFeil, { feil: true, ms: 6000 }); return panelKo; }
   if (!Object.keys(e).length && !montorEndret) return panelKo;
   panelVed = na;
+  // Valgt montør leses nå: panelVed (= na) kan bli endret på stedet av en oppfriskning mens lagringen står i kø.
+  const nyMontor = na.montor || null;
   panelKo = panelKo.then(async () => {
+    let tildelFeil = null;
     const ok = await gjor(async () => {
       // Bare feltene brukeren har endret i panelet: det andre har kanskje montøren endret i mellomtiden (K8).
       if (Object.keys(e).length) await endreOppgave(id, e);
-      if (montorEndret) await tildel(id, na.montor || null);
+      // K4: jobben er lagret selv om tildelingen feiler; si det, og la valgt montør stå (neste «Lagre» prøver igjen).
+      if (montorEndret) { try { await tildel(id, nyMontor); } catch (f) { console.error(f); tildelFeil = f; } }
+      if (tildelFeil) { vis('Jobben er lagret, men ikke tildelt. Montøren står valgt i lista, men er ikke tildelt ennå: trykk Lagre for å prøve igjen.', { feil: true, ms: 10_000 }); return true; }
       // Halvferdig klokkeslett: resten er lagret, men si fra om tiden (ikke skjul det bak «Lagret.»).
       if (tidFeil) vis(`Lagret, men ikke klokkeslettet: ${tidFeil}`, { feil: true, ms: 6000 }); else vis('Lagret.', { ms: 2500 });
       return true;
     });
     // Feilet: feltene regnes som ulagret igjen (neste endring eller «Lagre» prøver på nytt).
     if (!ok && valgt === id && panelVed === na) panelVed = v;
+    else if (tildelFeil && valgt === id) { panelVed = { ...panelVed, montor: v.montor ?? '' }; if ($('p-montor') && document.activeElement !== $('p-montor')) $('p-montor').value = nyMontor ?? ''; }
     const topp = valgt === id ? document.querySelector('#panel .panel-topp .listemerke') : null;
     if (ok && topp && 'liste' in e) topp.replaceChildren(el('span', { klasse: 'prikk', style: `background:${listeFarge(na.liste)}` }), na.liste || 'Innboks');
   });
@@ -1014,7 +1128,7 @@ async function slett(id) {
   await gjor(async () => {
     await slettOppgave(id);
     lukkPanel();
-    vis('Oppgaven er slettet.', { angre: () => angreSlettOppgave(id) });
+    vis('Oppgaven er slettet.', { angre: () => angreSlettOppgave(id), ms: 15_000 }); // K4: god tid til Angre
   });
 }
 
@@ -1059,7 +1173,10 @@ async function slettKundeNaa(k) {
 }
 
 function kundeDialog(k = null, forslagNavn = '') {
-  return new Promise((ferdig) => {
+  return new Promise((ferdig0) => {
+    kundeDialogNy = !k;
+    const ferdig = (v) => { kundeDialogNy = false; lukkKundeDialog = null; ferdig0(v); };
+    lukkKundeDialog = (v) => { d.close(); ferdig(v); };
     const d = $('dialog');
     const inn = (id, navn, verdi, type = 'text') => [el('label', { for: id, tekst: navn }), el('input', { id, type, value: verdi ?? '', autocomplete: 'off', spellcheck: 'false' })];
     const notat = el('textarea', { id: 'k-notater' }); notat.value = k?.notater ?? '';
@@ -1208,7 +1325,7 @@ async function leggTilNaa(linje) {
   const ok = await gjor(async () => {
     const o = await nyOppgave({ tekst: t.tekst, kundeId, frist: f, medlemId, liste: std.liste });
     if (o.tildelFeil) { vis(`Oppgaven er lagt til, men kunne ikke tildeles: ${feiltekst(o.tildelFeil)}`, { feil: true }); return true; }
-    vis(medlemId ? `Lagt til og tildelt ${montor(medlemId)?.navn}. Varsel er sendt.` : 'Lagt til.', {
+    vis(medlemId ? `Lagt til og tildelt ${montor(medlemId)?.navn}. Varsel sendes.` : 'Lagt til.', {
       angre: async () => { await slettOppgaveAngre(o.id); },
       ms: 10_000,
     });
@@ -1278,8 +1395,11 @@ async function start() {
   settOppKalender({ aapnePanel, valgt: () => valgt, montorer: montorListe, kunder: kundeListe, tegn });
   settOppMontorer({ tegn });
   settOppMl({ tegn, gaaTil, romkart: romkartForslagFor });
+  // B3 (jobb 1355): varselet til montøren gikk ikke (nett, 403, 5xx). Jobben er lagret; det prøves igjen ved neste henting.
+  vedPushFeil((hvem, _e, endelig) => vis(endelig ? `Varselet til ${hvem} gikk ikke. Jobben er lagret og vises i appen, men det kom ikke varsel på telefonen.` : `Jobben er lagret. Varselet til ${hvem} ble ikke sendt nå – det går ved neste forsøk.`, { ms: 10_000 }));
+  registrerUlagretApp();
   // Ulagrede endringer i en materialliste (bare i minnet): spør før fanen lukkes eller lastes på nytt.
-  window.addEventListener('beforeunload', (e) => { if (harUlagret()) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', (e) => { if (harUlagret() || harUlagretTekst()) { e.preventDefault(); e.returnValue = ''; } });
   startTidsvakt();
   const o = hentOkt();
   if (o) {

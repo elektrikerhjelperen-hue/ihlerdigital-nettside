@@ -192,4 +192,9 @@ export function skjemaerVisning() {
 }
 
 export function malUlagret() { return endret; }
+
+// B2 (jobb 1355): utkastet som er skrevet og ikke lagret (for utloggingsvarselet og for å legge det tilbake etter ny innlogging).
+export const malUtkastUlagret = () => (endret && utkast ? { valgtId, utkast: klon(utkast) } : null);
+export async function lagreMalUtkast() { await lagre(); if (endret) throw new Error('Skjemaet ble ikke lagret.'); }
+export function settMalUtkast(d) { valgtId = d.valgtId; utkast = klon(d.utkast); endret = true; tegnPaaNytt(); }
 export function tomSkjemaer() { valgtId = null; utkast = null; endret = false; }

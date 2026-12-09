@@ -170,7 +170,7 @@ async function sendInn(r, { stille = false } = {}) {
     r.ny = false; r.venterNett = false;
     r.lastFra(rad);
     melding(r, 'Lista er sendt inn.', 'ok');
-    sendPush(); // varselet til de andre installatørene (FORMAT Endringer 1); feil her stopper ingenting
+    sendPush({ hvem: 'installatørene' }); // varselet til de andre installatørene (FORMAT Endringer 1); feil her stopper ingenting
   } catch (e) {
     const k = R.feilKode(e);
     if (k === 'ingen_nett' || e.status >= 500) { r.venterNett = true; melding(r, 'Venter på nett – lista sendes av seg selv når nettet er tilbake (la siden stå åpen).', 'vent'); }

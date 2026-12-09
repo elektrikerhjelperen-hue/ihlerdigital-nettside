@@ -1,6 +1,6 @@
 // Dataene på siden: kunder, oppgaver, tildelinger og medlemmer for én bedrift – bare i minnet.
 // Leser og skriver de samme radene som appene (SYNK-FORMAT.md, S3 + E1). Ingen nye tabeller.
-import { kall, rpc, sendPush, ApiFeil } from './api.js';
+import { kall, rpc, sendPush, pushVenterNaa, ApiFeil } from './api.js';
 import {
   klone, lik, hentSti, brukEndringer, patchKropp, flettKonflikt, konfliktMerke, sekunder, fraSekunder, dagStart,
 } from './flett.js';
@@ -211,6 +211,7 @@ export function hentEndringer({ medlemmer = false } = {}) {
     lager.sistHentet = new Date();
     lager.harHentet = true;
     if (endret || forste) varsle();
+    if (pushVenterNaa()) sendPush({ nyttForsok: true }); // B3: varselet som ikke gikk sist, prøves én gang til
     return endret;
   })().finally(() => { henter = null; });
   return henter;
