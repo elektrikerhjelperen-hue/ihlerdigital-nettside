@@ -2,7 +2,7 @@
 // «Sett opp» for godtatte, og prislisten (bare admin).
 import { $, el, vis as melding, feiltekst, ikon, bekreft, gjor } from './ui.js';
 import { erLeder, erPlanlegger, hentTilbudListe, eksempelPrisliste, lagrePrisvare, medlem, visningsnavn, farge } from './data.js';
-import { kr, status, utloperSnart, STATUS, datoNorsk } from './tilbudlogikk.js';
+import { kr, status, utloperSnart, STATUS, datoNorsk, ikkeApnet } from './tilbudlogikk.js';
 import { TYPER, TYPE_REKKE } from './tid.js';
 import { arbeidsType } from './typer.js';
 import { nyttTilbud, apneTilbud, lastVarer, prisliste, kanLytte } from './tilbudskjema.js';
@@ -88,7 +88,9 @@ function linje(t) {
           ['sendt', 'apnet'].includes(s) ? ` · til ${datoNorsk(t.gyldig_til)}` : '')),
       el('div', { klasse: 'hoyre' },
         el('b', { tekst: kr(t.sum_ore) }),
-        el('span', { klasse: `status ${s}${snart ? ' snart' : ''}`, tekst: snart && s !== 'utlopt' ? 'Utløper snart' : STATUS[s] }))),
+        el('span', { klasse: `status ${s}${snart ? ' snart' : ''}`, tekst: snart && s !== 'utlopt' ? 'Utløper snart' : STATUS[s] }),
+        // Sendt for to døgn siden og aldri åpnet: kanskje kom lenken aldri fram (jobb 1337, bare visning).
+        ikkeApnet(t) ? el('span', { klasse: 'ikkeapnet', 'data-ikke-apnet': '', tekst: 'Ikke åpnet – sendt på nytt?' }) : '')),
     s === 'akseptert' && erPlanlegger() ? el('button', {
       type: 'button', klasse: 'knapp gul sett-opp', tekst: 'Sett opp',
       onclick: () => gjor(async () => { const a = await settOppTilbud(t); if (a) { melding('Jobben er satt i kalenderen.'); await last(); } }),

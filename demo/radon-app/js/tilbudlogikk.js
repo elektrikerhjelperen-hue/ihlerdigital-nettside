@@ -176,6 +176,22 @@ export function tolkTale(tekst, varer = []) {
     if (rett && sifre(rett[1]).length === 8) { nr = rett[1]; lengde += rett[0].length; }
     const s = sifre(nr);
     kunde.telefon = `${s.slice(0, 3)} ${s.slice(3, 5)} ${s.slice(5)}`; merk(tlf.index); fjern(tlf.index, lengde);
+  } else {
+    // «telefon» er sagt, men nummeret har ikke 8 sifre (talegjenkjenningen mistet eller la til et siffer): behold det slik
+    // det ble hørt, så skjemaet og bekreftelsen kan si «Sjekk nummeret» (jobb 1337). Ikke rettet, ikke gjettet.
+    const halv = new RegExp(`(?<![\\p{L}])(?:telefon(?:en|nummer(?:et)?|nr)?|tlf|mobil(?:en|nummer(?:et)?)?)(?:\\s+er)?[\\s.:,]*((?:\\d[\\s-]?){5,8}\\d)(?!\\d)`, 'iu').exec(t);
+    // Fire sifre rett foran et stedsnavn kan være postnummeret («91234 1400 Ski»): da tas det bort fra nummeret, og blir det
+    // for lite igjen, er det ingen telefon (som før) – postnummeret skal aldri spises.
+    let grupper = halv ? halv[1].trim().split(/[\s-]+/) : [];
+    const etter = halv ? t.slice(halv.index + halv[0].length) : '';
+    let n = grupper.join('').length;
+    if (grupper.length > 1 && /^\s+\p{L}/u.test(etter) && /^\d{4}$/.test(grupper.at(-1))) { grupper = grupper.slice(0, -1); n = grupper.join('').length < 6 ? 0 : grupper.join('').length; }
+    if (halv && n >= 6 && n <= 9 && n !== 8) {
+      const tekst = grupper.join(' ');
+      kunde.telefon = tekst;
+      const slutt = halv[0].indexOf(grupper.at(-1), halv[0].length - halv[1].length) + grupper.at(-1).length;
+      merk(halv.index); fjern(halv.index, slutt);
+    }
   }
 
   // Adresse: «Fjellvegen 12B», «Gamle Hemsedalsvegen 12», «Sunde veien 21 a» (talegjenkjenningen deler ordet: blir «Sundeveien»).
@@ -341,4 +357,14 @@ export function fordelLinjer(linjer = [], varer = []) {
 export function sammeLinjer(a = [], b = []) {
   const nokkel = (ls) => ls.map((l) => `${l.vare_id}×${l.antall}`).sort().join('|');
   return nokkel(a) === nokkel(b);
+}
+
+// ---------------------------------------------------------------- «ikke åpnet» (jobb 1337)
+
+/** Sendt for minst `dager` døgn siden, ikke åpnet, ikke utløpt eller trukket: oversikten spør «sendt på nytt?» (bare visning). */
+export function ikkeApnet(t, na = new Date(), dager = 2) {
+  if (t?.status !== 'sendt' || t.apnet_tid || !t.sendt_tid) return false;
+  if (status(t, isoIdag(na)) !== 'sendt') return false;
+  const sendt = new Date(t.sendt_tid).getTime();
+  return Number.isFinite(sendt) && na.getTime() - sendt >= dager * 864e5;
 }

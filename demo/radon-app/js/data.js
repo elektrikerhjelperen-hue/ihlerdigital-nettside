@@ -100,7 +100,8 @@ export async function lagreKunde(grunnlag, verdier, { id = null } = {}) {
       return { rad, flettet: false };
     } catch (e) {
       const fins = id && !(e instanceof ApiFeil && e.kode === 'nett') ? await hentKunde(id).catch(() => null) : null;
-      if (fins) return { rad: fins, flettet: false };
+      // Det som er rettet i feltene siden forrige forsøk, lagres på kunden som alt finnes (ikke stille borte, jobb 1337).
+      if (fins) return lagreKunde(fins, verdier);
       throw e;
     }
   }
@@ -211,12 +212,19 @@ export async function hentTilbud(id) {
 /**
  * Nytt tilbud (gammel null) eller lagre bare feltene som er endret (kunde_id, linjer, notat, gyldig_til).
  * 409 (en annen har endret utkastet): hent fersk og send våre endrede felt på nytt.
+ * { id } = fast id for et nytt tilbud (samme id ved nytt forsøk: aldri to tilbud om svaret ble borte).
  */
-export async function lagreTilbud(gammel, felt, forsok = 0) {
+export async function lagreTilbud(gammel, felt, forsok = 0, { id = null } = {}) {
   try {
-    const [rad] = await rpc('lagre_tilbud', { p_firma: F(), p_id: gammel?.id ?? crypto.randomUUID(), p_felt: felt, p_versjon: gammel?.versjon ?? null });
+    const [rad] = await rpc('lagre_tilbud', { p_firma: F(), p_id: gammel?.id ?? id ?? crypto.randomUUID(), p_felt: felt, p_versjon: gammel?.versjon ?? null });
     return rad;
   } catch (e) {
+    // id = fast id for nytt forsøk (som lagreKunde): kom forrige forsøk fram selv om svaret ble borte, er tilbudet der alt.
+    if (!gammel && id && !(e instanceof ApiFeil && e.kode === 'nett')) {
+      const fins = await hentTilbud(id).catch(() => null);
+      // Endret siden forrige forsøk (linjer, kunde …): oppdater utkastet som alt finnes, så ingenting går tapt.
+      if (fins) return fins.status === 'utkast' && forsok < 2 ? lagreTilbud(fins, felt, forsok + 1) : fins;
+    }
     if (gammel && forsok < 2 && e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') {
       const fersk = await hentTilbud(gammel.id);
       if (!fersk) throw e;

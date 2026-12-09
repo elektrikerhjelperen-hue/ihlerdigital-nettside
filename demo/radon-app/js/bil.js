@@ -6,9 +6,9 @@ import { el, vis as melding, feiltekst, erIos, ikon } from './ui.js';
 import { S, hentAvtaler, hentKunder, lagreKunde, hentKunde, lagreTilbud, sendTilbud, kanTilbud, kanSe, kanSkrive, meldAvvik } from './data.js';
 import { dagStart, pluss, klokke, fullAdresse, kartLenke } from './tid.js';
 import { kr, tolkTale, isoIdag, plussDager } from './tilbudlogikk.js';
-import { lastVarer, prisliste, kundeLenke } from './tilbudskjema.js';
+import { lastVarer, prisliste, kundeLenke, nyttTilbud } from './tilbudskjema.js';
 import { lagreNytt } from './notat.js';
-import { nesteJobb, finnKunde, smsLenke, smsTekst, henvendelseNotat, tilbudOpplesning } from './billogikk.js';
+import { nesteJobb, finnKunde, smsLenke, smsTekst, henvendelseNotat, tilbudOpplesning, sjekkTelefon } from './billogikk.js';
 
 const NOKKEL = 'ri-bil';
 export const erPa = () => { try { return localStorage.getItem(NOKKEL) === '1'; } catch { return false; } };
@@ -197,8 +197,10 @@ async function visTilbud(tale) {
   let svar;
   try { svar = await kundeFra(r.kunde); } catch (e) { return gjeldende(g) && feil(feiltekst(e), 'tilbud', tale); }
   if (!gjeldende(g)) return;
-  if (svar.valg) return velg(svar.valg, r.kunde, (k) => oppsummer(k, r.kunde, linjer, tale));
-  oppsummer(svar.kunde ?? null, r.kunde, linjer, tale);
+  // Det som er lagret for denne talen, med faste id-er: blir svaret borte, lages ikke kunde eller tilbud en gang til (K4).
+  const forsok = { k: null, t: null, kid: crypto.randomUUID(), tid: crypto.randomUUID() };
+  if (svar.valg) return velg(svar.valg, r.kunde, (k) => oppsummer(k, r.kunde, linjer, tale, forsok));
+  oppsummer(svar.kunde ?? null, r.kunde, linjer, tale, forsok);
 }
 
 /** Flere kunder passer: store knapper (maks 3) + «Ny kunde». */
@@ -211,41 +213,61 @@ function velg(liste, tolket, videre) {
     el('button', { type: 'button', klasse: 'bilvanlig', tekst: 'Avbryt', onclick: tilHjem }));
 }
 
-function oppsummer(kunde, tolket, linjer, tale) {
+function oppsummer(kunde, tolket, linjer, tale, forsok) {
   const navn = kunde?.navn ?? tolket.navn ?? '';
   if (!navn) return feil('Fikk ikke med navnet på kunden.', 'tilbud', tale);
   const sum = linjer.reduce((s, l) => s + l.antall * l.vare.pris_ore, 0);
   const adr = kunde ? fullAdresse(kunde) : fullAdresse(tolket);
+  const tlf = kunde?.telefon || tolket.telefon || '';
+  const tlfMerk = sjekkTelefon(tlf, { sms: true });
   lyd(true);
   skjerm(
     el('p', { klasse: 'bilover', tekst: 'Sjekk at dette stemmer' }),
     el('h1', { klasse: 'biltittel', id: 'bil-kunde', tekst: navn }),
     kunde ? '' : el('p', { klasse: 'bilunder bilny', tekst: 'Ny kunde' }),
     adr ? el('p', { klasse: 'bilunder', tekst: adr }) : '',
+    tlf ? el('p', { klasse: 'bilunder', id: 'bil-tlf', tekst: tlf }) : '',
+    tlfMerk ? el('p', { klasse: 'bilvarsel', id: 'bil-tlf-merk', tekst: tlfMerk }) : '',
     el('ul', { klasse: 'billinjer', id: 'bil-linjer' }, ...linjer.map((l) => el('li', {}, el('span', { tekst: `${l.antall > 1 ? `${l.antall} × ` : ''}${l.vare.navn}` }), el('b', { tekst: kr(l.antall * l.vare.pris_ore) })))),
     el('p', { klasse: 'bilsum', id: 'bil-sum', tekst: kr(sum) }),
-    storKnapp({ klasse: 'gul', id: 'bil-send', onclick: () => bekreftSend(kunde, tolket, linjer, sum, navn, tale) }, 'send', 'Send'),
+    storKnapp({ klasse: 'gul', id: 'bil-send', onclick: () => bekreftSend(kunde, tolket, linjer, sum, navn, tale, forsok) }, 'send', 'Lag lenke og send'),
+    // Ett feil ord (gatenavn, etternavn, et siffer): rett det med tastaturet i det vanlige skjemaet (M4).
+    storKnapp({ id: 'bil-rett', onclick: () => rett(kunde, tolket, linjer, tale, forsok) }, 'blyant', 'Rett', 'Skriv om det som er feil'),
     storKnapp({ id: 'bil-igjen', onclick: () => lytt('tilbud') }, 'mikrofon', 'Si det på nytt'),
     el('button', { type: 'button', klasse: 'bilvanlig', tekst: 'Avbryt', onclick: tilHjem }));
   lesOpp(tilbudOpplesning(navn, linjer.map((l) => ({ navn: l.vare.navn, antall: l.antall })), sum));
 }
 
-/** Stor bekreftelse før noe sendes. */
-function bekreftSend(kunde, tolket, linjer, sum, navn, tale) {
+/** «Rett»: det vanlige tilbudsskjemaet, ferdig utfylt. Sendes det derfra, er det samme send-skjerm som ellers. */
+async function rett(kunde, tolket, linjer, tale, forsok) {
   try { globalThis.speechSynthesis?.cancel(); } catch { /* */ }
-  // Det som allerede er lagret i dette forsøket (feiler nettet midt i, lages ikke kunde/tilbud på nytt ved nytt trykk).
-  const forsok = { k: kunde, t: null };
+  const g = B.gang;
+  // Ny kunde: feltene kan rettes. Er kunden alt lagret i et forsøk som ikke kom helt fram, gir samme id (kundeId) den
+  // samme kunden, og det som er rettet, lagres på den (ingen dobbel kunde, ingen rettinger borte).
+  await nyttTilbud({ utfylt: { kunde, tolket: kundefelt(tolket), linjer: linjer.map((l) => ({ vare_id: l.vare_id, antall: l.antall })), tale,
+    kundeId: forsok?.kid, tilbudId: forsok?.tid } });
+  if (gjeldende(g)) tilHjem();
+}
+
+/** Stor bekreftelse før noe sendes. */
+function bekreftSend(kunde, tolket, linjer, sum, navn, tale, forsok) {
+  try { globalThis.speechSynthesis?.cancel(); } catch { /* */ }
+  // Det som allerede er lagret for denne talen (feiler nettet midt i, lages ikke kunde/tilbud på nytt ved nytt trykk).
+  forsok.k ??= kunde;
+  const tlf = forsok.k?.telefon || tolket.telefon || '';
+  const tlfMerk = sjekkTelefon(tlf, { sms: true });
   const vist = Date.now();
   skjerm(
     el('div', { klasse: 'bilbekreft' },
-      el('p', { klasse: 'bilover', tekst: 'Sende tilbudet?' }),
+      el('p', { klasse: 'bilover', tekst: 'Lage lenken og sende tilbudet?' }),
       el('h1', { klasse: 'biltittel', tekst: navn }),
       el('p', { klasse: 'bilunder', id: 'bil-bekreft-adr', tekst: kunde ? fullAdresse(kunde) : fullAdresse(tolket) }),
-      el('p', { klasse: 'bilunder', tekst: kunde?.telefon || tolket.telefon || '' }),
+      el('p', { klasse: 'bilunder', tekst: tlf }),
+      tlfMerk ? el('p', { klasse: 'bilvarsel', id: 'bil-bekreft-tlf-merk', tekst: tlfMerk }) : '',
       el('p', { klasse: 'bilsum', tekst: kr(sum) })),
     // Et dobbelttrykk på «Send» skal ikke treffe «Ja, send»: trykk de første 0,7 s teller ikke.
     storKnapp({ klasse: 'gronn', id: 'bil-ja', onclick: (ev) => { if (Date.now() - vist >= 700) send(ev.currentTarget, forsok, tolket, linjer, navn); } }, 'hake', 'Ja, send'),
-    storKnapp({ id: 'bil-nei', onclick: () => oppsummer(kunde, tolket, linjer, tale) }, null, 'Nei, tilbake'));
+    storKnapp({ id: 'bil-nei', onclick: () => oppsummer(kunde, tolket, linjer, tale, forsok) }, null, 'Nei, tilbake'));
 }
 
 const kundefelt = (tolket) => Object.fromEntries(['navn', 'adresse', 'postnr', 'poststed', 'telefon', 'epost'].filter((f) => tolket[f]).map((f) => [f, tolket[f]]));
@@ -255,8 +277,8 @@ async function send(knapp, forsok, tolket, linjer, navn) {
   knapp.disabled = true;
   const g = B.gang;
   try {
-    forsok.k ??= (await lagreKunde(null, kundefelt(tolket))).rad;
-    forsok.t ??= await lagreTilbud(null, { kunde_id: forsok.k.id, linjer: linjer.map((l) => ({ vare_id: l.vare_id, antall: l.antall })), notat: '', gyldig_til: plussDager(isoIdag(), 30) });
+    forsok.k ??= (await lagreKunde(null, kundefelt(tolket), { id: forsok.kid })).rad;
+    forsok.t ??= await lagreTilbud(null, { kunde_id: forsok.k.id, linjer: linjer.map((l) => ({ vare_id: l.vare_id, antall: l.antall })), notat: '', gyldig_til: plussDager(isoIdag(), 30) }, 0, { id: forsok.tid });
     const sendt = await sendTilbud(forsok.t);
     if (gjeldende(g)) sendtSkjerm(sendt, forsok.k, navn);
   } catch (e) { knapp.disabled = false; lyd(false); melding(feiltekst(e), { feil: true }); }
@@ -268,8 +290,10 @@ function sendtSkjerm(t, k, navn) {
   const lenke = kundeLenke(t.token);
   const tekst = smsTekst(S.firma.firma_navn, lenke);
   const tlf = k.telefon || t.kunde_telefon;
+  const tlfMerk = sjekkTelefon(tlf, { sms: true });
   skjerm(
     el('div', { klasse: 'bilok', id: 'bil-ok' }, ikon('hake'), el('h1', { tekst: 'Lenken er klar' }), el('p', { tekst: `${navn} · ${kr(t.sum_ore)}` })),
+    tlfMerk ? el('p', { klasse: 'bilvarsel', id: 'bil-sendt-tlf-merk', tekst: tlfMerk }) : '',
     tlf ? storKnapp({ href: smsLenke(tlf, tekst, erIos()), klasse: 'gul', id: 'bil-sms' }, 'melding', 'Send SMS til kunden', tlf)
       : storKnapp({ klasse: 'gul', id: 'bil-del', onclick: () => del(lenke, tekst) }, 'lenke', 'Del lenken'),
     storKnapp({ id: 'bil-hjem', onclick: tilHjem }, null, 'Ferdig'));
@@ -299,7 +323,7 @@ async function visHenvendelse(tale) {
 }
 
 function henvendelse(kunde, tolket, tale) {
-  const forsok = { kunde, lagret: false };
+  const forsok = { kunde, lagret: false, id: crypto.randomUUID() };
   const navn = kunde?.navn ?? tolket.navn ?? tolket.telefon;
   lyd(true);
   skjerm(
@@ -330,7 +354,7 @@ async function lagreHenvendelse(knapp, forsok, tolket, tale, navn) {
         const felt = kundefelt(tolket);
         felt.navn ||= tolket.telefon;
         felt.notat = henvendelseNotat('', tale);
-        await lagreKunde(null, felt);
+        await lagreKunde(null, felt, { id: forsok.id }); // fast id: svaret ble borte → én kunde (K4)
       }
       forsok.lagret = true;
     }

@@ -717,3 +717,20 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 .bildeko-avvist img{width:64px;height:64px;object-fit:cover;border-radius:6px;flex:none}
 .bildeko-avvist .tekst{display:flex;flex-direction:column;gap:4px;min-width:0}
 .bildeko-avvist .rad{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Tilbud: send lenken til kunden (jobb 1337) */
+.sendtittel{margin:0 0 10px;font-size:1.1rem}
+.sendvalg{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.sendvalg .knapp{min-height:56px;font-size:1.05rem;width:100%;justify-content:flex-start;padding-left:16px}
+.sendvalg .knapp span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;min-width:0}
+.sendvalg .knapp small{font-weight:500;font-size:.85rem;opacity:.85;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sendvalg .varsel{margin:0}
+.feltmerk{margin:4px 0 0;color:var(--rod);font-weight:700;font-size:.9rem}
+.sendvalg .feltmerk{margin:-2px 0 4px}
+.kjentkunde{display:flex;flex-direction:column;gap:6px;margin:6px 0 4px}
+.kjentkunde .knapp{width:100%;justify-content:flex-start;white-space:normal;text-align:left;min-height:52px;border-color:var(--gul-kant)}
+.kjentkunde .knapp span{display:block}
+.kjentkunde .knapp small{display:block;font-weight:500;color:var(--gra)}
+.ikkeapnet{display:block;margin-top:6px;padding:4px 8px;border-radius:8px;font-size:.85rem;font-weight:800;background:var(--oransje-lys,#ffe8cc);color:var(--oransje,#9a5000);white-space:normal;text-align:right}
+:root[data-tema=mork] .ikkeapnet{background:#3a2a12;color:#ffc27a}
+.bilvarsel{margin:4px 0;font-size:1.2rem;font-weight:800;color:#ffb3b3}

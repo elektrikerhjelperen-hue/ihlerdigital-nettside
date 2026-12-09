@@ -44,6 +44,28 @@ export function smsLenke(telefon, tekst, ios = false) {
 
 export const smsTekst = (firmaNavn, lenke) => `Hei! Her er tilbudet fra ${firmaNavn}: ${lenke}`;
 
+/**
+ * Sjekk av telefonnummeret før lenken sendes (jobb 1337). Stopper aldri: gir bare teksten som vises ved feltet og på
+ * bekreftelsen. Norsk nummer = 8 sifre (+47/0047 foran går fint). sms = skal få SMS: mobilnummer starter på 4 eller 9.
+ * Gir '' når nummeret ser riktig ut (eller er tomt).
+ */
+export function sjekkTelefon(telefon, { sms = false } = {}) {
+  const ra = String(telefon ?? '').trim();
+  if (!ra) return '';
+  const nr = ra.replace(/^\s*(?:\+|00)47/, '').replace(/\D/g, '').replace(/^47(?=\d{8}$)/, '');
+  if (nr.length !== 8) return `Sjekk nummeret – ${nr.length} sifre`;
+  if (sms && !/^[49]/.test(nr)) return 'Sjekk nummeret – ikke et mobilnummer';
+  return '';
+}
+
+export const epostEmne = (firmaNavn, nummer) => `Tilbud${nummer ? ` ${nummer}` : ''} fra ${firmaNavn}`;
+export const epostTekst = (firmaNavn, lenke) => `Hei!\n\nHer er tilbudet fra ${firmaNavn}:\n${lenke}\n\nMed vennlig hilsen\n${firmaNavn}`;
+
+/** mailto: med emne og tekst (ett trykk åpner e-postappen, ferdig utfylt). */
+export function epostLenke(epost, emne, tekst) {
+  return `mailto:${encodeURIComponent(String(epost ?? '').trim()).replace(/%40/g, '@')}?subject=${encodeURIComponent(emne)}&body=${encodeURIComponent(tekst)}`;
+}
+
 /** Henvendelsen legges øverst i kundens notat, med dato. */
 export function henvendelseNotat(gammelt, tekst, idag = isoIdag()) {
   const ny = `Henvendelse ${datoNorsk(idag)}: ${String(tekst ?? '').replace(/\s+/g, ' ').trim()}`;

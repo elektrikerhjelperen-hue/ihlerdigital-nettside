@@ -1,9 +1,11 @@
 // Nytt tilbud fra telefonen på under ett minutt: snakk inn (eller skriv), kunde, pakke + tillegg, forhåndsvis, send.
-// «Send» lager lenken kunden åpner (t.html#nøkkel). Ingen e-post/SMS sendes herfra (krever leverandør – venter på Kristian).
-import { $, el, vis as melding, feiltekst, bekreft, debounce, ikon } from './ui.js';
+// «Lag lenke og send» lager lenken kunden åpner (t.html#nøkkel). Serveren sender ingenting: send-skjermen har ett trykk for
+// SMS (sms:), e-post (mailto:) og Del (navigator.share) fra montørens egen telefon, så kunden faktisk får lenken (jobb 1337).
+import { $, el, vis as melding, feiltekst, bekreft, debounce, ikon, erIos } from './ui.js';
 import { SERVER } from './config.js';
 import { S, hentKunder, lagreKunde, hentPrisliste, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud } from './data.js';
-import { kr, tolkTale, isoIdag, plussDager, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer } from './tilbudlogikk.js';
+import { kr, tolkTale, isoIdag, plussDager, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, kundeForslag } from './tilbudlogikk.js';
+import { smsLenke, smsTekst, sjekkTelefon, epostLenke, epostEmne, epostTekst } from './billogikk.js';
 import { fullAdresse } from './tid.js';
 import { tilbudArk, arkData, pdfKnapp } from './tilbudvis.js';
 
@@ -24,14 +26,16 @@ let ferdigSvar = null;
 
 /**
  * Nytt tilbud. { kunde } = valgt kunde (fra kundekortet). { lytt: true } = start talegjenkjenning med en gang
- * (må kalles direkte fra et trykk). Gir Promise som løses når dialogen lukkes (med tilbudet, eller null).
+ * (må kalles direkte fra et trykk). { utfylt } = ferdig utfylt fra bil-modus («Rett»): { kunde (valgt eller null),
+ * tolket (kundefeltene fra talen), linjer [{ vare_id, antall }], tale }. Gir Promise som løses når dialogen lukkes
+ * (med tilbudet, eller null).
  */
-export async function nyttTilbud({ kunde = null, lytt = false } = {}) {
+export async function nyttTilbud({ kunde = null, lytt = false, utfylt = null } = {}) {
   // Prislisten er vanligvis lastet (Tilbud-skjermen). Da er det ingen venting her, og «Snakk inn» starter i samme trykk.
   if (varer === null) {
     try { await lastVarer(); } catch (e) { melding(feiltekst(e), { feil: true }); return null; }
   }
-  return apne(null, { kunde, lytt });
+  return apne(null, { kunde: utfylt?.kunde ?? kunde, lytt, utfylt });
 }
 
 /** Åpne et tilbud: utkast kan endres, sendte vises med lenke og PDF. */
@@ -50,13 +54,13 @@ function lukkMed(d, verdi) {
   svar?.(verdi);
 }
 
-function apne(t, { kunde = null, lytt = false }) {
+function apne(t, { kunde = null, lytt = false, utfylt = null }) {
   return new Promise((los) => {
     ferdigSvar = los;
     const d = dialog();
-    d.addEventListener('close', () => { stoppLytting(); if (ferdigSvar === los) { ferdigSvar = null; los(null); } }, { once: true });
+    d.addEventListener('close', () => { stoppLytting(); d.oncancel = null; if (ferdigSvar === los) { ferdigSvar = null; los(null); } }, { once: true });
     if (!d.open) d.showModal();
-    skjema(d, t, { kunde, lytt });
+    skjema(d, t, { kunde, lytt, utfylt });
   });
 }
 
@@ -67,13 +71,17 @@ function stoppLytting() { try { lytter?.stop(); } catch { /* */ } lytter = null;
 
 // ---------------------------------------------------------------- skjema
 
-function skjema(d, t, { kunde = null, lytt = false }) {
+function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
   const v = prisliste();
   let valgt = kunde ?? (t ? { id: t.kunde_id, navn: t.kunde_navn, adresse: t.kunde_adresse, postnr: t.kunde_postnr, poststed: t.kunde_poststed, telefon: t.kunde_telefon, epost: t.kunde_epost } : null);
+  // Fast id per forsøk: kom forrige «Forhåndsvis» fram selv om svaret ble borte, lages ikke kunden eller tilbudet en gang til (K4).
+  // Fra bil-modus («Rett»): samme id-er som der, så et forsøk som kom fram før «Rett», ikke lager kunde/tilbud to ganger.
+  const nyKundeId = utfylt?.kundeId ?? crypto.randomUUID();
+  const nyTilbudId = utfylt?.tilbudId ?? crypto.randomUUID();
   const pakker = v.filter((x) => x.slag === 'pakke');
   const tillegg = v.filter((x) => x.slag === 'tillegg');
   // Linjer skjemaet ikke kan vise som pakke/tillegg (to pakker, utgått vare …) blir med uendret til brukeren fjerner dem (jobb 1312).
-  const fordelt = fordelLinjer(t?.linjer ?? [], v);
+  const fordelt = fordelLinjer(t?.linjer ?? utfylt?.linjer ?? [], v);
   let pakkeId = fordelt.pakkeId;
   const antall = fordelt.antall;
   const ekstra = fordelt.ekstra;
@@ -108,17 +116,46 @@ function skjema(d, t, { kunde = null, lytt = false }) {
   // ---- kunde
   const kundeBoks = el('div', { klasse: 'kundevalg', id: 't-kunde' });
   const kf = {};
-  const felt = (navn, lbl, attr = {}) => {
+  const felt = (navn, lbl, attr = {}, etter = '') => {
     kf[navn] = el('input', { id: `tk-${navn}`, name: navn, autocomplete: 'off', ...attr });
     kf[navn].addEventListener('input', () => { delete kf[navn].dataset.auto; });
-    return el('div', {}, el('label', { for: `tk-${navn}`, tekst: lbl }), kf[navn]);
+    return el('div', {}, el('label', { for: `tk-${navn}`, tekst: lbl }), kf[navn], etter);
   };
   const forslag = el('div', { klasse: 'forslag', hidden: true });
+  // Kjent kunde ut fra navnet som ble sagt: forslag rett under navnet, aldri valgt av seg selv (M4, som iPhone-appen i jobb 1284).
+  const kjent = el('div', { klasse: 'kjentkunde', id: 't-kjent', hidden: true });
+  // Telefonen sjekkes (8 sifre, mobil for SMS), men stopper ingenting (M4).
+  const tlfMerk = el('p', { klasse: 'feltmerk', id: 't-tlf-merk', role: 'status', hidden: true });
   const nyFelt = el('div', { klasse: 'nykunde' },
     el('div', { klasse: 'kundevalg' }, felt('navn', 'Kunde', { maxlength: 160, required: true, enterkeyhint: 'next' }), forslag),
+    kjent,
     felt('adresse', 'Adresse', { maxlength: 200 }),
     el('div', { klasse: 'to-felt' }, felt('postnr', 'Postnr', { inputmode: 'numeric', maxlength: 4 }), felt('poststed', 'Poststed', { maxlength: 80 })),
-    el('div', { klasse: 'to-felt' }, felt('telefon', 'Telefon', { type: 'tel', maxlength: 40 }), felt('epost', 'E-post', { type: 'email', maxlength: 200, inputmode: 'email' })));
+    el('div', { klasse: 'to-felt' }, felt('telefon', 'Telefon', { type: 'tel', maxlength: 40 }, tlfMerk), felt('epost', 'E-post', { type: 'email', maxlength: 200, inputmode: 'email' })));
+  const sjekkTlf = () => { const m = sjekkTelefon(kf.telefon.value, { sms: true }); tlfMerk.textContent = m; tlfMerk.hidden = !m; };
+  kf.telefon.addEventListener('input', sjekkTlf);
+  let alleKunder = null; // hentes én gang (for nesten likt navn), bare når talen har gitt et navn
+  let forslagNr = 0;
+  const visKjent = async () => {
+    const mitt = ++forslagNr;
+    const navn = kf.navn.value.trim();
+    if (valgt || !navn || !kf.navn.dataset.auto) { kjent.hidden = true; return; }
+    let treff = [];
+    try {
+      const medNavn = await hentKunder(navn, 20);
+      const like = medNavn.filter((k) => k.navn.trim().toLowerCase() === navn.toLowerCase());
+      if (like.length) treff = like;
+      else {
+        alleKunder ??= await hentKunder('', 500);
+        treff = kundeForslag(navn, alleKunder);
+      }
+    } catch { /* uten nett: ingen forslag */ }
+    if (mitt !== forslagNr || valgt || kf.navn.value.trim() !== navn) return;
+    kjent.replaceChildren(...treff.slice(0, 3).map((k) => el('button', { type: 'button', klasse: 'knapp lys', 'data-kunde': k.id, onclick: () => velgKunde(k) },
+      el('span', {}, el('b', { tekst: `Bruk ${k.navn}` }), ' (kunde fra før)', fullAdresse(k) ? el('small', { tekst: fullAdresse(k) }) : ''))));
+    kjent.hidden = !treff.length;
+  };
+  kf.navn.addEventListener('input', () => { kjent.hidden = true; forslagNr++; });
   const visForslag = debounce(async () => {
     const q = kf.navn.value.trim();
     let rader = [];
@@ -129,7 +166,7 @@ function skjema(d, t, { kunde = null, lytt = false }) {
   }, 250);
   kf.navn.addEventListener('input', visForslag);
   kf.navn.addEventListener('blur', () => setTimeout(() => { forslag.hidden = true; }, 200));
-  const velgKunde = (k) => { valgt = k; forslag.hidden = true; tegnKunde(); };
+  const velgKunde = (k) => { valgt = k; forslag.hidden = true; kjent.hidden = true; tegnKunde(); };
   const tegnKunde = () => {
     if (valgt) {
       kundeBoks.replaceChildren(el('label', { tekst: 'Kunde' }), el('div', { klasse: 'valgt-kunde' },
@@ -188,6 +225,8 @@ function skjema(d, t, { kunde = null, lytt = false }) {
       for (const [k, verdi] of Object.entries(r.kunde)) {
         if (kf[k] && (!kf[k].value.trim() || kf[k].dataset.auto)) { kf[k].value = verdi; kf[k].dataset.auto = '1'; }
       }
+      sjekkTlf();
+      visKjent();
       // Kjent telefonnummer: bruk kunden som finnes.
       if (r.kunde.telefon) {
         const sifre = r.kunde.telefon.replace(/\D/g, '');
@@ -213,13 +252,13 @@ function skjema(d, t, { kunde = null, lytt = false }) {
       const k = Object.fromEntries(Object.entries(kf).map(([n, i]) => [n, i.value.trim()]));
       if (!k.navn) throw new Error('Skriv kundens navn.');
       if (k.postnr && !/^\d{4}$/.test(k.postnr)) throw new Error('Postnummer er fire siffer.');
-      const { rad } = await lagreKunde(null, k);
+      const { rad } = await lagreKunde(null, k, { id: nyKundeId });
       valgt = rad; tegnKunde();
     }
     const l = linjer();
     if (!l.length) throw new Error('Velg en pakke eller et tillegg.');
     const alle = { kunde_id: valgt.id, linjer: l, notat: merknad.value.trim(), gyldig_til: gyldig.value || plussDager(isoIdag(), 30) };
-    if (!t) return lagreTilbud(null, alle);
+    if (!t) return lagreTilbud(null, alle, 0, { id: nyTilbudId });
     // Bare det som er endret.
     const endret = {};
     if (alle.kunde_id !== t.kunde_id) endret.kunde_id = alle.kunde_id;
@@ -270,10 +309,38 @@ function skjema(d, t, { kunde = null, lytt = false }) {
       },
     }) : ''),
   el('div', { klasse: 'knapper' },
-    el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Avbryt', onclick: () => lukkMed(d, null) }),
+    el('button', { type: 'button', klasse: 'knapp lys', id: 't-avbryt', tekst: 'Avbryt', onclick: () => avbryt() }),
     el('button', { type: 'submit', klasse: 'knapp gul lagre', id: 't-forhandsvis', tekst: 'Forhåndsvis' })));
   d.replaceChildren(skjemaEl);
+  // Utfylt fra bil-modus: kunden og det som ble sagt står i feltene, så ett feil ord kan rettes med tastaturet.
+  if (utfylt) {
+    tale.value = utfylt.tale ?? '';
+    if (!valgt) {
+      for (const [k, verdi] of Object.entries(utfylt.tolket ?? {})) if (kf[k] && verdi) { kf[k].value = verdi; kf[k].dataset.auto = '1'; }
+      sjekkTlf();
+      visKjent();
+    }
+    sjekk.hidden = !tale.value.trim();
+  }
   tegnVarer();
+  // «Avbryt» (og Esc) spør når noe er fylt ut eller snakket inn (M4). Ellers lukkes det som før.
+  const tilstand = () => JSON.stringify([tale.value.trim(), valgt?.id ?? null, Object.values(kf).map((i) => i.value.trim()), linjer(), merknad.value.trim(), gyldig.value]);
+  const start = tilstand();
+  const endret = () => !!utfylt || tilstand() !== start;
+  let spor = false;
+  async function avbryt() {
+    if (spor) return;
+    if (endret()) {
+      spor = true;
+      const ja = await bekreft(t ? 'Forkaste endringene?' : 'Forkaste tilbudet?',
+        t ? 'Utkastet blir som det var sist du trykket Forhåndsvis.' : 'Det du har fylt ut eller snakket inn, blir ikke lagret.', 'Forkast', 'Fortsett', { fare: true });
+      spor = false;
+      if (!ja) return;
+    }
+    stoppLytting();
+    lukkMed(d, null);
+  }
+  d.oncancel = (e) => { e.preventDefault(); avbryt(); };
   d.scrollTop = 0;
   if (lytt) startLytting();
   else if (!valgt && !t) setTimeout(() => { if (!lytter) kf.navn.focus(); }, 30);
@@ -282,6 +349,7 @@ function skjema(d, t, { kunde = null, lytt = false }) {
 // ---------------------------------------------------------------- forhåndsvisning og send
 
 function forhandsvis(d, t) {
+  d.oncancel = null; // Esc lukker som før (utkastet er lagret)
   const data = arkData(t, { firmaNavn: S.firma.firma_navn });
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
   d.replaceChildren(
@@ -293,7 +361,7 @@ function forhandsvis(d, t) {
       el('button', { type: 'button', klasse: 'knapp lys venstre', tekst: '‹ Endre', onclick: () => skjema(d, t, {}) }),
       pdfKnapp(data),
       el('button', {
-        type: 'button', klasse: 'knapp gul lagre', id: 't-send', tekst: 'Send',
+        type: 'button', klasse: 'knapp gul lagre', id: 't-send', tekst: 'Lag lenke og send',
         onclick: async (ev) => {
           const knapp = ev.currentTarget; knapp.disabled = true; feil.hidden = true;
           try {
@@ -305,9 +373,48 @@ function forhandsvis(d, t) {
   d.scrollTop = 0;
 }
 
-/** Sendt/åpnet/akseptert/trukket tilbud: lenken (kopier), PDF, arket og «Trekk tilbake» (sendt, ikke godtatt). */
-function visSendt(t, dEnd = null, { beskjed = 'Lenken er klar.' } = {}) {
+/**
+ * Knappene som får lenken fram til kunden (M3): «Send på SMS» (mobilnummer), «Send på e-post» (e-post), «Del …»
+ * (navigator.share) og «Kopier lenken». Serveren sender ingenting: SMS-/e-postappen på telefonen åpnes ferdig utfylt.
+ */
+export function sendKnapper(t, lenke, lenkeFelt, firmaNavn = S.firma.firma_navn) {
+  const tlf = String(t.kunde_telefon ?? '').trim();
+  const epost = String(t.kunde_epost ?? '').trim();
+  const tlfMerk = sjekkTelefon(tlf, { sms: true });
+  const tekst = smsTekst(firmaNavn, lenke);
+  const kanDele = typeof navigator.share === 'function';
+  const knapper = [];
+  if (tlf) {
+    knapper.push(el('a', { klasse: 'knapp gul', id: 't-sms', href: smsLenke(tlf, tekst, erIos()) },
+      ikon('melding'), el('span', {}, 'Send på SMS', el('small', { tekst: tlf }))));
+    if (tlfMerk) knapper.push(el('p', { klasse: 'feltmerk', id: 't-sms-merk', role: 'status', tekst: `${tlfMerk}. Se at det er kundens mobil før du sender.` }));
+  }
+  if (epost) {
+    knapper.push(el('a', { klasse: `knapp ${tlf ? 'lys' : 'gul'}`, id: 't-epost', href: epostLenke(epost, epostEmne(firmaNavn, t.nummer), epostTekst(firmaNavn, lenke)) },
+      ikon('send'), el('span', {}, 'Send på e-post', el('small', { tekst: epost }))));
+  }
+  if (kanDele) {
+    knapper.push(el('button', {
+      type: 'button', klasse: `knapp ${!tlf && !epost ? 'gul' : 'lys'}`, id: 't-del',
+      onclick: async () => { try { await navigator.share({ text: tekst }); } catch (e) { if (e?.name !== 'AbortError') melding('Kunne ikke dele lenken.', { feil: true }); } },
+    }, ikon('lenke'), 'Del …'));
+  }
+  if (!tlf && !epost) {
+    knapper.unshift(el('p', { klasse: 'forslag-info', id: 't-ingen-kontakt', tekst: 'Kunden har verken telefon eller e-post i kundekortet. Kopier lenken og send den selv, eller legg inn nummeret på kunden.' }));
+  }
+  knapper.push(el('button', {
+    type: 'button', klasse: `knapp ${!tlf && !epost && !kanDele ? 'gul' : 'lys'}`, id: 't-kopier', tekst: 'Kopier lenken',
+    onclick: async () => {
+      try { await navigator.clipboard.writeText(lenke); melding('Lenken er kopiert.'); } catch { lenkeFelt.select(); document.execCommand?.('copy'); melding('Lenken er kopiert.'); }
+    },
+  }));
+  return el('div', { klasse: 'sendvalg', id: 't-sendvalg' }, ...knapper);
+}
+
+/** Sendt/åpnet/akseptert/trukket tilbud: send-knappene (sendt/åpnet), lenken, PDF, arket og «Trekk tilbake» (sendt, ikke godtatt). */
+function visSendt(t, dEnd = null, { beskjed = 'Lenken er laget.' } = {}) {
   const d = dEnd ?? dialog();
+  d.oncancel = null;
   const ny = !dEnd;
   const p = ny ? new Promise((los) => {
     ferdigSvar = los;
@@ -324,8 +431,14 @@ function visSendt(t, dEnd = null, { beskjed = 'Lenken er klar.' } = {}) {
       el('h2', {}, `Tilbud ${t.nummer} `, el('span', { klasse: `status ${st}`, tekst: STATUS[st] })),
       el('p', { klasse: 'muted', tekst: `${t.kunde_navn ?? ''} · ${kr(t.sum_ore)}` }),
       trukket ? el('p', { klasse: 'varsel', id: 't-trukket', tekst: `Trukket ${datoNorskKort(t.trukket_tid)}. Kunden ser at tilbudet er trukket.` }) : '',
-      lenke && !trukket ? el('div', { klasse: 'lenkeboks' },
-        SERVER.test ? el('span', { klasse: 'testmerke', tekst: 'Test: ingen e-post/SMS sendt' }) : '',
+      lenke && !trukket && ['sendt', 'apnet'].includes(st) ? el('div', { klasse: 'lenkeboks' },
+        el('h3', { klasse: 'sendtittel', id: 't-sendtittel', tekst: 'Lenken er laget – send den til kunden' }),
+        SERVER.test ? el('span', { klasse: 'testmerke', tekst: 'Test' }) : '',
+        sendKnapper(t, lenke, lenkeFelt),
+        lenkeFelt,
+        el('div', { klasse: 'handlinger' }, pdfKnapp(data))) : '',
+      lenke && !trukket && !['sendt', 'apnet'].includes(st) ? el('div', { klasse: 'lenkeboks' },
+        SERVER.test ? el('span', { klasse: 'testmerke', tekst: 'Test' }) : '',
         lenkeFelt,
         el('div', { klasse: 'handlinger' },
           el('button', {
