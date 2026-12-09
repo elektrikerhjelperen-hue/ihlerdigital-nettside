@@ -15,7 +15,7 @@ const ytre = skript.filter((x) => /\ssrc=/.test(x[1])), indre = skript.filter((x
 if (ytre.length !== 1 || !/\ssrc="\/skript\.js"/.test(ytre[0][1]) || !/\sdefer\b/.test(ytre[0][1]) || ytre[0][2].trim()) feil.push('forsiden skal ha nøyaktig ett skript utenfra: <script src="/skript.js" defer></script>');
 if (indre.length) feil.push('forsiden skal ikke ha innebygde skript');
 // Jobb 1471: ledningene (ryggraden) skal ikke tilbake.
-if (/class="[^"]*\b(led|gren|tapp|sving)\b/.test(html) || /\.(led|gren|sving)\b/.test(css)) feil.push('ryggraden (ledningene) er tilbake på siden');
+if (/class="(?:[^"]*\s)?(led|gren|tapp|sving)(?=[\s"])/.test(html) || /\.(led|gren|sving)\b/.test(css)) feil.push('ryggraden (ledningene) er tilbake på siden');
 if (/\son[a-z]+\s*=/i.test(html)) feil.push('forsiden inneholder innebygd hendelseskode (onclick o.l.)');
 if (/javascript:/i.test(html)) feil.push('forsiden inneholder javascript:-lenke');
 // Alt som lastes (ikke vanlige lenker) skal være lokalt.

@@ -64,7 +64,7 @@ body::before{content:"";display:block;height:3px;background:
 }
 /* Undersidene: nummer i margen ved hver overskrift (bare der det er marg). */
 .akse{display:none}
-@media (min-width:820px){.akse{display:block;position:absolute;left:calc(var(--x) - var(--inn));top:.5em;font:600 .75rem/1rem var(--mono);font-stretch:normal;letter-spacing:.04em;color:var(--merk);text-transform:none}}
+@media (min-width:820px){.akse::before{content:attr(data-nr)}.akse{display:block;position:absolute;left:calc(var(--x) - var(--inn));top:.5em;font:600 .75rem/1rem var(--mono);font-stretch:normal;letter-spacing:.04em;color:var(--merk);text-transform:none}}
 /* Rolig innfasing ved rulling. Klassen «venter» settes bare av skript.js, og bare på det som ligger under skjermkanten. */
 @media (prefers-reduced-motion:no-preference){
   .vis{transition:opacity .6s ease-out,transform .6s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i,0)*60ms)}
@@ -123,7 +123,7 @@ body::before{content:"";display:block;height:3px;background:
 /* Hodet: svakt rutenett bak tittelen, som lerretet i et tegneprogram. Tones ut oppe og nede. */
 .f>.f-helt{isolation:isolate;padding-block:clamp(36px,7vw,96px) calc(var(--luft)*.6);display:flex;flex-direction:column;gap:clamp(20px,2.4vw,32px)}
 .f-helt::before{content:"";position:absolute;z-index:-1;inset:-40px calc(50% - 50vw) 0;pointer-events:none;
-  background:linear-gradient(var(--rute) 1px,#0000 0) 0 0/100% 24px,linear-gradient(90deg,var(--rute) 1px,#0000 0) calc(50vw - 50% + var(--inn)) 0/24px 100%;
+  background:linear-gradient(var(--rute) 1px,#0000 0) 0 0/100% 24px,linear-gradient(90deg,var(--rute) 1px,#0000 0) calc((100vw - min(100vw,1280px))/2 + var(--inn)) 0/24px 100%;
   -webkit-mask-image:linear-gradient(#0000,#000 18%,#000 62%,#0000);mask-image:linear-gradient(#0000,#000 18%,#000 62%,#0000)}
 .f-helt h1{font:800 15.5vw/.9 var(--stor);letter-spacing:.005em;text-transform:uppercase;text-wrap:wrap}
 .f-helt h1 span{display:block}
@@ -448,4 +448,4 @@ tbody th{font:800 clamp(1.25rem,2.4vw,1.75rem)/1.1 var(--stor);text-transform:up
   html{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
-@media print{body::before,.akse,.marg{display:none}.vis.venter{opacity:1;transform:none}}
+@media print{body::before,.akse,.marg{display:none}.vis.venter{opacity:1;transform:none}.merke.venter::before{transform:none}}

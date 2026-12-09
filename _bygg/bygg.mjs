@@ -75,7 +75,7 @@ const ikon = (ap, s) => `<picture class="ikon"><source type="image/avif" srcset=
 const storeKnapper = (ap) => ap.store ? `<a class="knapp" href="${ap.store}">Hent i App Store</a>${ap.play ? `<a class="knapp" href="${ap.play}">Hent på Google Play</a>` : ''}` : `<span class="merkelapp">${ap.kommer ? 'Kommer' : 'Under arbeid'}</span>`;
 const navnH = (ap) => ap.deler.map((x) => `<span>${x}</span>`).join(' ');
 // Nummer i margen ved hver overskrift på undersidene (jobb 1471; før: avgrening fra ryggraden).
-const akse = (bokstav) => `<span class="akse" aria-hidden="true">0${'ABCDE'.indexOf(bokstav) + 1}</span>`;
+const akse = (bokstav) => `<span class="akse" aria-hidden="true" data-nr="0${'ABCDE'.indexOf(bokstav) + 1}"></span>`;
 const abonnement = (ap) => ap.abonnement ? `<dl class="abo">${ap.abonnement.map(([n, t]) => `<div><dt>${n}</dt><dd>${t}</dd></div>`).join('')}</dl>` : '';
 
 // ---- Forsiden (designpakken, jobb 1381; løftet i jobb 1463; uten ledninger fra jobb 1471) ----

@@ -29,7 +29,7 @@ export const MINI = `${IKONER}<fieldset class="bytt"><legend class="etikett">Byt
 ${FIRMA.map((x, n) => `<input type="radio" name="firma" id="f-${x.id}"${n ? '' : ' checked'}><label for="f-${x.id}"><b>${x.navn}</b><small>${x.fag}</small></label>`).join('\n')}
 </div></fieldset>
 <div class="vt-felt">
-<p class="etikett vt-fane"><span><i aria-hidden="true"></i>${hver('vis')}</span><span>Miniutgave</span></p>
+<p class="etikett vt-fane" aria-hidden="true"><span><i aria-hidden="true"></i>${hver('vis')}</span><span>Miniutgave</span></p>
 <div class="vt" role="group" aria-label="Miniutgave av verktøyet, med eksempeldata">
 <div class="vt-topp"><span class="vt-logo"><span data-f="std">DF</span>${FIRMA.slice(1).map((x) => `<svg data-f="${x.id}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${x.id}"/></svg>`).join('')}</span><b>${hver('vis')}</b><span class="vt-rolle"><span data-r="leder">Leder</span><span data-r="larling">Lærling</span></span></div>
 <div class="vt-kropp">
