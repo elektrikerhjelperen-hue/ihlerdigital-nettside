@@ -41,7 +41,7 @@ ${flis('kun', 'kun', 'Kunde', 'Bakken 5')}
 ${flis('skj', 'skj', 'Skjema', hver('skjema'))}
 ${flis('til', 'til', 'Tilbud', 'Godtatt')}
 ${flis('ai', 'ai', 'AI', 'Snakk inn notat')}
-${flis('pos', 'pos', 'Forespørsler', '2 nye')}
+${flis('pos', 'pos', 'Innboks', '2 nye')}
 ${flis('egen', 'egen', 'Egen funksjon', hver('egen'))}
 </div>
 <p class="vt-tom">Alt er slått av.</p>
