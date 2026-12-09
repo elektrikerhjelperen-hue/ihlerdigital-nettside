@@ -170,6 +170,20 @@ if (chromium) {
     krev(await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'vannrett rulling på 1440');
     konsoll.forEach((k) => feil.push('feil i konsollen: ' + k));
     await kx.close();
+    // Avbrudd med bevegelse på (funn fra kodesjekken): ingenting skal henge igjen eller gi feil i konsollen.
+    {
+      const b = await ny(1440, { reducedMotion: 'no-preference' });
+      await b.s.locator('#p-egen').fill('#7a2e8e'); await b.s.locator('input[name=fag][value=maler]').check({ force: true });
+      krev(await b.s.locator('.p-egen.valgt').count() === 1 && (await b.s.evaluate(() => document.querySelector('.prov').style.getPropertyValue('--f'))) === '#7a2e8e', 'egen farge overskrives når faget byttes');
+      await b.s.locator('#sim-tlf [data-gjor=start][data-id=j2]').click(); await b.s.locator('#sim-tlf [data-apne=j2]').click();
+      await b.s.locator('#sim-tlf [data-gjor=notat]').click(); await b.s.waitForTimeout(300); await b.s.locator('#sim-nytt').click(); await b.s.waitForTimeout(2600);
+      krev(!(await tx(b.s, '#sim-status')).includes('Notatet er lagret') && (await b.s.locator('.sim-bud').count()) === 0, '«Start på nytt» mens et notat skrives: notatet lagres likevel');
+      for (const ms of [1500, 1800, 2700]) { await b.s.locator('#sim-spill').click(); await b.s.waitForTimeout(ms); await b.s.locator('#sim-spill').click(); await b.s.waitForTimeout(400); }
+      await b.s.locator('#sim-spill').click(); await b.s.waitForTimeout(1200); await b.s.locator('#p-firma').pressSequentially('Ab'); await b.s.waitForTimeout(3000);
+      krev((await tx(b.s, '#sim-spill')).includes('Vis meg en arbeidsdag') && (await b.s.locator('.sim-peker:not([hidden]), .sim-bud, .spokelse').count()) === 0, 'avspillingen stopper ikke når besøkeren skriver firmanavn');
+      b.konsoll.forEach((k) => feil.push('feil i konsollen ved avbrudd: ' + k));
+      await b.kx.close();
+    }
     // Telefonbredde: veksler, og at det som skjer på den skjulte skjermen, varsles på fanen.
     for (const w of [390, 320]) {
       const m = await ny(w);

@@ -240,7 +240,8 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
   const S = nyTilstand();
   const jobb = (id) => S.jobber.find((j) => j.id === id);
   const rot = d.documentElement, lag = $('.prov');
-  let tur = 0, spiller = false, tidtakere = [];
+  let tur = 0, spiller = false;
+  const ventere = new Set(); // ventinger som går nå, så de kan avbrytes samlet
 
   // ---- Farger: tekst på firmafargen og firmafargen som tekst skal alltid kunne leses ----
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -298,7 +299,16 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
 
   // ---- Budet: en liten lapp som går fra den ene skjermen til den andre, så øyet kan følge den ----
   const midt = (r) => [r.left + r.width / 2, r.top + r.height / 2];
-  const vent = (ms, min = tur) => new Promise((ok, nei) => { const t = setTimeout(() => (min === tur ? ok() : nei(new Error('stopp'))), ms); tidtakere.push(t); });
+  const vent = (ms, min = tur) => new Promise((ok, nei) => {
+    const v = { nei, t: setTimeout(() => { ventere.delete(v); (min === tur ? ok() : nei(new Error('stopp'))); }, ms) };
+    ventere.add(v);
+  });
+  // Avbryter alt som går av seg selv: avspilling, skriving av notat og tilbud.
+  function avbryt() {
+    tur++;
+    for (const v of ventere) { clearTimeout(v.t); v.nei(new Error('stopp')); }
+    ventere.clear(); S.skriver = null; S.diktat = null;
+  }
   function land(mal) {
     if (!mal) return;
     mal.classList.remove('kommer'); mal.classList.add('landet');
@@ -335,8 +345,9 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
 
   // ---- Handlingene -------------------------------------------------------------------
   function flytt(id, h, dag, fra, behold) {
-    const j = jobb(id), o = ordFor(S), f = folk(S), var_ = j.h;
+    const j = jobb(id), o = ordFor(S), f = folk(S);
     if (!j || j.status !== 'plan' || S.rolle !== 'leder') return;
+    const var_ = j.h;
     if (j.h === h && j.d === dag) { S.valgt = behold ? id : ''; tegn(); return; }
     fra = fra || flate(pc, `[data-id="${id}"]`);
     const opptatt = S.jobber.filter((x) => x !== j && x.h === h && x.d === dag).map((x) => x.tid);
@@ -383,23 +394,25 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
     return synk('tlf', fra, `[data-flip="t-${id}"]`, m + ` ${rolleNavn(S, 'montor')}en ser det på telefonen.`, 'Godkjent');
   }
   // Skriver teksten tegn for tegn, som når tale blir til tekst. Selve teksten er et eksempel.
-  function skriv(felt, sel, ferdigFn) {
+  // Svarer true når hele teksten er skrevet, false hvis det ble avbrutt (ny start, stopp).
+  function skriv(felt, sel) {
     const min = tur;
     return new Promise((ok) => {
       const steg = () => {
-        const s = S[felt]; if (!s) return ok();
+        const s = S[felt]; if (!s || min !== tur) return ok(false);
         s.n = rolig.matches ? s.tekst.length : Math.min(s.tekst.length, s.n + 2);
         const e = $(sel); if (e) e.textContent = s.tekst.slice(0, s.n);
-        if (s.n >= s.tekst.length) { S[felt] = null; ferdigFn(); return ok(); }
-        tidtakere.push(setTimeout(steg, 34));
+        if (s.n >= s.tekst.length) { S[felt] = null; return ok(true); }
+        vent(34, min).then(steg, () => ok(false));
       };
-      steg(); void min;
+      steg();
     });
   }
   function notat(id, fra) {
     const j = jobb(id); if (!j || j.notat || S.skriver) return;
     S.skriver = { id, n: 0, tekst: FAG[S.fag].notat }; tegn();
-    return skriv('skriver', '[data-skriver]', () => {}).then(() => {
+    return skriv('skriver', '[data-skriver]').then((heil) => {
+      if (!heil) return;
       j.notat = FAG[S.fag].notat;
       if (S.pc === 'kun') S.kunde = j.k;
       tegn();
@@ -411,7 +424,8 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
     if (S.diktat) return;
     const F = FAG[S.fag];
     S.diktat = { n: 0, tekst: `Tilbud til ${KUNDER[0][0].toLowerCase()}, ${KUNDER[0][1]}: ${F.tilbud[0].toLowerCase()}, og ${F.tilbud[1].toLowerCase()}.` }; tegn();
-    return skriv('diktat', '[data-diktat]', () => {}).then(() => vent(500).catch(() => {})).then(() => {
+    return skriv('diktat', '[data-diktat]').then((heil) => heil && vent(500).then(() => true, () => false)).then((heil) => {
+      if (!heil) return;
       S.diktat = null;
       S.tilbud.unshift({ id: 't' + S.nr++, t: 0, k: 0, status: 'utkast', tale: true, linjer: F.tilbud });
       tegn(); land($('.ti', pc)); si('Tilbudet er satt opp som utkast. Dere ser over før det sendes.');
@@ -475,6 +489,7 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
   });
   addEventListener('pointermove', (h) => {
     if (!dra) return;
+    if (!h.buttons) return slipp(h); // knappen ble sluppet utenfor vinduet
     if (!dra.sp) {
       if (Math.hypot(h.clientX - dra.x, h.clientY - dra.y) < 6) return;
       const r = dra.k.getBoundingClientRect();
@@ -486,7 +501,7 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
     const c = celleUnder(h.clientX, h.clientY);
     $$('.k-celle.over', pc).forEach((e) => e !== c && e.classList.remove('over')); c?.classList.add('over');
   });
-  const slipp = (h) => {
+  function slipp(h) {
     if (!dra) return;
     const x = dra; dra = null;
     if (!x.sp) return;
@@ -494,19 +509,22 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
     x.sp.remove(); pc.classList.remove('drar'); x.k.classList.remove('dras'); $$('.k-celle.over', pc).forEach((e) => e.classList.remove('over'));
     nettoppDratt = true; setTimeout(() => { nettoppDratt = false; }, 0);
     if (c) flytt(x.id, +c.dataset.h, +c.dataset.d, fra);
-  };
+  }
   addEventListener('pointerup', slipp); addEventListener('pointercancel', slipp);
 
   // ---- Oppsettet: firmanavn, fag, farge, ord, deler og rolle ---------------------------
   d.addEventListener('input', (h) => {
     const t = h.target;
-    if (t.id === 'p-firma') { S.navn = t.value.slice(0, 40); return alt(); }
-    if (t.id === 'p-egen') { S.farge = 'egen'; S.egen = t.value; return alt(); }
+    if (t.id !== 'p-firma' && t.id !== 'p-egen') return;
+    if (h.isTrusted) stopp();
+    if (t.id === 'p-firma') S.navn = t.value.slice(0, 40);
+    else { S.farge = 'egen'; S.egen = t.value; S.rortFarge = true; }
+    alt();
   });
   d.addEventListener('change', (h) => {
     const t = h.target; if (!t.closest('.prov') || scene.contains(t)) return;
     if (t.name === 'fag') { S.fag = t.value; if (!S.rortFarge) S.farge = FAG[S.fag].farge; if (!S.rortOrd) S.ord = ''; si(`${FAG[S.fag].navn}: ord, ${ordFor(S)[2]} og skjema er byttet.`); }
-    else if (t.name === 'farge') { S.farge = t.value; S.rortFarge = true; if (t.value === 'egen') S.egen = $('#p-egen').value; }
+    else if (t.name === 'farge') { S.farge = t.value; S.rortFarge = true; }
     else if (t.name === 'ord') { S.ord = t.value; S.rortOrd = true; }
     else if (t.name === 'rolle') { S.rolle = t.value; S.valgt = ''; S.apen = ''; if (S.tlf === 'jobb') S.tlf = 'dag'; si(`Viser som ${rolleNavn(S).toLowerCase()}.`); }
     else if (t.dataset.del) {
@@ -537,9 +555,8 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
   const bildetekst = (n, t) => { tekstEl.classList.remove('start'); tekstEl.innerHTML = `<b>${n ? n + ' av 5' : ''}</b><span>${t}</span>`; $$('#sim-steg i').forEach((e, i) => e.classList.toggle('pa', n && i < n)); };
   function stopp(melding) {
     if (!spiller) return;
-    tur++; spiller = false; tidtakere.forEach(clearTimeout); tidtakere = [];
+    spiller = false; avbryt();
     peker.hidden = true; peker.getAnimations().forEach((a) => a.cancel());
-    S.skriver = null; S.diktat = null;
     spillKnapp.querySelector('span').textContent = 'Vis meg en arbeidsdag'; spillKnapp.classList.remove('spiller');
     felt.classList.remove('spiller');
     bildetekst(0, melding || 'Dere har tatt over. Prøv selv.');
@@ -602,10 +619,10 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
       const s5 = godkjenn('j0', $('[data-gjor="godkjenn"][data-id="j0"]', pc).getBoundingClientRect()); peker.hidden = true; await s5; sjekk();
       visEnhet('tlf'); await pause(1600);
       stopp('Det var en arbeidsdag. Nå kan dere prøve selv.');
-    } catch (f2) { if (f2.message !== 'stopp') throw f2; }
+    } catch (f2) { if (min === tur) throw f2; } // avbrutt (stopp, eller besøkeren tok over): ikke en feil
   }
   spillKnapp.addEventListener('click', () => (spiller ? stopp('Stoppet. Prøv selv.') : spill()));
-  $('#sim-nytt').addEventListener('click', () => { stopp(); nullstill(); tegn(); bildetekst(0, 'Startet på nytt.'); si('Prøveutgaven er satt tilbake til start.'); });
+  $('#sim-nytt').addEventListener('click', () => { stopp(); avbryt(); nullstill(); tegn(); bildetekst(0, 'Startet på nytt.'); si('Prøveutgaven er satt tilbake til start.'); });
   // Besøkeren tar over: første ekte trykk eller tast i en av skjermene stopper avspillingen.
   for (const hva of ['pointerdown', 'keydown']) felt.addEventListener(hva, (h) => { if (spiller && h.isTrusted && !h.target.closest('#sim-spill') && h.key !== 'Tab' && h.key !== 'Shift') stopp(); }, true);
   smal.addEventListener('change', tegn);

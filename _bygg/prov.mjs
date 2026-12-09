@@ -10,6 +10,7 @@ const ROT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function lesProv() {
   const ctx = vm.createContext({});
   vm.runInContext(fs.readFileSync(path.join(ROT, 'prov/prov.js'), 'utf8'), ctx);
+  if (!ctx.PROV) throw new Error('prov/prov.js ga ikke PROV. Første del av skriptet (før «typeof document») må kunne kjøre uten nettleser.');
   return ctx.PROV;
 }
 const P = lesProv();
