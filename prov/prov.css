@@ -71,13 +71,14 @@
 .sim figcaption{margin-top:10px;color:#9aa0a6;text-align:center}
 .sim-status{margin-top:16px!important;padding:10px 14px;border-left:3px solid var(--merke);background:#ffffff0f;font-size:.9375rem;line-height:1.4;min-height:2.6em}
 .p-merknad{margin-top:20px!important;color:#9aa0a6;font-size:.875rem;max-width:44em}
-@media (min-width:900px){.f>.p-scene{padding-inline:var(--x) var(--hoyre)}.p-scene .f-hode,.p-scene .p-merknad{margin-left:calc(var(--inn) - var(--x))}}
+@media (min-width:900px){.sim-styr{position:static}.p-scene.spiller .sim-styr{position:sticky}.f>.p-scene{padding-inline:var(--x) var(--hoyre)}.p-scene .f-hode,.p-scene .p-merknad{margin-left:calc(var(--inn) - var(--x))}}
 @media (max-width:899px){
   .p-bred{display:none!important}.p-smal{display:block}
   .sim-faner{flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr;border:2px solid #e9e9e2;border-radius:2px;background:var(--bg)}
   .sim-styr{gap:8px 12px}.sim-tekstfelt{flex-basis:9rem}.sim-tekst{font-size:.875rem;min-height:2.6em}
   #sim-spill{padding:10px 14px 10px 10px}
-  .p-scene.spiller #sim-nytt{display:none}
+  .p-scene.spiller #sim-nytt,.sim-tekstfelt:has(.start){display:none}
+  #sim-nytt{margin-left:auto}
   .sim-faner button{position:relative;display:flex;gap:8px;align-items:center;justify-content:center;min-height:2.75rem;border:0;background:none;color:#e9e9e2;font:600 1rem var(--tekst);cursor:pointer}
   .sim-faner button[aria-pressed=true]{background:#e9e9e2;color:#14161a}
   .sim-faner button.ny::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--merke);box-shadow:0 0 0 0 var(--merke);animation:prikk 1.4s ease-out infinite}
@@ -110,7 +111,7 @@
 .pc{height:600px;border-radius:10px;container:pc/inline-size}
 .tlf{height:620px;border-radius:30px;border-width:3px}
 .prov .pc p,.prov .tlf p{margin:0}
-.pc h3,.pc h4,.pc h5,.tlf h4,.tlf h5{margin:0;text-wrap:wrap}
+.pc h3,.pc h4,.pc h5,.tlf h3,.tlf h4{margin:0;text-wrap:wrap}
 .a-topp{flex:none;display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--ab);color:var(--abt)}
 .tlf .a-topp{padding:14px 16px 10px}
 .a-logo{flex:none;width:28px;height:28px;border-radius:6px;background:var(--f);color:var(--fp);display:grid;place-items:center;font:700 .6875rem/1 var(--mono);transition:background-color .35s,color .35s}
@@ -189,7 +190,7 @@ button.kort{cursor:grab;user-select:none;-webkit-user-select:none}
 .kunder{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr);gap:12px;align-items:start}
 .ku-liste{display:grid;gap:4px}
 .ku-liste button{display:grid;gap:1px;width:100%;padding:8px 10px;border:1px solid var(--al);border-radius:8px;background:var(--ak);color:var(--at);font:inherit;text-align:left;cursor:pointer}
-.ku-liste span,.ku-kort li span,.ti p span,.sk p span{display:block;color:var(--ad);font-size:.75rem}
+.ku-liste span,.ku-kort li span,.ti div>span,.sk p span{display:block;color:var(--ad);font-size:.75rem}
 .ku-liste button[aria-current]{border-color:var(--ft);background:var(--tone)}
 .ku-kort{padding:14px 16px;border:1px solid var(--al);border-radius:8px;background:var(--ak)}
 .ku-kort h4{font:700 1rem/1.2 var(--tekst)}
@@ -199,7 +200,7 @@ button.kort{cursor:grab;user-select:none;-webkit-user-select:none}
 .ku-kort li{padding:7px 10px;border-radius:6px;background:var(--as)}
 .ti-liste,.sk-liste{display:grid;gap:8px}
 .ti,.sk{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px;border:1px solid var(--al);border-radius:8px;background:var(--ak)}
-.ti>p,.sk>div{flex:1 1 12rem;min-width:0}
+.ti>div,.sk>div{flex:1 1 12rem;min-width:0}
 .ti-linjer{margin-top:4px!important;padding-left:1.1em!important;list-style:disc!important;font-size:.75rem}
 .ti-tale{margin-bottom:8px;padding:10px 12px;border:1.5px dashed var(--ft);border-radius:8px;min-height:4.2em}
 .sk{align-items:flex-start}
@@ -238,13 +239,13 @@ button.kort{cursor:grab;user-select:none;-webkit-user-select:none}
 .t-kropp{flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;scrollbar-width:none}
 .t-hei{display:grid;gap:2px;padding:14px 16px;border-radius:12px;background:var(--ab);color:#fff}
 .t-hei small,.t-hei span{font:500 .6875rem/1.3 var(--mono);text-transform:uppercase;letter-spacing:.04em;color:#b9bdc2}
-.t-hei b{font:800 1.75rem/1 var(--stor);text-transform:uppercase;letter-spacing:.01em}
+.t-hei h3{font:800 1.75rem/1 var(--stor);text-transform:uppercase;letter-spacing:.01em}
 .t-hei.liten{display:flex;justify-content:space-between;align-items:baseline;padding:10px 14px}
-.t-hei.liten b{font-size:1.375rem}
+.t-hei.liten h3{font-size:1.375rem}
 .tj,.tu{display:grid;gap:3px;padding:10px 12px;border:1px solid var(--al);border-left:4px solid var(--f);border-radius:10px;background:var(--ak);color:var(--at);transition:border-color .35s}
 .tj-tid{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tj-tid b{font:700 1rem/1.2 var(--tekst)}
-.tj h4,.t-jobbhode h4{font:700 .9375rem/1.25 var(--tekst)}
+.tj h4,.t-jobbhode h3{font:700 .9375rem/1.25 var(--tekst)}
 .tj-kunde{display:flex;gap:4px;align-items:center;color:var(--ad);font-size:.75rem}
 .tj-kunde .i{width:14px;height:14px}
 .tj-rad{display:flex;gap:8px;margin-top:6px}
@@ -262,8 +263,8 @@ button.kort{cursor:grab;user-select:none;-webkit-user-select:none}
 .t-tilbake{align-self:flex-start;min-height:32px;padding:4px 6px;border:0;background:none;color:var(--ft);font:600 .8125rem var(--tekst);cursor:pointer}
 .t-jobbhode{display:grid;gap:3px;padding:0 4px 2px}
 .t-del{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--al);border-radius:10px;background:var(--ak)}
-.t-del h5{display:flex;justify-content:space-between;font:700 .8125rem/1.2 var(--tekst)}
-.t-del h5 span{font:500 .6875rem/1.2 var(--mono);color:var(--ad)}
+.t-del h4{display:flex;justify-content:space-between;font:700 .8125rem/1.2 var(--tekst)}
+.t-del h4 span{font:500 .6875rem/1.2 var(--mono);color:var(--ad)}
 .t-punkt{position:relative;display:flex;gap:10px;align-items:center;min-height:38px;cursor:pointer}
 .t-punkt input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .t-punkt i{flex:none;width:24px;height:24px;display:grid;place-items:center;border:2px solid var(--ad);border-radius:6px;color:#0000;transition:background-color .15s,border-color .15s}

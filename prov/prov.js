@@ -105,7 +105,7 @@
     const kan = S.rolle === 'leder' && j.status === 'plan' && sted === 'kal';
     const inn = `<small>${j.tid || 'Ny'}</small><b>${tittel(S, j)}</b><span>${sted === 'kal' && j.h !== null ? KUNDER[j.k][1] : kunde(j.k)}</span>${j.status !== 'plan' && sted === 'kal' ? `<i class="a-merke">${STATUS[j.status]}</i>` : ''}`;
     const fl = `data-flip="pc-${sted}-${j.id}"`;
-    return kan ? `<button type="button" class="kort s-${j.status}${S.valgt === j.id ? ' valgt' : ''}" data-id="${j.id}" data-k="kort-${j.id}" ${fl} aria-pressed="${S.valgt === j.id}" aria-label="${tittel(S, j)}, ${kunde(j.k)}. ${j.h === null ? 'Ikke planlagt' : folk(S)[j.h] + ', ' + DAGNAVN[j.d] + ' ' + j.tid}. Trykk for å flytte.">${inn}</button>`
+    return kan ? `<button type="button" class="kort s-${j.status}${S.valgt === j.id ? ' valgt' : ''}" data-id="${j.id}" data-k="kort-${j.id}" ${fl} aria-pressed="${S.valgt === j.id}">${inn}<span class="p-skjult">. ${j.h === null ? 'Ikke planlagt' : folk(S)[j.h] + ', ' + DAGNAVN[j.d]}. Trykk for å flytte.</span></button>`
       : `<div class="kort s-${j.status}" ${fl}>${inn}</div>`;
   }
   function pcKalender(S) {
@@ -113,7 +113,7 @@
     const vent = S.jobber.filter((j) => j.h === null);
     const celle = (h, d) => {
       const js = S.jobber.filter((j) => j.h === h && j.d === d).sort((a, b) => a.tid.localeCompare(b.tid));
-      const slipp = S.valgt && leder ? `<button type="button" class="k-slipp" data-slipp="${h},${d}" data-k="slipp-${h}-${d}" aria-label="Legg på ${f[h]}, ${DAGNAVN[d]}">Legg her</button>` : '';
+      const slipp = S.valgt && leder ? `<button type="button" class="k-slipp" data-slipp="${h},${d}" data-k="slipp-${h}-${d}" >Legg her<span class="p-skjult">: ${f[h]}, ${DAGNAVN[d]}</span></button>` : '';
       return `<div class="k-celle${d === IDAG ? ' idag' : ''}${h === eier(S) && d === IDAG ? ' mal' : ''} d${d}" data-h="${h}" data-d="${d}">${js.map((j) => kort(S, j, 'kal')).join('')}${slipp}</div>`;
     };
     return `<div class="a-hode"><h3>Kalender</h3><p>Denne uka</p></div>
@@ -145,7 +145,7 @@ ${leder ? '' : `<p class="a-note">${rolleNavn(S)} ser kalenderen, men flytter ik
       const knapp = t.status === 'sendt' ? `<button type="button" class="b-l" data-gjor="godta" data-id="${t.id}" data-k="ti-${t.id}">Kunden godtar</button>`
         : t.status === 'godtatt' && !t.satt ? `<button type="button" class="b-f" data-gjor="sett" data-id="${t.id}" data-k="ti-${t.id}">Sett i kalenderen</button>`
         : t.status === 'utkast' ? `<button type="button" class="b-l" data-gjor="sendtilbud" data-id="${t.id}" data-k="ti-${t.id}">Send til kunden</button>` : '';
-      return `<li class="ti s-${t.status}" data-flip="pc-ti-${t.id}"><p><b>${t.tale ? 'Tilbud snakket inn' : F.jobber[t.t % 5]}</b><span>${kunde(t.k)}</span>${linjer}</p><i class="a-merke${t.status === 'godtatt' ? ' ok' : ''}">${{ utkast: 'Utkast', sendt: 'Sendt', godtatt: t.satt ? 'Godtatt · i kalenderen' : 'Godtatt' }[t.status]}</i>${knapp}</li>`;
+      return `<li class="ti s-${t.status}" data-flip="pc-ti-${t.id}"><div><b>${t.tale ? 'Tilbud snakket inn' : F.jobber[t.t % 5]}</b><span>${kunde(t.k)}</span>${linjer}</div><i class="a-merke${t.status === 'godtatt' ? ' ok' : ''}">${{ utkast: 'Utkast', sendt: 'Sendt', godtatt: t.satt ? 'Godtatt · i kalenderen' : 'Godtatt' }[t.status]}</i>${knapp}</li>`;
     };
     const dikt = S.diktat ? `<div class="ti-tale" aria-live="off"><p class="a-liten">Eksempel på tale</p><p data-diktat>${esc(S.diktat.tekst.slice(0, S.diktat.n))}</p></div>` : '';
     return `<div class="a-hode"><h3>Tilbud</h3><button type="button" class="b-f" data-gjor="diktat" data-k="diktat"${S.diktat ? ' disabled' : ''}>${ikon('mik')}Snakk inn tilbud</button></div>${dikt}
@@ -160,7 +160,7 @@ ${j.skjema === 'levert' ? `<button type="button" class="b-f" data-gjor="godkjenn
     const til = levert(S), ok = S.jobber.filter((j) => j.skjema === 'godkjent' && j.d === IDAG);
     return `<div class="a-hode"><h3>Skjema</h3><p>${til.length} til godkjenning</p></div>
 ${til.length ? `<ul class="sk-liste">${til.map(ett).join('')}</ul>` : '<p class="a-tomt stor">Ingenting venter. Fullfør en jobb på telefonen, så kommer skjemaet hit.</p>'.replace('en jobb', { jobb: 'en jobb', oppdrag: 'et oppdrag', prosjekt: 'et prosjekt', serviceordre: 'en serviceordre' }[ordNokkel(S)])}
-${ok.length ? `<h5 class="a-under">Godkjent i dag</h5><ul class="sk-liste">${ok.map(ett).join('')}</ul>` : ''}`;
+${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.map(ett).join('')}</ul>` : ''}`;
   }
   function pcBygges(S, id) {
     const [, navn, hva] = BYGGES.find((x) => x[0] === id);
@@ -184,29 +184,29 @@ ${ok.length ? `<h5 class="a-under">Godkjent i dag</h5><ul class="sk-liste">${ok.
   }
   function tlfDag(S) {
     const o = ordFor(S), js = S.jobber.filter((j) => j.h === eier(S) && j.d === IDAG).sort((a, b) => a.tid.localeCompare(b.tid));
-    return `<div class="t-hei"><small>Onsdag</small><b>Min dag</b><span>${js.length} ${js.length === 1 ? o[0].toLowerCase() : o[2]}</span></div>${js.map((j) => tlfJobbkort(S, j)).join('') || `<p class="a-tomt stor">Ingen ${o[2]} i dag.</p>`}`;
+    return `<div class="t-hei"><small>Onsdag</small><h3>Min dag</h3><span>${js.length} ${js.length === 1 ? o[0].toLowerCase() : o[2]}</span></div>${js.map((j) => tlfJobbkort(S, j)).join('') || `<p class="a-tomt stor">Ingen ${o[2]} i dag.</p>`}`;
   }
   function tlfUke(S) {
     const o = ordFor(S), mine = S.jobber.filter((j) => j.h === eier(S));
-    return `<div class="t-hei liten"><b>Kalender</b><span>Denne uka</span></div>${DAGER.map((_, d) => {
+    return `<div class="t-hei liten"><h3>Kalender</h3><span>Denne uka</span></div>${DAGER.map((_, d) => {
       const js = mine.filter((j) => j.d === d).sort((a, b) => a.tid.localeCompare(b.tid));
-      return `<h5 class="t-dagnavn${d === IDAG ? ' idag' : ''}">${DAGNAVN[d]}${d === IDAG ? ' · i dag' : ''}</h5>${js.map((j) => `<button type="button" class="tu s-${j.status}" data-apne="${j.id}" data-k="uke-${j.id}" data-flip="t-${j.id}"><small>${j.tid}</small><b>${tittel(S, j)}</b><span>${kunde(j.k)}</span></button>`).join('') || `<p class="a-tomt">Ingen ${o[2]}</p>`}`;
+      return `<h4 class="t-dagnavn${d === IDAG ? ' idag' : ''}">${DAGNAVN[d]}${d === IDAG ? ' · i dag' : ''}</h4>${js.map((j) => `<button type="button" class="tu s-${j.status}" data-apne="${j.id}" data-k="uke-${j.id}" data-flip="t-${j.id}"><small>${j.tid}</small><b>${tittel(S, j)}</b><span>${kunde(j.k)}</span></button>`).join('') || `<p class="a-tomt">Ingen ${o[2]}</p>`}`;
     }).join('')}`;
   }
   function tlfJobb(S, j) {
     const F = FAG[S.fag], o = ordFor(S), larling = S.rolle === 'larling', las = j.status === 'ferdig';
     const skriver = S.skriver && S.skriver.id === j.id;
-    const sjekk = S.deler.skjema ? `<section class="t-del${S.merk === 'sjekk' ? ' mangler' : ''}"><h5>${F.skjema} <span>${j.sjekk.filter(Boolean).length} av 3</span></h5>${F.punkter.map((p, i) => `<label class="t-punkt"><input type="checkbox" data-punkt="${j.id},${i}" data-k="punkt-${i}"${j.sjekk[i] ? ' checked' : ''}${las || j.status === 'plan' ? ' disabled' : ''}><i aria-hidden="true">${ikon('hake')}</i><span>${p}</span></label>`).join('')}${j.status === 'plan' ? `<p class="a-liten">Start ${o[1]} for å fylle ut.</p>` : ''}</section>` : '';
-    const varer = S.deler.vare && !larling ? `<section class="t-del"><h5>Materialliste <span>${j.varer.length}</span></h5>${j.varer.length ? `<ul class="t-varer">${j.varer.map((v) => `<li>${F.varer[v]}</li>`).join('')}</ul>` : ''}${las ? '' : `<p class="t-chips">${F.varer.map((v, i) => `<button type="button" class="b-l" data-vare="${j.id},${i}" data-k="vare-${i}"${j.varer.includes(i) ? ' disabled' : ''}>+ ${v}</button>`).join('')}</p>`}</section>` : '';
-    const notat = `<section class="t-del"><h5>Notat</h5>${j.notat || skriver ? `<p class="t-notat" data-skriver>${esc(skriver ? S.skriver.tekst.slice(0, S.skriver.n) : j.notat)}</p><p class="a-liten">Eksempel. I verktøyet står det dere selv sier.</p>` : `<button type="button" class="b-l bred" data-gjor="notat" data-id="${j.id}" data-k="notat">${ikon('mik')}Snakk inn notat</button>`}</section>`;
+    const sjekk = S.deler.skjema ? `<section class="t-del${S.merk === 'sjekk' ? ' mangler' : ''}"><h4>${F.skjema} <span>${j.sjekk.filter(Boolean).length} av 3</span></h4>${F.punkter.map((p, i) => `<label class="t-punkt"><input type="checkbox" data-punkt="${j.id},${i}" data-k="punkt-${i}"${j.sjekk[i] ? ' checked' : ''}${las || j.status === 'plan' ? ' disabled' : ''}><i aria-hidden="true">${ikon('hake')}</i><span>${p}</span></label>`).join('')}${j.status === 'plan' ? `<p class="a-liten">Start ${o[1]} for å fylle ut.</p>` : ''}</section>` : '';
+    const varer = S.deler.vare && !larling ? `<section class="t-del"><h4>Materialliste <span>${j.varer.length}</span></h4>${j.varer.length ? `<ul class="t-varer">${j.varer.map((v) => `<li>${F.varer[v]}</li>`).join('')}</ul>` : ''}${las ? '' : `<p class="t-chips">${F.varer.map((v, i) => `<button type="button" class="b-l" data-vare="${j.id},${i}" data-k="vare-${i}"${j.varer.includes(i) ? ' disabled' : ''}>+ ${v}</button>`).join('')}</p>`}</section>` : '';
+    const notat = `<section class="t-del"><h4>Notat</h4>${j.notat || skriver ? `<p class="t-notat" data-skriver>${esc(skriver ? S.skriver.tekst.slice(0, S.skriver.n) : j.notat)}</p><p class="a-liten">Eksempel. I verktøyet står det dere selv sier.</p>` : `<button type="button" class="b-l bred" data-gjor="notat" data-id="${j.id}" data-k="notat">${ikon('mik')}Snakk inn notat</button>`}</section>`;
     const knapp = j.status === 'plan' ? (j.d === IDAG ? `<button type="button" class="b-f bred" data-gjor="start" data-id="${j.id}" data-k="prim-${j.id}">Start ${o[1]}</button>` : `<p class="a-liten">${o[0]} er planlagt ${DAGNAVN[j.d]}.</p>`)
       : j.status === 'gar' ? `<button type="button" class="b-f bred" data-gjor="ferdig" data-id="${j.id}" data-k="prim-${j.id}">Fullfør ${o[1]}</button>`
       : `<p class="t-levert${j.skjema === 'godkjent' ? ' ok' : ''}" data-flip="t-${j.id}">${ikon('hake')}${j.skjema === 'godkjent' ? 'Godkjent av kontoret' : j.skjema === 'levert' ? 'Levert. Venter på godkjenning.' : 'Ferdig'}</p>`;
-    return `<button type="button" class="t-tilbake" data-tlf="${j.d === IDAG ? 'dag' : 'uke'}" data-k="tilbake">‹ ${j.d === IDAG ? 'Min dag' : 'Kalender'}</button><div class="t-jobbhode"><p class="tj-tid"><b>${j.tid}</b><i class="a-merke">${STATUS[j.status]}</i></p><h4>${tittel(S, j)}</h4><p class="tj-kunde">${ikon('sted')}${kunde(j.k)}</p></div>${sjekk}${varer}${notat}<div class="t-bunn">${knapp}</div>`;
+    return `<button type="button" class="t-tilbake" data-tlf="${j.d === IDAG ? 'dag' : 'uke'}" data-k="tilbake">‹ ${j.d === IDAG ? 'Min dag' : 'Kalender'}</button><div class="t-jobbhode"><p class="tj-tid"><b>${j.tid}</b><i class="a-merke">${STATUS[j.status]}</i></p><h3>${tittel(S, j)}</h3><p class="tj-kunde">${ikon('sted')}${kunde(j.k)}</p></div>${sjekk}${varer}${notat}<div class="t-bunn">${knapp}</div>`;
   }
   function tlfSkjema(S) {
     const F = FAG[S.fag], js = S.jobber.filter((j) => j.h === eier(S) && j.skjema);
-    return `<div class="t-hei liten"><b>Skjema</b><span>${F.skjema}</span></div>${js.map((j) => `<button type="button" class="tu s-ferdig${j.skjema === 'godkjent' ? ' godkjent' : ''}" data-apne="${j.id}" data-k="skj-${j.id}" data-flip="t-${j.id}"><small>${DAGNAVN[j.d]} ${j.tid}</small><b>${tittel(S, j)}</b><span>${j.skjema === 'godkjent' ? 'Godkjent av kontoret' : 'Levert. Venter på godkjenning.'}</span></button>`).join('') || '<p class="a-tomt stor">Ingen skjema levert ennå.</p>'}`;
+    return `<div class="t-hei liten"><h3>Skjema</h3><span>${F.skjema}</span></div>${js.map((j) => `<button type="button" class="tu s-ferdig${j.skjema === 'godkjent' ? ' godkjent' : ''}" data-apne="${j.id}" data-k="skj-${j.id}" data-flip="t-${j.id}"><small>${DAGNAVN[j.d]} ${j.tid}</small><b>${tittel(S, j)}</b><span>${j.skjema === 'godkjent' ? 'Godkjent av kontoret' : 'Levert. Venter på godkjenning.'}</span></button>`).join('') || '<p class="a-tomt stor">Ingen skjema levert ennå.</p>'}`;
   }
   function tegnTlf(S) {
     const meny = tlfMeny(S), j = S.tlf === 'jobb' && S.jobber.find((x) => x.id === S.apen && x.h === eier(S));
@@ -404,7 +404,7 @@ ${ok.length ? `<h5 class="a-under">Godkjent i dag</h5><ul class="sk-liste">${ok.
       if (S.pc === 'kun') S.kunde = j.k;
       tegn();
       const sel = S.pc === 'kun' && S.kunde === j.k ? `[data-flip="pc-notat-${id}"]` : '[data-pc="kun"]';
-      return synk('pc', fra || flate(tlf, '.t-notat'), S.rolle === 'larling' ? '.a-topp' : sel, `Notatet er lagret på kunden ${KUNDER[j.k][0].toLowerCase()}, ${KUNDER[j.k][1]}. Kontoret ser det under Kunder.`, 'Notat');
+      return synk('pc', fra || flate(tlf, '.t-notat'), S.rolle === 'larling' ? '.a-topp' : sel, `Notatet er lagret på kunden (${kunde(j.k)}). Kontoret ser det under Kunder.`, 'Notat');
     });
   }
   function diktat() {
@@ -534,7 +534,7 @@ ${ok.length ? `<h5 class="a-under">Godkjent i dag</h5><ul class="sk-liste">${ok.
     peker.animate([{ boxShadow: '0 0 0 0 #fff8' }, { boxShadow: '0 0 0 14px #fff0' }], { duration: 380 });
     await vent(240);
   }
-  const bildetekst = (n, t) => { tekstEl.innerHTML = `<b>${n ? n + ' av 5' : ''}</b><span>${t}</span>`; $$('#sim-steg i').forEach((e, i) => e.classList.toggle('pa', n && i < n)); };
+  const bildetekst = (n, t) => { tekstEl.classList.remove('start'); tekstEl.innerHTML = `<b>${n ? n + ' av 5' : ''}</b><span>${t}</span>`; $$('#sim-steg i').forEach((e, i) => e.classList.toggle('pa', n && i < n)); };
   function stopp(melding) {
     if (!spiller) return;
     tur++; spiller = false; tidtakere.forEach(clearTimeout); tidtakere = [];
