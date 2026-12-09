@@ -30,8 +30,9 @@ for (const modus of modi) for (const b of bredder) {
     if (arg('element', '')) { await side.locator(arg('element', '')).scrollIntoViewIfNeeded(); await side.waitForTimeout(600); await side.locator(arg('element', '')).screenshot({ path: fil('del') }); continue; }
     for (const u of utsnitt) {
       const vh = side.viewportSize().height;
+      const h = await side.evaluate(() => document.documentElement.scrollHeight);
       const y = u === 'topp' ? 0 : u === 'bunn' ? h - vh : /^\d+$/.test(u) ? Math.round((h - vh) * u / 100) : Math.round((h - vh) / 2);
-      await side.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), y); await side.waitForTimeout(500);
+      await side.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), y); await side.waitForTimeout(900);
       await side.screenshot({ path: fil(u) });
     }
   }

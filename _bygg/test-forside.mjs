@@ -1,16 +1,34 @@
 #!/usr/bin/env node
-// Fast prøve for forsiden (jobb 1457): ingen skript, mailto med emne «Demo», ingen plassholdere,
-// ingen personnavn, ingen «KI». Kjør: node _bygg/test-forside.mjs
+// Fast prøve for forsiden (jobb 1457, oppdatert i jobb 1463 da siden fikk eget skript).
+// - Bare ett skript: det lokale /skript.js (defer). Ingen innebygd skriptkode, ingen onclick o.l., ingen javascript:-lenker.
+// - Ingenting lastes fra andre nettsteder (skript, stilark, skrifter, bilder, rammer), og skriptet henter ingenting og lagrer ingenting.
+// - Teksten står i HTML-en, så siden kan leses uten skript.
+// - mailto med emne «Demo», ingen plassholdere, ingen personnavn eller kundenavn, ingen «KI».
+// Kjør: node _bygg/test-forside.mjs
 import fs from 'node:fs';
-const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const tekst = html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ');
+const les = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const html = les('index.html'), js = les('skript.js'), css = les('style.css');
+const tekst = html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
 const feil = [];
-if (/<script\b/i.test(html)) feil.push('forsiden inneholder <script>');
+const skript = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+if (skript.length !== 1 || !/\ssrc="\/skript\.js"/.test(skript[0][1]) || !/\sdefer\b/.test(skript[0][1]) || skript[0][2].trim()) feil.push('forsiden skal ha nøyaktig ett skript: <script src="/skript.js" defer></script>');
 if (/\son[a-z]+\s*=/i.test(html)) feil.push('forsiden inneholder innebygd hendelseskode (onclick o.l.)');
 if (/javascript:/i.test(html)) feil.push('forsiden inneholder javascript:-lenke');
-if (!/href="mailto:[^"?]+\?subject=Demo"/.test(html)) feil.push('mangler mailto-lenke med emne «Demo»');
-for (const m of tekst.match(/\[[A-ZÆØÅ_ ]{2,}\]|\b(TODO|FIXME|XXX|lorem ipsum)\b|\{\{|\}\}|TBD/gi) || []) feil.push('plassholder: ' + m);
+// Alt som lastes (ikke vanlige lenker) skal være lokalt.
+for (const m of html.matchAll(/<(?:script|img|source|link|iframe|video|audio|use)\b[^>]*?\s(?:src|srcset|href)="([^"]+)"/gi)) {
+  if (/^<link\b[^>]*rel="(?:canonical|alternate)"/i.test(m[0])) continue;
+  for (const u of m[1].split(',').map((x) => x.trim().split(/\s+/)[0])) if (/^(?:https?:)?\/\//i.test(u)) feil.push('lastes fra annet nettsted: ' + u);
+}
+for (const m of (css + html).matchAll(/url\(\s*['"]?((?:https?:)?\/\/[^)'"]+)/gi)) feil.push('stilark laster fra annet nettsted: ' + m[1]);
+if (/@import/i.test(css)) feil.push('style.css bruker @import');
+for (const [navn, re] of [['fetch', /\bfetch\s*\(/], ['XMLHttpRequest', /XMLHttpRequest/], ['sendBeacon', /sendBeacon/], ['WebSocket', /WebSocket|EventSource/], ['informasjonskapsler', /document\.cookie/], ['lagring', /localStorage|sessionStorage|indexedDB/], ['import', /\bimport\s*\(|^\s*import\s/m], ['eval', /\beval\s*\(|new Function/], ['adresse utenfra', /https?:\/\//]]) if (re.test(js)) feil.push('skript.js bruker ' + navn);
+for (const t of ['Verktøyet', 'Dette kan vi tilby', 'Skreddersydd', 'Slik går det til', 'Deres data er deres', 'Elektrikerhjelpen', 'Se det med deres egen logo', 'Pris får dere på e-post.']) if (!tekst.includes(t)) feil.push('teksten mangler i HTML-en (må kunne leses uten skript): ' + t);
+const demo = [...html.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>(?:(?!<\/a>)[\s\S])*?demo(?:(?!<\/a>)[\s\S])*?<\/a>/gi)].map((m) => m[1]);
+if (!/href="mailto:support@ihlerdigital\.no\?subject=Demo"/.test(html)) feil.push('mangler mailto-lenke med emne «Demo»');
+for (const h of demo) if (h !== 'mailto:support@ihlerdigital.no?subject=Demo') feil.push('«demo»-lenke som ikke er mailto med emne Demo: ' + h);
+for (const m of tekst.match(/\[[A-ZÆØÅ_ ]{2,}\]|\b(TODO|FIXME|XXX|lorem ipsum)\b|\{\{|\}\}|TBD|\$\{/gi) || []) feil.push('plassholder: ' + m);
 for (const n of ['Kristian', 'Marius', 'Marcus', 'Espegard', 'Ihler,', 'Radoninspekt']) if (tekst.includes(n)) feil.push('personnavn/kundenavn i tekst: ' + n);
 if (/(^|[^A-Za-zÆØÅæøå])KI([^A-Za-zÆØÅæøå]|$)/.test(tekst)) feil.push('«KI» står i teksten (skal være «AI»)');
+if (/\bkr\b|,-|\d\s*kroner/i.test(tekst)) feil.push('pris står i teksten (skal bare være «Pris får dere på e-post»)');
 if (feil.length) { console.error(feil.length + ' FEIL på forsiden:\n- ' + feil.join('\n- ')); process.exit(1); }
-console.log('OK: forsiden har ingen skript, plassholdere, personnavn eller «KI», og mailto med emne Demo.');
+console.log('OK: forsiden har bare det lokale skriptet, laster ingenting utenfra, kan leses uten skript, og har mailto med emne Demo.');

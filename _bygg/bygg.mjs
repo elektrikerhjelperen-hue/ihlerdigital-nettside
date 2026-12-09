@@ -137,7 +137,7 @@ ${TILBUD.map(([b, t, x]) => `<li><b aria-hidden="true">${b}</b><h3>${t}</h3><p>$
 </ol>
 </section>
 <section class="f-skredder led k2" id="skreddersydd" aria-labelledby="h-tilpass">
-<div class="f-hode"><p class="etikett gren">02 · Skreddersydd</p><h2 id="h-tilpass">Deres navn. Deres farger. Deres skjemaer.</h2><p>Alle starter med den samme, gjennomprøvde startpakken. Så tilpasser vi den til firmaet, punkt for punkt. Prøv selv:</p></div>
+<div class="f-hode"><p class="etikett gren">02 · Skreddersydd</p><h2 id="h-tilpass"><span>Deres navn.</span> <span>Deres farger.</span> <span>Deres skjemaer.</span></h2><p>Alle starter med den samme, gjennomprøvde startpakken. Så tilpasser vi den til firmaet, punkt for punkt. Prøv selv:</p></div>
 ${MINI}
 <ul class="f-punkter">
 ${TILPASS.map(([k, t, x]) => `<li class="p-${k}"><h3>${t}</h3><p>${x}</p></li>`).join('\n')}

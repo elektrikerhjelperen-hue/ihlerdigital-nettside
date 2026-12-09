@@ -35,12 +35,12 @@ ${FIRMA.map((x, n) => `<input type="radio" name="firma" id="f-${x.id}"${n ? '' :
 <p class="vt-dag"><b>I dag</b><span>2 ${hver('flere')}</span></p>
 <div class="vt-kort m-kal"><p class="vt-tid">08:30</p><p><small>${hver('ord')}</small><b>${hver('jobb')}</b></p><span class="vt-knapp">Fullfør ${hver('ord', (s) => s.toLowerCase())}</span></div>
 <div class="vt-fliser">
-${flis('kun', 'kun', 'Kunde', 'Eksempel&shy;veien 5')}
+${flis('kun', 'kun', 'Kunde', 'Bakken 5')}
 ${flis('skj', 'skj', 'Skjema', hver('skjema'))}
 ${flis('til', 'til', 'Tilbud', 'Godtatt')}
 ${flis('ai', 'ai', 'AI', 'Snakk inn notat')}
 ${flis('pos', 'pos', 'Forespørsler', '2 nye')}
-${flis('egen', 'egen', 'Egen funksjon', hver('egen'))}
+${flis('egen', 'egen', 'Egen', hver('egen'))}
 </div>
 <p class="vt-tom">Alt er slått av.</p>
 </div>
