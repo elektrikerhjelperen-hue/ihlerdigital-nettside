@@ -1,0 +1,53 @@
+<!doctype html><html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Skisse A – Ryggraden</title>
+<link rel="stylesheet" href="felles.css">
+<style>
+:root{--x:16px;--b:3px;--p:5px;--inn:56px}
+@media (min-width:820px){:root{--x:48px;--b:4px;--p:7px;--inn:128px}.logo img{height:34.46px}}
+.ark{position:relative;max-width:1280px;margin:auto}
+/* Ryggraden: fem ledere fra logoen og ned gjennom hele siden */
+.ark::before{content:"";position:absolute;left:var(--x);top:20px;bottom:0;width:calc(var(--p)*4 + var(--b));
+ background:
+ linear-gradient(var(--l1) 0 0) 0 0/var(--b) 100% no-repeat,
+ linear-gradient(var(--l2) 0 0) calc(var(--p)*1) 0/var(--b) 100% no-repeat,
+ linear-gradient(var(--l3) 0 0) calc(var(--p)*2) 0/var(--b) 100% no-repeat,
+ linear-gradient(var(--n) 0 0) calc(var(--p)*3) 0/var(--b) 100% no-repeat,
+ repeating-linear-gradient(var(--gul) 0 14px,var(--gronn) 14px 28px) calc(var(--p)*4) 0/var(--b) 100% no-repeat}
+header{padding:20px var(--x);display:flex;justify-content:space-between;align-items:center;position:relative}
+header .logo{background:var(--papir);padding-block:0}
+header nav{font-weight:600;display:flex;gap:24px}
+.helt{padding:clamp(40px,9vw,120px) 20px 72px var(--inn);display:grid;gap:24px}
+.helt .rad{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between}
+section{position:relative;padding:64px 20px 64px var(--inn)}
+/* Avgrening: seksjonens leder går ut til etiketten */
+.gren{position:relative}
+.gren::before{content:"";position:absolute;right:calc(100% + 10px);top:6px;height:var(--b);width:calc(var(--inn) - var(--x) - 10px - var(--k)*var(--p));background:var(--c)}
+.gren::after{content:"";position:absolute;right:calc(100% + var(--inn) - var(--x) - var(--k)*var(--p) - var(--b) - 3px);top:2px;width:calc(var(--b) + 6px);height:calc(var(--b) + 6px);border-radius:50%;background:var(--c)}
+.kurs{margin-top:32px;border-top:2px solid var(--blekk)}
+.kurs li{display:grid;grid-template-columns:2.5rem 1fr;gap:4px 12px;padding:18px 0;border-bottom:1px solid var(--strek);position:relative}
+.kurs b{font:800 2.25rem/1 var(--stor);grid-row:span 2}
+.kurs h3{font:600 1.1875rem/1.3 var(--tekst)}
+.kurs p{color:var(--vent);grid-column:2}
+@media (min-width:820px){.kurs li{grid-template-columns:5rem minmax(0,2fr) minmax(0,3fr);align-items:baseline;padding:22px 0}.kurs b{font-size:3.5rem;grid-row:auto}.kurs h3{font:800 2rem/1.05 var(--stor);text-transform:uppercase}.kurs p{grid-column:3;font-size:1.0625rem}}
+</style>
+<div class="ark">
+<header><a class="logo" href="#"><picture><source srcset="/bilder/merke/logo-mork.svg" media="(prefers-color-scheme: dark)"><img src="/bilder/merke/logo-lys.svg" alt="Ihler Digital"></picture></a><a class="knapp" href="#">Demo</a></header>
+<div class="helt">
+<p class="et">Prosjekteringsverktøy · app og nett</p>
+<h1>Verktøyet firmaet ditt mangler</h1>
+<div class="rad"><p class="ingress">Kalender, kunder, tilbud og skjema i én app og én nettside. Vi setter det opp med deres logo, deres skjemaer og deres måte å jobbe på.</p><a class="knapp" href="#">Be om demo på e-post</a></div>
+</div>
+<section>
+<p class="et gren" style="--c:var(--l1);--k:0">01 · Dette kan vi tilby</p>
+<h2>Bygget rundt måten dere jobber på</h2>
+<ol class="kurs">
+<li><b>A</b><h3>Struktur og oversikt</h3><p>Kalender, kunder, jobber og dokumenter på ett sted. Alle ser hvem som skal hvor, og hva som er gjort.</p></li>
+<li><b>B</b><h3>Tilbud og skjema</h3><p>Deres tilbudsmal og deres skjemaer, med bilder og signatur. Kunden får en ryddig PDF.</p></li>
+<li><b>C</b><h3>AI der det sparer tid</h3><p>Snakk inn et notat eller et tilbud, få utkast til svar, eller finn igjen noe fra en gammel jobb.</p></li>
+</ol>
+</section>
+<section>
+<p class="et gren" style="--c:var(--l2);--k:1">02 · Skreddersydd</p>
+<h2>Deres navn. Deres farger. Deres skjemaer.</h2>
+</section>
+</div>
+<p class="merk">A · Ryggraden</p>

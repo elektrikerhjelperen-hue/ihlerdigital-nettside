@@ -1,0 +1,68 @@
+// Miniutgaven av verktøyet på forsiden (jobb 1463). Virker uten skript: radioknapper, avkrysningsbokser og :has() i CSS.
+// Firmaene er oppdiktet (sjekket mot Enhetsregisteret 9.12.2026: ingen med akkurat disse navnene).
+export const FIRMA = [
+  { id: 'std', navn: 'Standard', fag: 'startpakken', vis: 'Ditt Firma', ord: 'Jobb', flere: 'jobber', jobb: 'Montering', skjema: 'Sjekk&shy;liste', egen: '' },
+  { id: 'ror', navn: 'Muffe &amp; Bend', fag: 'rørlegger', vis: 'Muffe &amp; Bend', ord: 'Oppdrag', flere: 'oppdrag', jobb: 'Bytte bereder', skjema: 'Trykk&shy;prøving', egen: 'Vaktliste' },
+  { id: 'tre', navn: 'Vinkel &amp; Vater', fag: 'tømrer', vis: 'Vinkel &amp; Vater', ord: 'Prosjekt', flere: 'prosjekter', jobb: 'Ny terrasse', skjema: 'Våtroms&shy;kontroll', egen: 'Kappliste' },
+  { id: 'luft', navn: 'Lunt &amp; Luftig', fag: 'ventilasjon', vis: 'Lunt &amp; Luftig', ord: 'Serviceordre', flere: 'serviceordrer', jobb: 'Årsservice varmepumpe', skjema: 'Service&shy;rapport', egen: 'Service&shy;avtaler' },
+];
+export const MODULER = [['kal', 'Kalender'], ['kun', 'Kunder'], ['til', 'Tilbud'], ['skj', 'Skjema'], ['ai', 'AI'], ['pos', 'E-post']];
+const PAA = ['kal', 'kun', 'til', 'skj'];
+const hver = (felt, f = (x) => x) => FIRMA.filter((x) => x[felt]).map((x) => `<span data-f="${x.id}">${f(x[felt])}</span>`).join('');
+const i = (id) => `<svg class="vt-i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const IKONER = `<svg width="0" height="0" class="vt-ikoner" aria-hidden="true"><defs>
+<symbol id="i-dag" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></symbol>
+<symbol id="i-kal" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
+<symbol id="i-kun" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5.2a3.5 3.5 0 0 1 0 5.6M17.5 14.3c2 .8 3.5 2.9 3.5 5.7"/></symbol>
+<symbol id="i-til" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/></symbol>
+<symbol id="i-skj" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="i-ai" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-pos" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></symbol>
+<symbol id="i-egen" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+<symbol id="i-ror" viewBox="0 0 24 24"><path d="M7 4v7a6 6 0 0 0 6 6h7"/></symbol>
+<symbol id="i-tre" viewBox="0 0 24 24"><path d="M6 4v14h14M6 12l6 6"/></symbol>
+<symbol id="i-luft" viewBox="0 0 24 24"><path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/></symbol>
+</defs></svg>`;
+const flis = (m, ikon, etikett, tekst, merke = '') => `<div class="vt-flis m-${m}">${i(ikon)}<p><small>${etikett}</small><b>${tekst}</b></p>${merke}</div>`;
+
+export const MINI = `${IKONER}<fieldset class="bytt"><legend class="etikett">Bytt firma</legend><div>
+${FIRMA.map((x, n) => `<input type="radio" name="firma" id="f-${x.id}"${n ? '' : ' checked'}><label for="f-${x.id}"><b>${x.navn}</b><small>${x.fag}</small></label>`).join('\n')}
+</div></fieldset>
+<div class="vt-felt">
+<div class="vt" role="group" aria-label="Miniutgave av verktøyet, med eksempeldata">
+<div class="vt-topp"><span class="vt-logo"><span data-f="std">DF</span>${FIRMA.slice(1).map((x) => `<svg data-f="${x.id}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${x.id}"/></svg>`).join('')}</span><b>${hver('vis')}</b><span class="vt-rolle"><span data-r="leder">Leder</span><span data-r="larling">Lærling</span></span></div>
+<div class="vt-kropp">
+<p class="vt-dag"><b>I dag</b><span>2 ${hver('flere')}</span></p>
+<div class="vt-kort m-kal"><p class="vt-tid">08:30</p><p><small>${hver('ord')}</small><b>${hver('jobb')}</b></p><span class="vt-knapp">Fullfør ${hver('ord', (s) => s.toLowerCase())}</span></div>
+<div class="vt-fliser">
+${flis('kun', 'kun', 'Kunde', 'Eksempel&shy;veien 5')}
+${flis('skj', 'skj', 'Skjema', hver('skjema'))}
+${flis('til', 'til', 'Tilbud', 'Godtatt')}
+${flis('ai', 'ai', 'AI', 'Snakk inn notat')}
+${flis('pos', 'pos', 'Forespørsler', '2 nye')}
+${flis('egen', 'egen', 'Egen funksjon', hver('egen'))}
+</div>
+<p class="vt-tom">Alt er slått av.</p>
+</div>
+<div class="vt-meny"><span class="vt-aktiv">${i('dag')}Min dag</span><span class="m-kal">${i('kal')}Kalender</span><span class="m-kun">${i('kun')}Kunder</span><span class="m-til">${i('til')}Tilbud</span><span class="m-skj">${i('skj')}Skjema</span><span class="m-pos">${i('pos')}Innboks</span></div>
+</div>
+<div class="vt-styring">
+<fieldset class="kurser"><legend class="etikett">Slå deler av og på</legend><div>
+${MODULER.map(([id, navn]) => `<label class="bryter"><input type="checkbox" role="switch" id="m-${id}"${PAA.includes(id) ? ' checked' : ''}><i aria-hidden="true"></i><span>${navn}</span></label>`).join('\n')}
+</div></fieldset>
+<fieldset class="rolle"><legend class="etikett">Vis som</legend><div>
+<input type="radio" name="rolle" id="r-leder" checked><label for="r-leder">Leder</label>
+<input type="radio" name="rolle" id="r-larling"><label for="r-larling">Lærling</label>
+</div></fieldset>
+<p class="etikett vt-merknad">Eksempel. Firmaene er oppdiktet.</p>
+</div>
+</div>`;
+
+// CSS-regler som følger av dataene over (så bygg og stilark ikke kan komme i utakt).
+const S = '.f-skredder';
+export const MINI_CSS = [
+  `[data-f],[data-r]{display:none}`,
+  FIRMA.map((x) => `${S}:has(#f-${x.id}:checked) [data-f=${x.id}]`).join(',') + `,${S}:has(#r-leder:checked) [data-r=leder],${S}:has(#r-larling:checked) [data-r=larling]{display:revert}`,
+  MODULER.map(([id]) => `${S}:has(#m-${id}:not(:checked)) .m-${id}`).join(',') + `,${S}:has(#f-std:checked) .m-egen,${S}:has(#r-larling:checked) :is(.m-til,.m-pos,.m-kun){display:none}`,
+  `${S}:not(:has(.bryter input:checked)) .vt-tom{display:block}`,
+].join('\n');

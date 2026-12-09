@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import { firma, apper } from './data.mjs';
 import { TRINN, trinnSvg, SNITT } from './tegninger.mjs';
+import { MINI, MINI_CSS } from './mini.mjs';
 
 const ROT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const les = (p) => fs.readFileSync(path.join(ROT, p), 'utf8');
@@ -41,12 +42,12 @@ const HODE = (o) => `<!doctype html>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonter/bigshoulders.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonter/schibsted.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css">${o.stil ? `\n<style>${o.stil}</style>` : ''}
+<script src="/skript.js" defer></script>
 </head>
 <body class="${o.klasse || ''}">
 <a class="hopp" href="#innhold">Hopp til innholdet</a>
-<div class="femleder-linje" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-<header class="topp">
+<header class="topp led">
 <a class="logo" href="/" aria-label="Ihler Digital, til forsiden"><picture><source srcset="/bilder/merke/logo-mork.svg" media="(prefers-color-scheme: dark)"><img src="/bilder/merke/logo-lys.svg" alt="" width="211" height="32"></picture></a>
 <nav aria-label="Hovedmeny"><a href="/#startpakken"><span class="n-lang">Dette kan vi tilby</span><span class="n-kort">Tilbud</span></a><a href="/#slik"><span class="n-lang">Slik går det til</span><span class="n-kort">Slik</span></a><a href="/#elektrikerhjelpen"><span class="n-lang">Elektrikerhjelpen</span><span class="n-kort">Elektriker</span></a><a class="knapp-merke" href="${DEMO}"><span class="n-lang">Be om demo</span><span class="n-kort">Demo</span></a></nav>
 </header>
@@ -56,7 +57,7 @@ const HODE = (o) => `<!doctype html>
 const FOT = () => `<footer class="fot">
 <div class="fot-inn">
 <img src="/bilder/merke/logo-mork.svg" alt="Ihler Digital" width="158" height="24" loading="lazy">
-<p class="etikett">Ål · Hallingdal · Org.nr ${firma.orgnr.replace(/(\d{3})(?=\d)/g, '$1 ')}</p>
+<p class="etikett">Ål · Hallingdal · Org.nr&nbsp;${firma.orgnr.replace(/(\d{3})(?=\d)/g, '$1&nbsp;')}</p>
 <nav aria-label="Bunnmeny"><a href="/apper/">Alle apper og personvern</a><a href="mailto:${firma.epost}">${firma.epost}</a></nav>
 </div>
 </footer>
@@ -73,13 +74,13 @@ const telefon = (ap, i, sizes, lazy, ekstra = '') => `<figure class="telefon ${e
 const ikon = (ap, s) => `<picture class="ikon"><source type="image/avif" srcset="/ikoner/${ap.slug}-128.avif 1x,/ikoner/${ap.slug}-320.avif 2x"><img src="/ikoner/${ap.slug}-320.webp" alt="" width="${s}" height="${s}" loading="lazy" decoding="async"></picture>`;
 const storeKnapper = (ap) => ap.store ? `<a class="knapp" href="${ap.store}">Hent i App Store</a>${ap.play ? `<a class="knapp" href="${ap.play}">Hent på Google Play</a>` : ''}` : `<span class="merkelapp">${ap.kommer ? 'Kommer' : 'Under arbeid'}</span>`;
 const navnH = (ap) => ap.deler.map((x) => `<span>${x}</span>`).join(' ');
-// Akse: boble i venstre marg, som aksene på en byggtegning.
-const akse = (bokstav) => `<span class="akse" aria-hidden="true">${bokstav}</span>`;
+// Avgrening fra ryggraden: A tar første leder, B andre osv. (jobb 1463; før: akseboble med bokstav).
+const akse = (bokstav) => `<span class="akse k${'ABCDE'.indexOf(bokstav) + 1}" aria-hidden="true"></span>`;
 const abonnement = (ap) => ap.abonnement ? `<dl class="abo">${ap.abonnement.map(([n, t]) => `<div><dt>${n}</dt><dd>${t}</dd></div>`).join('')}</dl>` : '';
 
-// ---- Forsiden (designpakken, jobb 1381) -------------------------------------------
-// Fasit: ~/Apper-filer/Grunnmur/ihler-digital-design/forside-utkast.dc.html
-const kort = (bokst, t, x) => `<li class="kort"><p class="etikett">${bokst}</p><h3>${t}</h3><p>${x}</p></li>`;
+// ---- Forsiden (designpakken, jobb 1381; løftet i jobb 1463) ------------------------
+// Ideen: femlederen er siden. Lederne går fra logoen og ned gjennom alt, hver del får sin avgrening
+// (01 første leder, 02 andre osv.), og alle fem ender i «Be om demo». Miniutgaven av verktøyet ligger i mini.mjs.
 const TILBUD = [
   ['A', 'Struktur og oversikt', 'Kalender, kunder, jobber og dokumenter på ett sted. Alle ser hvem som skal hvor, og hva som er gjort.'],
   ['B', 'Tilbud og skjema', 'Deres tilbudsmal og deres skjemaer, med bilder og signatur. Kunden får en ryddig PDF.'],
@@ -88,18 +89,19 @@ const TILBUD = [
   ['E', 'Synk med det dere har fra før', 'Slipp å føre ting to ganger. Vi kobler verktøyet til regnskapet, for eksempel Tripletex. Andre systemer ser vi på sammen.'],
   ['F', 'Telefon og PC', 'Samme innhold ute på jobb og inne på kontoret. Det virker også uten dekning.'],
 ];
+// Klassen (p-…) styrer avkrysningen: punktet fylles når besøkeren har prøvd det i miniutgaven.
 const TILPASS = [
-  ['Utseende', 'Logo, farger og navn. Det ser ut som deres eget verktøy.'],
-  ['Skjemaer og maler', 'Sjekklister, tilbud og rapporter slik dere allerede skriver dem.'],
-  ['Ordene dere bruker', 'Oppdrag, jobb eller prosjekt. Verktøyet snakker som dere gjør.'],
-  ['Roller og tilganger', 'Hvem som ser hva, fra lærling til daglig leder.'],
-  ['Hvilke deler som er med', 'Dere får det dere trenger, ikke en meny full av ting ingen bruker.'],
-  ['Egne funksjoner', 'Mangler det noe som er spesielt for faget deres, bygger vi det.'],
+  ['utseende', 'Utseende', 'Logo, farger og navn. Det ser ut som deres eget verktøy.'],
+  ['skjema', 'Skjemaer og maler', 'Sjekklister, tilbud og rapporter slik dere allerede skriver dem.'],
+  ['ord', 'Ordene dere bruker', 'Oppdrag, jobb eller prosjekt. Verktøyet snakker som dere gjør.'],
+  ['rolle', 'Roller og tilganger', 'Hvem som ser hva, fra lærling til daglig leder.'],
+  ['deler', 'Hvilke deler som er med', 'Dere får det dere trenger, ikke en meny full av ting ingen bruker.'],
+  ['egen', 'Egne funksjoner', 'Mangler det noe som er spesielt for faget deres, bygger vi det.'],
 ];
 // Påstandene sjekket i jobb 1381: firmaene kan ikke hente ut alt selv ennå (eksport er planlagt), derfor «vi leverer dem ut».
 const UTLEVERING = 'Dataene er deres. Vi leverer dem ut når dere ber om det.';
 const STEG = [
-  ['Dere svarer på et kort skjema', 'Rundt 25 spørsmål om hvordan dere jobber. Det tar 10–15 minutter.'],
+  ['Dere svarer på et kort skjema', 'Rundt 25 spørsmål om hvordan dere jobber. Det tar <span class="nb">10–15 minutter</span>.'],
   ['Dere får en demo å prøve', 'Med deres navn og farger, og eksempeldata. Ingen binding.'],
   ['Vi tilpasser sammen', 'Dere sier hva som mangler og hva som er i veien. Vi retter.'],
   ['Dere tar det i bruk', `Egen innlogging for alle ansatte. ${UTLEVERING}`],
@@ -110,74 +112,64 @@ const TRYGG = [
   ['Tilgang', 'Egen innlogging for hver ansatt. Dere styrer hvem som ser hva.'],
   ['Avtale', 'Vi skriver databehandleravtale før dere tar verktøyet i bruk.'],
 ];
-const ehBilde = (i) => `<div class="ramme">${bilde('elektrikerhjelpen', EH.bilder[i][0], EH.bilder[i][1], '(min-width: 900px) 180px, 38vw', true)}</div>`;
+const ehBilde = (i) => `<div class="ramme">${bilde('elektrikerhjelpen', EH.bilder[i][0], EH.bilder[i][1], '(min-width: 900px) 200px, 38vw', true)}</div>`;
+// Svingen der de fem lederne går inn i demoknappen. Målene må stemme med --x, --b, --p og --inn i style.css.
+function sving(klasse, { x, b, p, inn, r }) {
+  const W = inn - x, cx = 4 * p + b / 2 + r, H = r + 4 * p + b / 2 + 1;
+  const sti = (k) => { const rk = r + (4 - k) * p; return `M${k * p + b / 2} 0A${rk} ${rk} 0 0 0 ${cx} ${rk}H${W}`; };
+  return `<svg class="sving ${klasse}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" style="--midt:${r + 2 * p}px">${[0, 1, 2, 3, 4].map((k) => `<path class="s${k + 1}" pathLength="1" d="${sti(k)}"/>`).join('')}<path class="s5 s5b" d="${sti(4)}"/></svg>`;
+}
+const SVING = sving('sving-liten', { x: 16, b: 3, p: 5, inn: 54, r: 6 }) + sving('sving-stor', { x: 48, b: 4, p: 7, inn: 128, r: 12 });
 
-const forside = HODE({ tittel: 'Ihler Digital – prosjekteringsverktøy for håndverksbedrifter', beskrivelse: 'Kalender, kunder, tilbud og skjema i én app og én nettside, satt opp med firmaets logo, skjemaer og måte å jobbe på. Ihler Digital, Ål i Hallingdal.', klasse: 'hjem' }) + `<main id="innhold" class="f">
-<section class="f-helt bredde" aria-labelledby="h1">
-<div class="f-helt-tekst">
+const forside = HODE({ tittel: 'Ihler Digital – prosjekteringsverktøy for håndverksbedrifter', beskrivelse: 'Kalender, kunder, tilbud og skjema i én app og én nettside, satt opp med firmaets logo, skjemaer og måte å jobbe på. Ihler Digital, Ål i Hallingdal.', klasse: 'hjem', stil: MINI_CSS }) + `<main id="innhold" class="f ark">
+<section class="f-helt led" aria-labelledby="h1">
 <p class="etikett">Prosjekteringsverktøy · app og nett</p>
-<h1 id="h1">Verktøyet firmaet ditt mangler</h1>
+<h1 id="h1"><span>Verktøyet</span> <span>firmaet ditt</span> <span>mangler</span></h1>
+<div class="f-helt-rad">
 <p class="f-ingress">Kalender, kunder, tilbud og skjema i én app og én nettside. Vi setter det opp med deres logo, deres skjemaer og deres måte å jobbe på.</p>
 <p class="f-valg"><a class="knapp-merke" href="${DEMO}">Be om demo på e-post</a><a class="f-lenke" href="#startpakken">Se hva som er med</a></p>
 </div>
-<div class="f-ledere" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 </section>
-<section class="f-flate" id="startpakken" aria-labelledby="h-tilbud">
-<div class="bredde f-blokk">
-<div class="f-hode"><p class="etikett">01 · Dette kan vi tilby</p><h2 id="h-tilbud">Bygget rundt måten dere jobber på</h2><p>Det finnes ingen fasit. Vi starter med det som stjeler mest tid hos dere, og bygger videre derfra.</p></div>
-<ul class="f-kort">
-${TILBUD.map((x) => kort(...x)).join('\n')}
-</ul>
-</div>
+<section class="f-tilbud led k1" id="startpakken" aria-labelledby="h-tilbud">
+<div class="f-hode"><p class="etikett gren">01 · Dette kan vi tilby</p><h2 id="h-tilbud">Bygget rundt måten dere jobber på</h2><p>Det finnes ingen fasit. Vi starter med det som stjeler mest tid hos dere, og bygger videre derfra.</p></div>
+<ol class="f-kurs">
+${TILBUD.map(([b, t, x]) => `<li><b aria-hidden="true">${b}</b><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
+</ol>
 </section>
-<section class="bredde f-blokk f-tilpass" aria-labelledby="h-tilpass">
-<div class="f-tilpass-tekst">
-<p class="etikett">02 · Skreddersydd</p>
-<h2 id="h-tilpass">Deres navn. Deres farger. Deres skjemaer.</h2>
-<p>Alle starter med den samme, gjennomprøvde startpakken. Så tilpasser vi den til firmaet, punkt for punkt:</p>
+<section class="f-skredder led k2" id="skreddersydd" aria-labelledby="h-tilpass">
+<div class="f-hode"><p class="etikett gren">02 · Skreddersydd</p><h2 id="h-tilpass">Deres navn. Deres farger. Deres skjemaer.</h2><p>Alle starter med den samme, gjennomprøvde startpakken. Så tilpasser vi den til firmaet, punkt for punkt. Prøv selv:</p></div>
+${MINI}
 <ul class="f-punkter">
-${TILPASS.map(([t, x]) => `<li><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
+${TILPASS.map(([k, t, x]) => `<li class="p-${k}"><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
 </ul>
-</div>
-<div class="f-for-etter" aria-hidden="true">
-<div class="f-skisse"><div class="f-skjerm f-std"><i class="f-tittel"></i><i></i><i></i><i></i><b></b></div><p class="etikett">Standard</p></div>
-<div class="f-pil">→</div>
-<div class="f-skisse"><div class="f-skjerm f-deres"><span class="f-mini"><i></i><i></i><i></i><i></i><i></i></span><i></i><i></i><i></i><b></b></div><p class="etikett">Deres versjon</p></div>
-</div>
 </section>
-<section class="f-mork" id="slik" aria-labelledby="h-slik">
-<div class="bredde f-blokk">
-<div class="f-hode"><p class="etikett">03 · Slik går det til</p><h2 id="h-slik">Fra første e-post til ferdig verktøy</h2></div>
+<section class="f-mork led k3" id="slik" aria-labelledby="h-slik">
+<div class="f-hode"><p class="etikett gren">03 · Slik går det til</p><h2 id="h-slik">Fra første e-post til ferdig verktøy</h2></div>
 <ol class="f-steg">
-${STEG.map(([t, x], i) => `<li><p class="f-nr">${i + 1}</p><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
+${STEG.map(([t, x], i) => `<li><b class="f-nr" aria-hidden="true">${i + 1}</b><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
 </ol>
 <p class="f-pris">Pris får dere på e-post.</p>
-</div>
 </section>
-<section class="bredde f-blokk" id="data" aria-labelledby="h-data">
-<div class="f-hode"><p class="etikett">04 · Trygghet</p><h2 id="h-data">Deres data er deres</h2><p>Kundene deres skal ligge trygt. Spør oss gjerne om detaljene på e-post.</p></div>
-<ul class="f-trygg">
-${TRYGG.map(([t, x]) => `<li><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
-</ul>
+<section class="f-data led k4" id="data" aria-labelledby="h-data">
+<div class="f-hode"><p class="etikett gren">04 · Trygghet</p><h2 id="h-data">Deres data er deres</h2><p>Kundene deres skal ligge trygt. Spør oss gjerne om detaljene på e-post.</p></div>
+<dl class="f-trygg">
+${TRYGG.map(([t, x]) => `<div><dt>${t}</dt><dd>${x}</dd></div>`).join('\n')}
+</dl>
 </section>
-<section class="f-gul" id="elektrikerhjelpen" aria-labelledby="h-eh">
-<div class="bredde f-blokk f-eh">
+<section class="f-gul led k5" id="elektrikerhjelpen" aria-labelledby="h-eh">
 <div class="f-eh-tekst">
-<p class="etikett">05 · Vår egen app</p>
+<p class="etikett gren">05 · Vår egen app</p>
 <h2 id="h-eh">Elektrikerhjelpen</h2>
 <p>Appen for elektrikere og lærlinger: kalkulatorer, kursfortegnelse, romkart og skjemaer. Laget av elektrikere, og grunnlaget for alt vi bygger for firmaer.</p>
 <p class="f-valg"><a class="knapp-sort" href="${EH.store}">App Store</a><a class="knapp-sort" href="${EH.play}">Google Play</a><a class="f-lenke" href="/elektrikerhjelpen/">Les mer om appen<span aria-hidden="true"> →</span></a></p>
 </div>
 <figure class="f-bildefelt">${ehBilde(0)}${ehBilde(4)}</figure>
-</div>
 </section>
-<section class="bredde f-blokk f-kontakt" id="kontakt" aria-labelledby="h-kontakt">
-<div>
+<section class="f-kontakt" id="kontakt" aria-labelledby="h-kontakt">
 <p class="etikett">06 · Kontakt</p>
 <h2 id="h-kontakt">Se det med deres egen logo</h2>
-<p>Send oss en e-post med firmanavnet og hva dere driver med. Så sender vi en demo dere kan prøve selv. Alt går på e-post, uten møter.</p>
-</div>
-<a class="knapp-merke f-stor" href="${DEMO}">${firma.epost}</a>
+<p class="f-kontakt-tekst">Send oss en e-post med firmanavnet og hva dere driver med. Så sender vi en demo dere kan prøve selv. Alt går på <span class="nb">e-post</span>, uten møter.</p>
+<p class="f-klemme">${SVING}<a class="knapp-merke f-stor" href="${DEMO}">${firma.epost}</a></p>
 </section>
 </main>
 ` + FOT();
@@ -187,7 +179,7 @@ skriv('index.html', forside);
 const harPersonvern = (slug) => finnes(`${slug}/personvern/index.html`);
 const alle = [...apper.map((x) => ({ slug: x.slug, navn: x.navn, side: true, store: x.store, play: x.play, status: x.kommer ? 'Kommer' : x.underArbeid ? 'Under arbeid' : x.play ? 'App Store og Google Play' : 'App Store' })), ...BARE_PERSONVERN.map((x) => ({ ...x, side: false, status: 'App Store' }))]
   .sort((x, y) => (x.slug === 'elektrikerhjelpen' ? -1 : y.slug === 'elektrikerhjelpen' ? 1 : x.navn.localeCompare(y.navn, 'nb')));
-skriv('apper/index.html', HODE({ tittel: 'Alle apper – Ihler Digital', beskrivelse: 'Oversikt over alle appene fra Ihler Digital, med støtte og personvern.', klasse: 'dok' }) + `<main id="innhold"><div class="ark">
+skriv('apper/index.html', HODE({ tittel: 'Alle apper – Ihler Digital', beskrivelse: 'Oversikt over alle appene fra Ihler Digital, med støtte og personvern.', klasse: 'dok' }) + `<main id="innhold"><div class="ark led">
 <section class="innrykk apper-hode" aria-labelledby="h1">
 <p class="sti mono"><a href="/">Ihler Digital</a> / Alle apper</p>
 <h1 class="mellom" id="h1">${akse('A')}Alle apper</h1>
@@ -224,8 +216,8 @@ const sti = (ap) => `<p class="sti mono"><a href="/">Ihler Digital</a> / ${ap.sl
 
 function appside(ap) {
   const klar = !ap.underArbeid;
-  return HODE({ tittel: `${ap.navn} – ${ap.tittel} – Ihler Digital`, beskrivelse: ap.kort + (klar ? ` Støtte og personvern for ${ap.navn}.` : ''), klasse: `appside t-${ap.tema}` }) + `<main id="innhold"><div class="ark">
-<section class="apphelt kurs ${ap.tema}" aria-labelledby="h1">
+  return HODE({ tittel: `${ap.navn} – ${ap.tittel} – Ihler Digital`, beskrivelse: ap.kort + (klar ? ` Støtte og personvern for ${ap.navn}.` : ''), klasse: `appside t-${ap.tema}` }) + `<main id="innhold"><div class="ark led">
+<section class="apphelt kurs led ${ap.tema}" aria-labelledby="h1">
 <div class="innrykk">
 ${sti(ap)}
 <p class="baand-hode">${akse('A')}<span class="mono">${ap.gruppe} fra Ihler Digital</span></p>
@@ -252,7 +244,7 @@ ${underlenker(ap)}
 
 // Prosjektmappa: bare konseptet til den er klar.
 function kommerSide(ap) {
-  return HODE({ tittel: `${ap.navn} – kommer – Ihler Digital`, beskrivelse: ap.kort, klasse: 'appside' }) + `<main id="innhold"><div class="ark">
+  return HODE({ tittel: `${ap.navn} – kommer – Ihler Digital`, beskrivelse: ap.kort, klasse: 'appside' }) + `<main id="innhold"><div class="ark led">
 <section class="innrykk prosjektert apphelt-kommer" aria-labelledby="h1">
 ${sti(ap)}
 <div class="prosjektert-ramme">
@@ -283,7 +275,7 @@ function personvernside({ slug, navn, nr }) {
   const beskr = gml.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? '';
   const dek = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"');
   const appLenke = finnes(`${slug}/index.html`) ? `<a href="/${slug}/">${navn}</a>` : navn;
-  return HODE({ tittel: dek(tittel), beskrivelse: dek(beskr), klasse: 'dok' }) + `<main id="innhold"><div class="ark"><div class="innrykk dok-hode">
+  return HODE({ tittel: dek(tittel), beskrivelse: dek(beskr), klasse: 'dok' }) + `<main id="innhold"><div class="ark led"><div class="innrykk dok-hode">
 <p class="sti mono"><a href="/">Ihler Digital</a> / ${appLenke} / Personvern</p>
 </div>
 <article class="innrykk tekst"${attr}>
@@ -299,7 +291,7 @@ for (const ap of apper) {
 for (const x of BARE_PERSONVERN) skriv(`${x.slug}/personvern/index.html`, personvernside(x));
 
 // ---- 404 ----------------------------------------------------------------------
-skriv('404.html', HODE({ tittel: 'Fant ikke siden – Ihler Digital', beskrivelse: 'Siden finnes ikke.', klasse: 'dok' }) + `<main id="innhold"><div class="ark"><section class="innrykk brudd">
+skriv('404.html', HODE({ tittel: 'Fant ikke siden – Ihler Digital', beskrivelse: 'Siden finnes ikke.', klasse: 'dok' }) + `<main id="innhold"><div class="ark led"><section class="innrykk brudd">
 <p class="sti mono">Feilkode 404</p>
 <h1 class="kjempe">Ikke på tegningen</h1>
 <p class="ingress">Adressen går ikke fram til noe her. Kanskje den er flyttet.</p>

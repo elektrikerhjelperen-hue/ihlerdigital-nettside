@@ -1,0 +1,53 @@
+<!doctype html><html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Skisse C – Sikringsskapet</title>
+<link rel="stylesheet" href="felles.css">
+<style>
+header{padding:20px 24px;display:flex;justify-content:space-between;align-items:center;max-width:1280px;margin:auto}
+.helt{max-width:1280px;margin:auto;padding:24px 24px 56px;display:grid;gap:24px}
+h1{font-size:clamp(3.25rem,12vw,10rem)}
+.rad{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between}
+/* Skinna: modulene som kurser. Slå av og på (avkrysningsbokser, uten skript) */
+.skap{max-width:1280px;margin:auto;padding:0 24px 72px}
+.skinne{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--blekk);background:var(--flate);position:relative}
+@media (min-width:820px){.skinne{grid-template-columns:repeat(6,1fr)}}
+.skinne::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,var(--l1) 0 20%,var(--l2) 0 40%,var(--l3) 0 60%,var(--n) 0 80%,var(--gul) 0)}
+.kurs{position:relative;border-right:1px solid var(--strek);border-bottom:1px solid var(--strek);padding:22px 10px 12px;display:grid;justify-items:center;gap:10px;cursor:pointer;min-height:44px}
+.kurs input{position:absolute;opacity:0}
+.kurs b{font:800 1.75rem/1 var(--stor)}
+.vipp{width:34px;height:60px;border:2px solid var(--blekk);border-radius:3px;position:relative;background:var(--papir)}
+.vipp::after{content:"";position:absolute;left:4px;right:4px;height:24px;bottom:4px;background:var(--l3);border-radius:2px;transition:bottom .18s,background .18s}
+.kurs input:checked~.vipp::after{bottom:28px;background:var(--gronn)}
+.kurs input:focus-visible~.vipp{outline:3px solid var(--merke);outline-offset:3px}
+.kurs span{font:500 .6875rem/1.2 var(--mono);text-transform:uppercase;text-align:center;letter-spacing:.02em}
+.kurs em{font:500 .625rem var(--mono);font-style:normal;color:var(--vent)}
+.kurs em::after{content:"AV"}.kurs:has(input:checked) em::after{content:"PÅ"}
+.ut{display:grid;gap:0;margin-top:24px;border-top:2px solid var(--blekk)}
+.ut li{display:grid;grid-template-columns:2.5rem 1fr;gap:2px 12px;padding:16px 0;border-bottom:1px solid var(--strek);transition:opacity .2s}
+.ut b{font:800 2rem/1 var(--stor);grid-row:span 2}
+.ut h3{font:600 1.125rem/1.3 var(--tekst)}.ut p{color:var(--vent)}
+@media (min-width:820px){.ut{grid-template-columns:1fr 1fr;column-gap:48px}}
+.skap:has(#ka:not(:checked)) .ua,.skap:has(#kb:not(:checked)) .ub,.skap:has(#kc:not(:checked)) .uc,.skap:has(#kd:not(:checked)) .ud,.skap:has(#ke:not(:checked)) .ue,.skap:has(#kf:not(:checked)) .uf{opacity:.28;text-decoration:line-through}
+</style>
+<header><a class="logo" href="#"><picture><source srcset="/bilder/merke/logo-mork.svg" media="(prefers-color-scheme: dark)"><img src="/bilder/merke/logo-lys.svg" alt="Ihler Digital"></picture></a><a class="knapp" href="#">Demo</a></header>
+<div class="helt">
+<p class="et">Prosjekteringsverktøy · app og nett</p>
+<h1>Verktøyet firmaet ditt mangler</h1>
+<div class="rad"><p class="ingress">Kalender, kunder, tilbud og skjema i én app og én nettside. Vi setter det opp med deres logo, deres skjemaer og deres måte å jobbe på.</p><a class="knapp" href="#">Be om demo på e-post</a></div>
+</div>
+<div class="skap">
+<p class="et" style="margin-bottom:10px">01 · Dette kan vi tilby · slå av det dere ikke trenger</p>
+<div class="skinne">
+<label class="kurs"><input type="checkbox" id="ka" checked><b>A</b><i class="vipp"></i><span>Oversikt</span><em></em></label>
+<label class="kurs"><input type="checkbox" id="kb" checked><b>B</b><i class="vipp"></i><span>Tilbud og skjema</span><em></em></label>
+<label class="kurs"><input type="checkbox" id="kc"><b>C</b><i class="vipp"></i><span>AI</span><em></em></label>
+<label class="kurs"><input type="checkbox" id="kd" checked><b>D</b><i class="vipp"></i><span>E-post</span><em></em></label>
+<label class="kurs"><input type="checkbox" id="ke"><b>E</b><i class="vipp"></i><span>Regnskap</span><em></em></label>
+<label class="kurs"><input type="checkbox" id="kf" checked><b>F</b><i class="vipp"></i><span>Telefon og PC</span><em></em></label>
+</div>
+<ol class="ut">
+<li class="ua"><b>A</b><h3>Struktur og oversikt</h3><p>Kalender, kunder, jobber og dokumenter på ett sted.</p></li>
+<li class="ub"><b>B</b><h3>Tilbud og skjema</h3><p>Deres tilbudsmal og deres skjemaer, med bilder og signatur.</p></li>
+<li class="uc"><b>C</b><h3>AI der det sparer tid</h3><p>Snakk inn et notat eller et tilbud, få utkast til svar.</p></li>
+<li class="ud"><b>D</b><h3>E-post og forespørsler</h3><p>Forespørsler samlet på ett sted, med standardsvar og oppfølging.</p></li>
+</ol>
+</div>
+<p class="merk">C · Sikringsskapet</p>
