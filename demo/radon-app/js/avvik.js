@@ -138,7 +138,7 @@ export async function meldAvvikDialog({ kunde = null, kundeNavn = '', avtale = n
       feil,
       el('div', { klasse: 'avvik-valg' }, bildeKnapp, bildeInput, kundeValg),
       forhand,
-      el('button', { type: 'button', klasse: 'lenke', id: 'avvik-mine', tekst: alleAvvik() ? 'Alle avvik' : 'Mine avvik', onclick: () => { lukk(false); location.hash = 'avvik'; } })));
+      el('button', { type: 'button', klasse: 'knapp lys', id: 'avvik-mine', tekst: alleAvvik() ? 'Alle avvik' : 'Mine avvik', onclick: () => { lukk(false); location.hash = 'avvik'; } })));
   d.replaceChildren(skjema);
   d.addEventListener('cancel', (e) => { e.preventDefault(); lukk(forsok.meldt); }, { once: true });
   d.showModal();

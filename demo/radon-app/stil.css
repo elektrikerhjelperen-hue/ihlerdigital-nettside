@@ -464,7 +464,7 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 .bilknapp .ikon{width:52px;height:52px;stroke-width:2.4}
 .bilknapp .bt{display:flex;flex-direction:column;gap:4px;min-width:0}
 .bilknapp b{font-size:2rem;font-weight:900;line-height:1.1}
-.bilknapp small{font-size:1.15rem;font-weight:600;opacity:.85;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.bilknapp small{font-size:1.15rem;font-weight:600;opacity:.85;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .bilknapp.gul{background:var(--paa-sort);border-color:var(--paa-sort);color:#111}
 .bilknapp.gronn{background:#2f9e0f;border-color:#2f9e0f;color:#fff}
 .bilknapp[disabled]{opacity:.45}
@@ -554,7 +554,8 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 /* ---------------------------------------------------------------- etappe 4: oversikt, avvik, eksport */
 .fliser.tre{grid-template-columns:repeat(3,1fr)}
 .fliser.to{grid-template-columns:repeat(2,1fr)}
-.flis[disabled]{opacity:.55;cursor:default}
+.flis[disabled]{cursor:default;background:transparent}
+.flis[disabled] b,.flis[disabled] span{color:var(--gra)}
 .flis.gronn b{color:var(--gronn)}
 .flis.rod b{color:var(--rod)}
 .flis.oransje b{color:var(--oransje,#9a5000)}
@@ -605,7 +606,7 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
   body.bilmodus .bilknapp:not(.liten){min-height:100px;padding-top:10px;padding-bottom:10px}
   /* iPhone SE o.l.: teksten skal få plass i knappen (ikke kuttet adresse) – fortsatt stor tekst */
   body.bilmodus .bilknapp:not(.liten) b{font-size:1.65rem}
-  body.bilmodus .bilknapp:not(.liten) small{font-size:1.05rem;-webkit-line-clamp:1}
+  body.bilmodus .bilknapp:not(.liten) small{font-size:1.05rem;-webkit-line-clamp:2}
   body.bilmodus #bil-neste{flex-grow:1.5}
   body.bilmodus #bil-neste small{-webkit-line-clamp:2}
   .bilknapp.liten{min-height:64px;padding-top:8px;padding-bottom:8px}
@@ -684,5 +685,18 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 .bilrad .bilknapp{flex:1 1 0;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;min-height:92px;padding:10px 16px}
 .bilrad .bilknapp .ikon{width:34px;height:34px}
 .bilrad .bilknapp b{font-size:1.4rem}
-.bilrad .bilknapp small{font-size:.95rem;-webkit-line-clamp:1}
+.bilrad .bilknapp small{font-size:.95rem;-webkit-line-clamp:2}
 @media (max-height:760px){.bilrad .bilknapp{flex-direction:row;align-items:center;min-height:64px;padding:8px 12px;gap:10px}.bilrad .bilknapp small{display:none}.bilrad .bilknapp b{font-size:1.25rem}.bilrad .bilknapp .ikon{width:30px;height:30px}}
+
+/* Jobb 1314: tekst som brytes i stedet for å kuttes, skrivebeskyttet avtale, knapper og kontrast */
+.malrad{flex-wrap:wrap}
+.malrad textarea{flex:1 1 150px;min-width:0;resize:none;overflow:hidden;min-height:48px;line-height:1.3}
+.avtale-les{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:12px 0}
+.avtale-les dt{font-weight:700;color:var(--gra)}
+.avtale-les dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.dialog .handlinger .ferdigknapp{flex:1 0 100%;min-height:52px}
+.dialog .handlinger .knapp{min-height:52px}
+.bildeboks .muted.liten{white-space:normal}
+.datonav + .rad,.mhode .dato{overflow-wrap:normal}
+#avvik-mine,.o-avvikknapp{min-height:44px}
+.bilderute>.muted{grid-column:1/-1}

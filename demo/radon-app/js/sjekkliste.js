@@ -12,6 +12,9 @@ import { datoKort, klokke, fullAdresse } from './tid.js';
 /** Kan jeg fylle ut lista på avtalen? (kan_fylle i firmaskjemaet) */
 const kanFylle = (a) => a.montor_id === S.firma?.medlem_id || kanPlanlegge(a.montor_id);
 
+/** Teksten på «Ferdig»-knappen: åpner den sluttkontrollen, sier den det («Ferdig – sjekkliste»). */
+export const ferdigTekst = (a) => (!a.ferdig_tid && kreverSluttkontroll(a.type) && kanSe('sjekkliste') ? 'Ferdig – sjekkliste' : 'Ferdig');
+
 /**
  * «Ferdig» på en avtale (Min dag og avtaledialogen). Typer med sluttkontroll: åpner sluttkontrollen først (Ferdig der = avtalen
  * ferdig). Ellers rett til ferdig. Angre ferdig går alltid. Gir true når noe ble endret.

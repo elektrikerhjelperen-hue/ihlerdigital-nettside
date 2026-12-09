@@ -2,7 +2,7 @@
 import { el, vis as melding, feiltekst, erIos, ikon, gjor, typeMerke } from './ui.js';
 import { TYPER, dagStart, pluss, datoLang, tidsrom, fullAdresse, kartLenke } from './tid.js';
 import { S, kanSe, hentAvtaler, medlem, visningsnavn, farge, hentMaler } from './data.js';
-import { ferdigKnappTrykket, apneSjekkliste } from './sjekkliste.js';
+import { ferdigKnappTrykket, apneSjekkliste, ferdigTekst } from './sjekkliste.js';
 import { skjemaBoks } from './skjema.js';
 import { bildeKnapper, bildeBoks } from './bilder.js';
 import { slagFor } from './sjekklogikk.js';
@@ -76,7 +76,7 @@ function jobbKort(a) {
         if (await ferdigKnappTrykket(a)) await gjor(last);
       } finally { knapp.disabled = false; }
     },
-  }, a.ferdig_tid ? 'Angre ferdig' : [ikon('hake'), 'Ferdig']);
+  }, a.ferdig_tid ? 'Angre ferdig' : [ikon('hake'), ferdigTekst(a)]);
   return el('article', { klasse: `jobb${a.ferdig_tid ? ' ferdig' : ''}`, 'data-id': a.id, stil: { '--c': farge(a.montor_id) } },
     el('div', { klasse: 'topplinje' },
       el('span', { klasse: 'tid', tekst: tidsrom(a.start, a.slutt) }),

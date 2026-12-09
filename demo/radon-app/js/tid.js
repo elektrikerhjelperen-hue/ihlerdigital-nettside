@@ -57,15 +57,12 @@ export function ukeTittel(mandag, antallDager = 5) {
   return `Uke ${ukenr(mandag)} · ${fra}–${siste.getDate()}. ${MND[siste.getMonth()]}.`;
 }
 
-/** «Mandag 7. desember (i dag)» */
+/** «I dag, mandag 7. desember» (ellers «Mandag 7. desember») */
 export function dagTittel(d, idag = new Date()) {
   const s = datoLang(d);
-  const tekst = s[0].toUpperCase() + s.slice(1);
   const diff = Math.round((dagStart(d) - dagStart(idag)) / 864e5);
-  if (diff === 0) return `${tekst} (i dag)`;
-  if (diff === 1) return `${tekst} (i morgen)`;
-  if (diff === -1) return `${tekst} (i går)`;
-  return tekst;
+  const rel = { 0: 'I dag', 1: 'I morgen', '-1': 'I går' }[diff];
+  return rel ? `${rel}, ${s}` : s[0].toUpperCase() + s.slice(1);
 }
 
 const overlapper = (a, b) => a.start < b.slutt && b.start < a.slutt;

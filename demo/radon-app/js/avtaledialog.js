@@ -2,7 +2,7 @@
 import { $, el, vis, feiltekst, bekreft, erIos, debounce, ikon } from './ui.js';
 import { standardType, arbeidsType, typeIkon } from './typer.js';
 import { TYPER, TYPE_REKKE, isoDag, fraIsoDag, klokke, tilMin, vedMin, minutter, tidsrom, finnKonflikt, varighetTekst, kartLenke, fullAdresse, dagStart, pluss, datoKort, forslagForTilbud } from './tid.js';
-import { ferdigKnappTrykket, apneSjekkliste, slagForAvtale } from './sjekkliste.js';
+import { ferdigKnappTrykket, apneSjekkliste, slagForAvtale, ferdigTekst } from './sjekkliste.js';
 import { bildeBoks, kanTaBilde } from './bilder.js';
 import { skjemaBoks } from './skjema.js';
 import { tripletexKnapp } from './regnskap.js';
@@ -160,16 +160,16 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
     // ---- knapper: nederst bare Avbryt/Lagre. Naviger og Ferdig øverst i dialogen, Slett for seg selv nederst.
     const adr = kunde ? fullAdresse(kunde) : '';
     const handlinger = el('div', { klasse: 'handlinger' });
-    if (avtale && adr) handlinger.append(el('a', { klasse: 'knapp lys', href: kartLenke(adr, erIos()), target: '_blank', rel: 'noopener' }, 'Naviger'));
-    if (avtale?.kunde_telefon) handlinger.append(el('a', { klasse: 'knapp lys', href: `tel:${avtale.kunde_telefon.replace(/[^\d+]/g, '')}` }, 'Ring'));
+    if (avtale && adr) handlinger.append(el('a', { klasse: 'knapp gul', href: kartLenke(adr, erIos()), target: '_blank', rel: 'noopener' }, ikon('naviger'), 'Naviger'));
+    if (avtale?.kunde_telefon) handlinger.append(el('a', { klasse: 'knapp lys', href: `tel:${avtale.kunde_telefon.replace(/[^\d+]/g, '')}` }, ikon('tlf'), 'Ring'));
     if (avtale && (egen || skriv)) {
       handlinger.append(el('button', {
-        type: 'button', klasse: `knapp ${avtale.ferdig_tid ? 'lys' : 'gronn'}`, tekst: avtale.ferdig_tid ? 'Ikke ferdig' : 'Ferdig',
+        type: 'button', klasse: `knapp ferdigknapp ${avtale.ferdig_tid ? 'lys' : 'gronn'}`, 'data-ferdig': avtale.id,
         onclick: async () => {
           // Montering: sluttkontrollen åpnes oppå (Ferdig der = avtalen ferdig).
           if (await ferdigKnappTrykket(avtale)) { resultat = { ferdig: avtale }; d.close(); }
         },
-      }));
+      }, ...(avtale.ferdig_tid ? ['Ikke ferdig'] : [ikon('hake'), ferdigTekst(avtale)])));
     }
     // Bilder og sjekkliste på avtalen (etappe 3).
     const dokumentasjon = avtale ? el('div', { klasse: 'avtaledok' },
@@ -191,6 +191,17 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
         try { await slettAvtale(avtale); resultat = { slettet: avtale }; d.close(); vis('Avtalen er slettet.'); } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
       },
     }) : '';
+    // Den som bare skal se (ikke kan endre): ren tekst i stedet for felt.
+    const lesVisning = () => {
+      const rad = (n, v) => (v ? [el('dt', { tekst: n }), el('dd', { tekst: v })] : []);
+      return el('dl', { klasse: 'avtale-les' },
+        ...rad('Kunde', [kunde?.navn, kunde && fullAdresse(kunde)].filter(Boolean).join(' – ')),
+        ...rad('Type', TYPER[type]?.navn ?? type),
+        ...rad('Dag', datoKort(start0)), ...rad('Fra', klokke(start0)),
+        ...rad('Varighet', varighetTekst(varighet0)),
+        ...rad('Hvem', visningsnavn(medlem(avtale.montor_id))),
+        ...rad('Notat', avtale.notat));
+    };
     const knapper = el('div', { klasse: 'knapper' },
       el('button', { type: 'button', klasse: 'knapp lys', tekst: skriv ? 'Avbryt' : 'Lukk', onclick: () => d.close() }),
       skriv ? el('button', { type: 'submit', klasse: 'knapp gul lagre', tekst: 'Lagre' }) : '');
@@ -242,17 +253,18 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
       avtale ? el('p', { klasse: 'muted liten', tekst: [adr, avtale.ferdig_tid ? `Ferdig ${datoKort(avtale.ferdig_tid)} ${klokke(avtale.ferdig_tid)}` : ''].filter(Boolean).join(' · ') }) : '',
       handlinger.childElementCount ? handlinger : '',
       dokumentasjon,
-      el('label', { for: 'a-kunde', tekst: 'Kunde' }), kundeBoks,
-      el('label', { tekst: 'Type' }), typeBoks,
-      el('div', { klasse: 'to-felt' },
-        el('div', {}, el('label', { for: 'a-dag', tekst: 'Dag' }), dag),
-        el('div', {}, el('label', { for: 'a-fra', tekst: 'Fra' }), fra)),
-      varsel,
-      forslagInfo,
-      el('div', { klasse: 'to-felt' },
-        el('div', {}, el('label', { for: 'a-varighet', tekst: 'Varighet' }), varighet),
-        el('div', {}, el('label', { for: 'a-montor', tekst: 'Hvem' }), montor)),
-      el('label', { for: 'a-notat', tekst: 'Notat' }), notat,
+      ...(avtale && !skriv ? [lesVisning()] : [
+        el('label', { for: 'a-kunde', tekst: 'Kunde' }), kundeBoks,
+        el('label', { tekst: 'Type' }), typeBoks,
+        el('div', { klasse: 'to-felt' },
+          el('div', {}, el('label', { for: 'a-dag', tekst: 'Dag' }), dag),
+          el('div', {}, el('label', { for: 'a-fra', tekst: 'Fra' }), fra)),
+        varsel,
+        forslagInfo,
+        el('div', { klasse: 'to-felt' },
+          el('div', {}, el('label', { for: 'a-varighet', tekst: 'Varighet' }), varighet),
+          el('div', {}, el('label', { for: 'a-montor', tekst: 'Hvem' }), montor)),
+        el('label', { for: 'a-notat', tekst: 'Notat' }), notat]),
       venter, feil, slett),
     knapper);
 
