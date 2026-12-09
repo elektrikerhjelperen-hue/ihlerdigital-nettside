@@ -17,10 +17,15 @@
 <link rel="preload" href="/fonter/bigshoulders.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonter/schibsted.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
-<style>[data-f],[data-r]{display:none}
-.f-skredder:has(#f-std:checked) [data-f=std],.f-skredder:has(#f-ror:checked) [data-f=ror],.f-skredder:has(#f-tre:checked) [data-f=tre],.f-skredder:has(#f-luft:checked) [data-f=luft],.f-skredder:has(#r-leder:checked) [data-r=leder],.f-skredder:has(#r-larling:checked) [data-r=larling]{display:revert}
+<style>[data-f]:not([data-f=std]),[data-r=larling]{display:none}
+@supports selector(:has(*)){
+.f-skredder:has(#f-std:not(:checked)) [data-f=std],.f-skredder:has(#r-larling:checked) [data-r=leder]{display:none}
+.f-skredder:has(#f-ror:checked) [data-f=ror],.f-skredder:has(#f-tre:checked) [data-f=tre],.f-skredder:has(#f-luft:checked) [data-f=luft],.f-skredder:has(#r-larling:checked) [data-r=larling]{display:revert}
 .f-skredder:has(#m-kal:not(:checked)) .m-kal,.f-skredder:has(#m-kun:not(:checked)) .m-kun,.f-skredder:has(#m-til:not(:checked)) .m-til,.f-skredder:has(#m-skj:not(:checked)) .m-skj,.f-skredder:has(#m-ai:not(:checked)) .m-ai,.f-skredder:has(#m-pos:not(:checked)) .m-pos,.f-skredder:has(#f-std:checked) .m-egen,.f-skredder:has(#r-larling:checked) :is(.m-til,.m-pos,.m-kun){display:none}
-.f-skredder:not(:has(.bryter input:checked)) .vt-tom{display:block}</style>
+.f-skredder:not(:has(.bryter input:checked)) .m-egen,.f-skredder:has(#r-larling:checked):not(:has(:is(#m-kal,#m-skj,#m-ai):checked)) .m-egen{display:none}
+.f-skredder:not(:has(.bryter input:checked)) .vt-tom,.f-skredder:has(#r-larling:checked):not(:has(:is(#m-kal,#m-skj,#m-ai):checked)) .vt-tom{display:block}
+}</style>
+<script>document.documentElement.className='js'</script>
 <script src="/skript.js" defer></script>
 </head>
 <body class="hjem">

@@ -27,7 +27,7 @@ for (const modus of modi) for (const b of bredder) {
     for (let y = 0, hh = 1; y < hh; y += 500) { hh = await side.evaluate((y) => { scrollTo(0, y); return document.documentElement.scrollHeight; }, y); await side.waitForTimeout(40); }
     await side.evaluate(() => scrollTo(0, 0)); await side.waitForTimeout(300);
     for (const k of arg('klikk', '').split(',').filter(Boolean)) { await side.locator(k).scrollIntoViewIfNeeded(); await side.locator(k).click(); await side.waitForTimeout(700); }
-    const fil = (x) => `${ut}/${navn || (s === '/' ? 'forside' : s.replace(/^\/|\/$|\.html$/g, '').replace(/\//g, '-'))}-${b}-${modus}${x ? '-' + x : ''}.png`;
+    const fil = (x) => `${ut}/${navn && stier.length > 1 ? navn + '-' : ''}${navn && stier.length < 2 ? navn : (s === '/' ? 'forside' : s.replace(/^\/|\/$|\.html$/g, '').replace(/\//g, '-'))}-${b}-${modus}${x ? '-' + x : ''}.png`;
     if (har('hel')) { await side.evaluate(() => scrollTo(0, document.body.scrollHeight)); await side.waitForTimeout(300); await side.evaluate(() => scrollTo(0, 0)); await side.waitForTimeout(200); await side.screenshot({ path: fil(''), fullPage: true }); }
     if (arg('element', '')) { await side.locator(arg('element', '')).scrollIntoViewIfNeeded(); await side.waitForTimeout(600); await side.locator(arg('element', '')).screenshot({ path: fil('del') }); continue; }
     for (const u of utsnitt) {

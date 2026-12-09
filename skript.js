@@ -36,7 +36,7 @@
   }
   function tegn() {
     ramme = 0;
-    naa += (maal - naa) * 0.2;
+    naa += (maal - naa) * 0.28;
     if (Math.abs(maal - naa) < 0.5) naa = maal;
     for (const g of geo) {
       const u = Math.round(Math.max(0, Math.min(g[2] - g[1], g[2] - naa)));
@@ -50,7 +50,6 @@
   }
   const rull = () => { maal = front(); if (!ramme) ramme = requestAnimationFrame(tegn); };
   if (!rolig && led.length) {
-    rot.classList.add('js');
     const paaNytt = () => { maalOpp(); rull(); };
     maalOpp(); naa = maal = front(); tegn();
     addEventListener('scroll', rull, { passive: true });
@@ -65,7 +64,7 @@
   // og en rolig runde gjennom firmaene første gang miniutgaven kommer til syne (stopper ved første trykk).
   const skap = $('.f-skredder');
   if (skap) {
-    const forvalg = { std: 'kal kun til skj', ror: 'kal kun til skj pos', tre: 'kal kun til skj ai', luft: 'kal kun til skj ai pos' };
+    const forvalg = { std: ['kal', 'kun', 'til', 'skj'], ror: ['kal', 'kun', 'til', 'skj', 'pos'], tre: ['kal', 'kun', 'til', 'skj', 'ai'], luft: ['kal', 'kun', 'til', 'skj', 'ai', 'pos'] };
     const brytere = $$('.bryter input', skap);
     let rortBrytere = false, rort = false, tur = [];
     const merk = (...k) => k.forEach((x) => skap.classList.add('v-' + x));
@@ -96,7 +95,7 @@
           if (!rort) velg(id);
           if (id === 'std') io.disconnect();
         }, 1500 + 2400 * i));
-      }, { threshold: 0.75 });
+      }, { threshold: 0.5 });
       io.observe($('.vt', skap));
     }
   }

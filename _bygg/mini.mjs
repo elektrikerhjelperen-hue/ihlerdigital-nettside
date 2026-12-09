@@ -60,9 +60,15 @@ ${MODULER.map(([id, navn]) => `<label class="bryter"><input type="checkbox" role
 
 // CSS-regler som følger av dataene over (så bygg og stilark ikke kan komme i utakt).
 const S = '.f-skredder';
+// Uten :has() (eldre nettlesere) vises Standard som leder, fast. Med :has() styrer radioknappene og bryterne.
 export const MINI_CSS = [
-  `[data-f],[data-r]{display:none}`,
-  FIRMA.map((x) => `${S}:has(#f-${x.id}:checked) [data-f=${x.id}]`).join(',') + `,${S}:has(#r-leder:checked) [data-r=leder],${S}:has(#r-larling:checked) [data-r=larling]{display:revert}`,
+  `[data-f]:not([data-f=std]),[data-r=larling]{display:none}`,
+  `@supports selector(:has(*)){`,
+  `${S}:has(#f-std:not(:checked)) [data-f=std],${S}:has(#r-larling:checked) [data-r=leder]{display:none}`,
+  FIRMA.slice(1).map((x) => `${S}:has(#f-${x.id}:checked) [data-f=${x.id}]`).join(',') + `,${S}:has(#r-larling:checked) [data-r=larling]{display:revert}`,
   MODULER.map(([id]) => `${S}:has(#m-${id}:not(:checked)) .m-${id}`).join(',') + `,${S}:has(#f-std:checked) .m-egen,${S}:has(#r-larling:checked) :is(.m-til,.m-pos,.m-kun){display:none}`,
-  `${S}:not(:has(.bryter input:checked)) .vt-tom{display:block}`,
+  // Ingenting å vise: alle brytere av, eller lærling med bare deler lærlingen ikke ser.
+  `${S}:not(:has(.bryter input:checked)) .m-egen,${S}:has(#r-larling:checked):not(:has(:is(#m-kal,#m-skj,#m-ai):checked)) .m-egen{display:none}`,
+  `${S}:not(:has(.bryter input:checked)) .vt-tom,${S}:has(#r-larling:checked):not(:has(:is(#m-kal,#m-skj,#m-ai):checked)) .vt-tom{display:block}`,
+  `}`,
 ].join('\n');

@@ -43,6 +43,7 @@ const HODE = (o) => `<!doctype html>
 <link rel="preload" href="/fonter/bigshoulders.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonter/schibsted.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">${o.stil ? `\n<style>${o.stil}</style>` : ''}
+<script>document.documentElement.className='js'</script>
 <script src="/skript.js" defer></script>
 </head>
 <body class="${o.klasse || ''}">

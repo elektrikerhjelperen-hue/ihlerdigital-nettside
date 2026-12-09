@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fast prøve for forsiden (jobb 1457, oppdatert i jobb 1463 da siden fikk eget skript).
-// - Bare ett skript: det lokale /skript.js (defer). Ingen innebygd skriptkode, ingen onclick o.l., ingen javascript:-lenker.
+// - Bare ett skript: det lokale /skript.js (defer), pluss én fast linje i hodet som setter klassen «js». Ingen onclick o.l., ingen javascript:-lenker.
 // - Ingenting lastes fra andre nettsteder (skript, stilark, skrifter, bilder, rammer), og skriptet henter ingenting og lagrer ingenting.
 // - Teksten står i HTML-en, så siden kan leses uten skript.
 // - mailto med emne «Demo», ingen plassholdere, ingen personnavn eller kundenavn, ingen «KI».
@@ -11,13 +11,16 @@ const html = les('index.html'), js = les('skript.js'), css = les('style.css');
 const tekst = html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
 const feil = [];
 const skript = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-if (skript.length !== 1 || !/\ssrc="\/skript\.js"/.test(skript[0][1]) || !/\sdefer\b/.test(skript[0][1]) || skript[0][2].trim()) feil.push('forsiden skal ha nøyaktig ett skript: <script src="/skript.js" defer></script>');
+const KLASSE = "document.documentElement.className='js'";
+const ytre = skript.filter((x) => /\ssrc=/.test(x[1])), indre = skript.filter((x) => !/\ssrc=/.test(x[1]));
+if (ytre.length !== 1 || !/\ssrc="\/skript\.js"/.test(ytre[0][1]) || !/\sdefer\b/.test(ytre[0][1]) || ytre[0][2].trim()) feil.push('forsiden skal ha nøyaktig ett skript utenfra: <script src="/skript.js" defer></script>');
+if (indre.length > 1 || (indre[0] && indre[0][2].trim() !== KLASSE)) feil.push('eneste tillatte innebygde skript er linja som setter klassen «js»');
 if (/\son[a-z]+\s*=/i.test(html)) feil.push('forsiden inneholder innebygd hendelseskode (onclick o.l.)');
 if (/javascript:/i.test(html)) feil.push('forsiden inneholder javascript:-lenke');
 // Alt som lastes (ikke vanlige lenker) skal være lokalt.
-for (const m of html.matchAll(/<(?:script|img|source|link|iframe|video|audio|use)\b[^>]*?\s(?:src|srcset|href)="([^"]+)"/gi)) {
-  if (/^<link\b[^>]*rel="(?:canonical|alternate)"/i.test(m[0])) continue;
-  for (const u of m[1].split(',').map((x) => x.trim().split(/\s+/)[0])) if (/^(?:https?:)?\/\//i.test(u)) feil.push('lastes fra annet nettsted: ' + u);
+for (const t of html.matchAll(/<(?:script|img|source|link|iframe|video|audio|use|embed|object)\b[^>]*>/gi)) {
+  if (/^<link\b[^>]*rel="(?:canonical|alternate)"/i.test(t[0])) continue;
+  for (const m of t[0].matchAll(/\s(?:src|srcset|href|data|poster)="([^"]+)"/gi)) for (const u of m[1].split(',').map((x) => x.trim().split(/\s+/)[0])) if (/^(?:https?:)?\/\//i.test(u)) feil.push('lastes fra annet nettsted: ' + u);
 }
 for (const m of (css + html).matchAll(/url\(\s*['"]?((?:https?:)?\/\/[^)'"]+)/gi)) feil.push('stilark laster fra annet nettsted: ' + m[1]);
 if (/@import/i.test(css)) feil.push('style.css bruker @import');
