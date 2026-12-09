@@ -214,7 +214,7 @@ body::before{content:"";display:block;height:3px;background:
 .bryter input:checked~span{color:var(--blekk)}
 .bryter input:focus-visible+i{outline:3px solid var(--merke);outline-offset:3px}
 /* Smale telefoner (jobb 1477): firmanavnet får hele fanen, og «Kalender» får plass på én linje i bryteren. */
-@media (max-width:399px){.f .vt-fane>span:last-child{display:none}.bryter{gap:6px;padding-left:8px}.bryter span{font-size:.625rem;letter-spacing:0}}
+@media (max-width:399px){.f .vt-fane>span:last-child{display:none}.bryter{gap:6px;padding-left:8px}.bryter span{font-size:.6875rem;letter-spacing:0}}
 @media (hover:hover){.bryter:hover{background:var(--flate)}}
 /* «Dette endrer seg»: det samme som vises i miniutgaven, skrevet ut i en liste. Følger valgene over. */
 .oppsett{flex:1 1 100%;min-width:0;margin:0 -14px -16px;padding:12px 14px 14px;border-top:1px solid var(--strek);background:var(--papir)}
