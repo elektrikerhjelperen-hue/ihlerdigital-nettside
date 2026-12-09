@@ -310,3 +310,13 @@ button.kort{cursor:grab;user-select:none;-webkit-user-select:none}
   background-image:linear-gradient(var(--blekk) 0 0),linear-gradient(var(--blekk) 0 0),linear-gradient(var(--blekk) 0 0),linear-gradient(var(--blekk) 0 0);background-repeat:no-repeat;background-size:11px 2px,2px 11px,11px 2px,2px 11px;background-position:0 0,0 0,100% 100%,100% 100%}
 .p-til{text-transform:none}
 .p-scene .marg{top:clamp(32px,4vw,48px)}
+
+/* Etter kritikeren (jobb 1480): siste melding står fast øverst på telefon, tydeligere brytere, større trykkflater, Tripletex vises. */
+.sim-varsel{display:none}
+@media (max-width:899px){.sim-varsel:not([hidden]){display:block;flex:1 1 100%;order:5;margin:0;padding:6px 10px;border-left:3px solid var(--merke);background:#ffffff14;font-size:.8125rem;line-height:1.35}}
+.p-scene .bryter input:checked+i{background:var(--merke);border-color:var(--merke)}
+.p-scene .bryter input:checked+i::after{background:#14161a}
+.tlf .tj-rad .b-f,.tlf .tj-rad .b-l,.t-punkt{min-height:44px}
+.k-slipp{min-height:40px}
+.a-kob{flex:none;font:500 .625rem/1 var(--mono);text-transform:uppercase;letter-spacing:.04em;color:#b9bdc2}
+@container pc (max-width:459px){.a-kob{display:none}}

@@ -110,10 +110,15 @@ if (chromium) {
     krev((await s.locator('#sim-pc .k-celle[data-h="0"][data-d="3"] [data-id=j2]').count()) === 1, 'piltast flytter ikke den valgte jobben');
     krev(await s.evaluate(() => document.activeElement?.dataset.id === 'j2'), 'fokus mistes når jobben flyttes med tastatur');
     await s.keyboard.press('ArrowLeft'); await s.keyboard.press('Escape');
+    // Esc angrer en flytting med piltaster.
+    await s.locator('#sim-pc [data-id=j2]').focus(); await s.keyboard.press('Enter'); await s.keyboard.press('ArrowRight'); await s.keyboard.press('ArrowDown'); await s.keyboard.press('Escape');
+    krev((await s.locator('#sim-pc .k-celle[data-h="0"][data-d="2"] [data-id=j2]').count()) === 1 && (await tx(s, '#sim-status')).includes('angret'), 'Esc angrer ikke flyttingen');
     krev((await s.locator('#sim-tlf [data-flip="t-j2"]').count()) === 1, 'jobben kom ikke tilbake på telefonen');
     // Telefon → kontor: start, sjekkliste, notat, fullfør.
-    await s.locator('#sim-tlf [data-gjor=start][data-id=j0]').click();
+    { const q = await s.locator('#sim-tlf [data-gjor=start][data-id=j0]').boundingBox(); await s.mouse.dblclick(q.x + q.width / 2, q.y + q.height / 2); }
     krev((await s.locator('#sim-pc .t-kol:nth-child(2) [data-flip="pc-tavle-j0"]').count()) === 1, 'Start på telefonen flytter ikke kortet til Pågår på tavla');
+    krev((await s.locator('#sim-tlf .t-kropp[data-vis=dag]').count()) === 1, 'dobbelttrykk på Start blir til Fullfør');
+    await s.waitForTimeout(750);
     await s.locator('#sim-tlf [data-gjor=ferdig][data-id=j0]').click();
     krev((await s.locator('#sim-pc .t-kol:nth-child(2) [data-flip="pc-tavle-j0"]').count()) === 1 && (await tx(s, '#sim-status')).includes('Kryss av'), 'jobben kan fullføres uten at sjekklista er krysset av');
     for (let i = 0; i < 3; i++) await s.locator(`#sim-tlf [data-punkt="j0,${i}"]`).check({ force: true });
@@ -124,6 +129,9 @@ if (chromium) {
     krev((await s.locator('#sim-pc .t-kol:nth-child(3) [data-flip="pc-tavle-j0"]').count()) === 1 && (await tx(s, '#sim-pc [data-pc=skj] .a-tall')) === '1', 'Fullfør flytter ikke kortet til Ferdig og legger ikke skjemaet til godkjenning');
     await s.locator('#sim-pc [data-pc=skj]').click();
     krev((await tx(s, '#sim-pc .sk')).includes('Kuleventil') && (await tx(s, '#sim-pc .sk')).includes('Batteriet er byttet'), 'materialer og notat fra telefonen står ikke i skjemaet på kontoret');
+    await s.locator('[data-del=regn]').check({ force: true });
+    krev((await tx(s, '#sim-pc .a-topp')).toUpperCase().includes('TRIPLETEX') && (await tx(s, '#sim-pc .sk')).includes('Tripletex'), 'Tripletex er slått på, men vises ikke på kontoret');
+    await s.locator('#sim-pc [data-pc=skj]').click();
     await s.locator('#sim-pc [data-gjor=godkjenn][data-id=j0]').click();
     krev((await tx(s, '#sim-tlf [data-flip="t-j0"]')).toUpperCase().includes('GODKJENT'), 'godkjenning på kontoret vises ikke på telefonen');
     await s.locator('#sim-pc [data-pc=kun]').click(); await s.locator('#sim-pc [data-kunde="1"]').click();
@@ -151,7 +159,7 @@ if (chromium) {
     const u = new URL(href);
     krev(u.protocol === 'mailto:' && u.pathname === 'support@ihlerdigital.no' && u.searchParams.get('subject') === 'Demo', 'feil mottaker eller emne: ' + href.slice(0, 80));
     krev(u.searchParams.get('body').replace(/\r\n/g, '\n') === brev, 'teksten på siden er ikke den samme som legges i e-posten');
-    krev(brev.includes('Firma: Fjellrør AS\nFag: Rørlegger\nFarge: Blågrønn\nVi sier: oppdrag\nDeler: Kalender, Min dag, Kunder, Tilbud, Skjema, Materialliste\nVil gjerne ha bygget: E-post-innboks\n'), 'e-postteksten følger ikke valgene:\n' + brev);
+    krev(brev.includes('Firma: Fjellrør AS\nFag: Rørlegger\nFarge: Blågrønn\nVi sier: oppdrag\nDeler: Kalender, Min dag, Kunder, Tilbud, Skjema, Materialliste, Tripletex\nVil gjerne ha bygget: E-post-innboks\n'), 'e-postteksten følger ikke valgene:\n' + brev);
     krev(!/Batteriet|Eksempel|Sameie|leder|lærling/i.test(brev), 'e-postteksten inneholder noe annet enn oppsettet');
     // «Vis meg en arbeidsdag» til ende, og at besøkeren kan ta over.
     await s.locator('#sim-spill').click();
@@ -159,6 +167,7 @@ if (chromium) {
     krev((await tx(s, '#sim-tlf [data-flip="t-j0"]')).toUpperCase().includes('GODKJENT') && (await tx(s, '#sim-spill')).includes('Vis meg en arbeidsdag'), 'arbeidsdagen endte ikke med godkjent skjema');
     await s.locator('#sim-spill').click(); await s.waitForTimeout(900);
     await s.locator('#sim-tlf [data-tlf=uke]').click(); await s.waitForTimeout(300);
+    krev((await s.locator('#sim-tlf .t-kropp[data-vis=uke]').count()) === 1, 'trykket som tar over avspillingen, virker ikke selv');
     krev((await tx(s, '#sim-spill')).includes('Vis meg en arbeidsdag') && (await tx(s, '#sim-tekst')).includes('tatt over'), 'avspillingen stopper ikke når besøkeren trykker');
     krev((await s.locator('.sim-peker:not([hidden]), .sim-bud, .spokelse').count()) === 0, 'pekeren eller budet blir hengende etter at besøkeren har tatt over');
     // Ingenting over nett, ingen lagring.

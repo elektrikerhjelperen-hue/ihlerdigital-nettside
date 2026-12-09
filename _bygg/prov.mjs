@@ -65,6 +65,7 @@ ${marg('01')}
 <button type="button" class="knapp-merke" id="sim-spill">${i('spill')}<span>Vis meg en arbeidsdag</span></button>
 <div class="sim-tekstfelt"><p id="sim-tekst" class="sim-tekst start" aria-live="polite"><b></b><span>Tar et halvt minutt. Dere kan ta over når som helst.</span></p><p id="sim-steg" class="sim-steg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></p></div>
 <button type="button" class="sim-lenke" id="sim-nytt">Start på nytt</button>
+<p class="sim-varsel" id="sim-varsel" aria-hidden="true" hidden></p>
 <div class="sim-faner" role="group" aria-label="Velg skjerm"><button type="button" data-enhet-knapp="pc" aria-pressed="false">${i('pc')}Kontoret</button><button type="button" data-enhet-knapp="tlf" aria-pressed="true">${i('dag')}Telefonen</button></div>
 </div>
 <div class="sim" id="sim" data-enhet="tlf">

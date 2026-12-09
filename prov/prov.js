@@ -6,32 +6,32 @@
   // ---- Data: alt er oppdiktet ---------------------------------------------------
   const FAG = {
     elektriker: { navn: 'Elektriker', ord: 'jobb', folk: 'Montør', farge: 'bla', skjema: 'Sluttkontroll',
-      jobber: ['Bytte sikringsskap', 'Montere billader', 'Feilsøking på kjøkkenet', 'Nytt uttak i boden', 'Lys i garasjen'],
+      jobber: ['Bytte sikringsskap', 'Montere billader', 'Feilsøking på kjøkkenet', 'Nytt uttak i boden', 'Lys i garasjen', 'Bytte panelovner', 'Ny kurs til badet', 'Utelys ved inngangen', 'Flytte stikkontakter', 'Varmekabel i gangen', 'Lys på kjøkkenet', 'Ny kurs til verkstedet'],
       punkter: ['Målt og funnet i orden', 'Merking på plass', 'Bilde av ferdig arbeid'],
       varer: ['Kabel, 10 m', 'Stikkontakt, dobbel', 'Koblingsboks'],
       notat: 'Laderen er montert og prøvd. Kunden vil ha tilbud på lys i garasjen.', tilbud: ['Lys i garasjen, fire armaturer', 'Bryter ved døra'] },
     rorlegger: { navn: 'Rørlegger', ord: 'oppdrag', folk: 'Rørlegger', farge: 'blagronn', skjema: 'Trykkprøving',
-      jobber: ['Bytte bereder', 'Nytt blandebatteri', 'Service på varmeanlegg', 'Lekkasje under vasken', 'Montere utekran'],
+      jobber: ['Bytte bereder', 'Nytt blandebatteri', 'Service på varmeanlegg', 'Lekkasje under vasken', 'Montere utekran', 'Bytte toalett', 'Ny dusjvegg', 'Tett avløp', 'Bytte sirkulasjonspumpe', 'Koble til oppvaskmaskin', 'Nytt servantskap', 'Bytte stoppekraner'],
       punkter: ['Trykkprøvd uten lekkasje', 'Stoppekran merket', 'Bilde av ferdig arbeid'],
       varer: ['Kuleventil', 'Rør, 3 m', 'Blandebatteri'],
       notat: 'Batteriet er byttet. Stoppekrana under vasken bør byttes ved neste besøk.', tilbud: ['Ny stoppekran', 'Bytte avløp under vasken'] },
     tomrer: { navn: 'Tømrer', ord: 'prosjekt', folk: 'Tømrer', farge: 'gronn', skjema: 'Egenkontroll',
-      jobber: ['Ny terrasse', 'Bytte vindu', 'Etterisolere loft', 'Montere kjøkken', 'Ny ytterdør'],
+      jobber: ['Ny terrasse', 'Bytte vindu', 'Etterisolere loft', 'Montere kjøkken', 'Ny ytterdør', 'Legge parkett', 'Ny lettvegg', 'Bytte kledning', 'Rekkverk på trapp', 'Montere garderobe', 'Ny bod', 'Bytte takrenner'],
       punkter: ['Mål kontrollert', 'Tetting rundt karm', 'Bilde av ferdig arbeid'],
       varer: ['Listverk, 4 m', 'Skruer, eske', 'Fugeskum'],
       notat: 'Vinduet er satt inn og tettet. Kunden vil ha pris på ny ytterdør.', tilbud: ['Ny ytterdør, ferdig montert', 'Listing innvendig'] },
     ventilasjon: { navn: 'Ventilasjon', ord: 'serviceordre', folk: 'Montør', farge: 'lysbla', skjema: 'Servicerapport',
-      jobber: ['Årsservice varmepumpe', 'Bytte filter i aggregat', 'Innregulering', 'Montere avtrekk', 'Rens av kanaler'],
+      jobber: ['Årsservice varmepumpe', 'Bytte filter i aggregat', 'Innregulering', 'Montere avtrekk', 'Rens av kanaler', 'Bytte vifte', 'Ny varmepumpe', 'Feilsøking på aggregat', 'Montere kjøkkenhette', 'Måle luftmengder', 'Bytte spjeld', 'Service på kjøleanlegg'],
       punkter: ['Filter byttet', 'Luftmengde målt', 'Bilde av aggregatet'],
       varer: ['Filter, sett', 'Kanal, 1 m', 'Ventil'],
       notat: 'Filter er byttet og anlegget går fint. Neste service om ett år.', tilbud: ['Serviceavtale, årlig', 'Rens av kanaler'] },
     maler: { navn: 'Maler', ord: 'jobb', folk: 'Maler', farge: 'rod', skjema: 'Sluttbefaring',
-      jobber: ['Male stue og gang', 'Sparkle og male tak', 'Tapetsere soverom', 'Beise fasade', 'Male kjøkkeninnredning'],
+      jobber: ['Male stue og gang', 'Sparkle og male tak', 'Tapetsere soverom', 'Beise fasade', 'Male kjøkkeninnredning', 'Male trapp', 'Lakke gulv', 'Male vinduer', 'Sparkle nye vegger', 'Male bad', 'Male kontor', 'Beise terrasse'],
       punkter: ['To strøk påført', 'Tildekking fjernet', 'Bilde av ferdig rom'],
       varer: ['Maling, 10 l', 'Sparkel', 'Maskeringstape'],
       notat: 'Taket har fått to strøk. Kunden vil ha pris på gangen også.', tilbud: ['Male gang, vegger og tak', 'Male listverk'] },
     annet: { navn: 'Annet', ord: 'jobb', folk: 'Fagarbeider', farge: 'grafitt', skjema: 'Sjekkliste',
-      jobber: ['Montering', 'Befaring', 'Service', 'Reparasjon', 'Levering'],
+      jobber: ['Montering hos kunde', 'Befaring', 'Årlig service', 'Reparasjon', 'Levering', 'Oppmåling', 'Vedlikehold', 'Utskifting', 'Kontroll', 'Ettersyn', 'Montering, trinn to', 'Service etter avtale'],
       punkter: ['Arbeidet er kontrollert', 'Ryddet etter oss', 'Bilde av ferdig arbeid'],
       varer: ['Deler', 'Festemateriell', 'Forbruksmateriell'],
       notat: 'Befaringen er gjort. Kunden vil ha tilbud på montering.', tilbud: ['Montering', 'Service etter ett år'] },
@@ -54,13 +54,13 @@
     { id: 'j2', t: 2, k: 2, h: 0, d: 2, tid: '13:00', status: 'plan' },
     { id: 'j3', t: 3, k: 3, h: 1, d: 2, tid: '08:00', status: 'gar' },
     { id: 'j4', t: 4, k: 4, h: 1, d: 3, tid: '08:00', status: 'plan' },
-    { id: 'j5', t: 3, k: 5, h: 2, d: 2, tid: '08:00', status: 'plan' },
-    { id: 'j6', t: 2, k: 1, h: 0, d: 0, tid: '08:00', status: 'ferdig', skjema: 'godkjent' },
-    { id: 'j7', t: 4, k: 3, h: 1, d: 1, tid: '10:30', status: 'ferdig', skjema: 'godkjent' },
-    { id: 'j8', t: 0, k: 4, h: 0, d: 4, tid: '08:00', status: 'plan' },
-    { id: 'j9', t: 1, k: 5, h: 2, d: 3, tid: '13:00', status: 'plan' },
+    { id: 'j5', t: 5, k: 5, h: 2, d: 2, tid: '08:00', status: 'plan' },
+    { id: 'j6', t: 6, k: 1, h: 0, d: 0, tid: '08:00', status: 'ferdig', skjema: 'godkjent' },
+    { id: 'j7', t: 7, k: 3, h: 1, d: 1, tid: '10:30', status: 'ferdig', skjema: 'godkjent' },
+    { id: 'j8', t: 8, k: 4, h: 0, d: 4, tid: '08:00', status: 'plan' },
+    { id: 'j9', t: 9, k: 5, h: 2, d: 3, tid: '13:00', status: 'plan' },
   ].map((j) => ({ sjekk: j.status === 'ferdig' ? [1, 1, 1] : [0, 0, 0], varer: [], notat: '', skjema: '', regn: false, ...j }));
-  const nyeTilbud = () => [{ id: 't1', t: 1, k: 1, status: 'godtatt', satt: true }, { id: 't2', t: 3, k: 2, status: 'sendt' }, { id: 't3', t: 4, k: 5, status: 'utkast' }];
+  const nyeTilbud = () => [{ id: 't1', t: 1, k: 1, status: 'godtatt', satt: true }, { id: 't2', t: 10, k: 2, status: 'sendt' }, { id: 't3', t: 11, k: 0, status: 'utkast' }];
   const nyTilstand = () => ({
     navn: '', fag: 'elektriker', farge: 'bla', egen: '', ord: '', rolle: 'leder',
     deler: Object.fromEntries([...DELER.map(([id, , pa]) => [id, !!pa]), ...BYGGES.map(([id]) => [id, false])]),
@@ -78,11 +78,11 @@
   const rolleNavn = (S, r = S.rolle) => (r === 'montor' ? FAG[S.fag].folk : ROLLER.find((x) => x[0] === r)[1]);
   const firmanavn = (S) => S.navn.trim() || 'Deres firma';
   const initialer = (S) => {
-    const o = firmanavn(S).split(/[\s&-]+/).filter((x) => x && !/^(as|asa|ans|da|og|sa)$/i.test(x));
+    const o = firmanavn(S).replace(/[^\p{L}\p{N}\s&-]/gu, '').split(/[\s&-]+/).filter((x) => x && !/^(as|asa|ans|da|og|sa)$/i.test(x));
     const b = o.length > 1 ? o[0][0] + o[1][0] : (o[0] || 'DF').slice(0, 2);
     return b.toUpperCase();
   };
-  const tittel = (S, j) => FAG[S.fag].jobber[j.t % 5];
+  const tittel = (S, j) => FAG[S.fag].jobber[j.t % 12];
   const kunde = (k) => `${KUNDER[k][0]}, ${KUNDER[k][1]}`;
   const fargeAv = (S) => (S.farge === 'egen' ? ['egen', 'Egen farge', S.egen || '#2c5d9e'] : FARGER.find((x) => x[0] === S.farge));
   const pcMeny = (S) => {
@@ -145,7 +145,7 @@ ${leder ? '' : `<p class="a-note">${rolleNavn(S)} ser kalenderen, men flytter ik
       const knapp = t.status === 'sendt' ? `<button type="button" class="b-l" data-gjor="godta" data-id="${t.id}" data-k="ti-${t.id}">Kunden godtar</button>`
         : t.status === 'godtatt' && !t.satt ? `<button type="button" class="b-f" data-gjor="sett" data-id="${t.id}" data-k="ti-${t.id}">Sett i kalenderen</button>`
         : t.status === 'utkast' ? `<button type="button" class="b-l" data-gjor="sendtilbud" data-id="${t.id}" data-k="ti-${t.id}">Send til kunden</button>` : '';
-      return `<li class="ti s-${t.status}" data-flip="pc-ti-${t.id}"><div><b>${t.tale ? 'Tilbud snakket inn' : F.jobber[t.t % 5]}</b><span>${kunde(t.k)}</span>${linjer}</div><i class="a-merke${t.status === 'godtatt' ? ' ok' : ''}">${{ utkast: 'Utkast', sendt: 'Sendt', godtatt: t.satt ? 'Godtatt · i kalenderen' : 'Godtatt' }[t.status]}</i>${knapp}</li>`;
+      return `<li class="ti s-${t.status}" data-flip="pc-ti-${t.id}"><div><b>${t.tale ? 'Tilbud snakket inn' : F.jobber[t.t % 12]}</b><span>${kunde(t.k)}</span>${linjer}</div><i class="a-merke${t.status === 'godtatt' ? ' ok' : ''}">${{ utkast: 'Utkast', sendt: 'Sendt', godtatt: t.satt ? 'Godtatt · i kalenderen' : 'Godtatt' }[t.status]}</i>${knapp}</li>`;
     };
     const dikt = S.diktat ? `<div class="ti-tale" aria-live="off"><p class="a-liten">Eksempel på tale</p><p data-diktat>${esc(S.diktat.tekst.slice(0, S.diktat.n))}</p></div>` : '';
     return `<div class="a-hode"><h3>Tilbud</h3><button type="button" class="b-f" data-gjor="diktat" data-k="diktat"${S.diktat ? ' disabled' : ''}>${ikon('mik')}Snakk inn tilbud</button></div>${dikt}
@@ -156,7 +156,7 @@ ${leder ? '' : `<p class="a-note">${rolleNavn(S)} ser kalenderen, men flytter ik
     const ett = (j) => `<li class="sk" data-flip="pc-sk-${j.id}"><div><p><b>${F.skjema}</b><span>${tittel(S, j)} · ${kunde(j.k)} · levert av ${f[j.h]}</span></p>
 <ul class="sk-punkter">${F.punkter.map((p) => `<li>${ikon('hake')}${p}</li>`).join('')}</ul>
 ${j.varer.length && S.deler.vare ? `<p class="sk-ekstra"><b>Materialer</b> ${j.varer.map((v) => F.varer[v]).join(', ')}</p>` : ''}${j.notat ? `<p class="sk-ekstra"><b>Notat</b> ${esc(j.notat)}</p>` : ''}</div>
-${j.skjema === 'levert' ? `<button type="button" class="b-f" data-gjor="godkjenn" data-id="${j.id}" data-k="godkjenn-${j.id}">Godkjenn</button>` : `<i class="a-merke ok">${j.regn ? 'Godkjent · ordre til Tripletex' : 'Godkjent'}</i>`}</li>`;
+${j.skjema === 'levert' && S.deler.regn ? '<p class="sk-ekstra"><b>Tripletex</b> Blir ordre i Tripletex når skjemaet er godkjent.</p>' : ''}${j.skjema === 'levert' ? `<button type="button" class="b-f" data-gjor="godkjenn" data-id="${j.id}" data-k="godkjenn-${j.id}">Godkjenn</button>` : `<i class="a-merke ok">${j.regn ? 'Godkjent · ordre til Tripletex' : 'Godkjent'}</i>`}</li>`;
     const til = levert(S), ok = S.jobber.filter((j) => j.skjema === 'godkjent' && j.d === IDAG);
     return `<div class="a-hode"><h3>Skjema</h3><p>${til.length} til godkjenning</p></div>
 ${til.length ? `<ul class="sk-liste">${til.map(ett).join('')}</ul>` : '<p class="a-tomt stor">Ingenting venter. Fullfør en jobb på telefonen, så kommer skjemaet hit.</p>'.replace('en jobb', { jobb: 'en jobb', oppdrag: 'et oppdrag', prosjekt: 'et prosjekt', serviceordre: 'en serviceordre' }[ordNokkel(S)])}
@@ -170,7 +170,7 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
     const meny = pcMeny(S), vis = meny.some((m) => m[0] === S.pc) ? S.pc : 'kal';
     const n = levert(S).length;
     const flate = vis === 'kal' ? pcKalender(S) : vis === 'tavle' ? pcTavle(S) : vis === 'kun' ? pcKunder(S) : vis === 'tilbud' ? pcTilbud(S) : vis === 'skj' ? pcSkjema(S) : pcBygges(S, vis);
-    return `<div class="a-topp">${topp(S, rolleNavn(S))}</div><div class="a-kropp"><nav class="a-meny" aria-label="Meny på kontoret">${meny.map(([id, navn, ik, kb]) => `<button type="button" data-pc="${id}" data-k="pc-${id}"${id === vis ? ' aria-current="page"' : ''}${kb ? ' class="kb"' : ''}>${ikon(kb ? 'pluss' : ik)}<span>${navn}</span>${id === 'skj' && n ? `<b class="a-tall" aria-label="${n} til godkjenning">${n}</b>` : ''}${kb ? '<small>Kan bygges</small>' : ''}</button>`).join('')}</nav>
+    return `<div class="a-topp">${topp(S, rolleNavn(S)).replace('<span class="a-rolle">', S.deler.regn && S.rolle === 'leder' ? '<span class="a-kob">Koblet til Tripletex</span><span class="a-rolle">' : '<span class="a-rolle">')}</div><div class="a-kropp"><nav class="a-meny" aria-label="Meny på kontoret">${meny.map(([id, navn, ik, kb]) => `<button type="button" data-pc="${id}" data-k="pc-${id}"${id === vis ? ' aria-current="page"' : ''}${kb ? ' class="kb"' : ''}>${ikon(kb ? 'pluss' : ik)}<span>${navn}</span>${id === 'skj' && n ? `<b class="a-tall" aria-label="${n} til godkjenning">${n}</b>` : ''}${kb ? '<small>Kan bygges</small>' : ''}</button>`).join('')}</nav>
 <div class="a-flate" data-vis="${vis}">${flate}</div></div>`;
   }
 
@@ -295,7 +295,8 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
     $('#p-send').href = 'mailto:support@ihlerdigital.no?subject=Demo&body=' + encodeURIComponent(t).replace(/%0A/g, '%0D%0A');
   }
   const alt = () => { tegnOppsett(); tegn(); };
-  const si = (t) => { statusEl.textContent = t; };
+  const varsel = $('#sim-varsel');
+  const si = (t) => { statusEl.textContent = t; varsel.textContent = t; varsel.hidden = !t; };
 
   // ---- Budet: en liten lapp som går fra den ene skjermen til den andre, så øyet kan følge den ----
   const midt = (r) => [r.left + r.width / 2, r.top + r.height / 2];
@@ -369,7 +370,7 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
   }
   function start(id, fra) {
     const j = jobb(id); if (!j || j.status !== 'plan') return;
-    j.status = 'gar';
+    j.status = 'gar'; S.sperr = Date.now() + 700; // et dobbelttrykk på Start skal ikke bli til Fullfør
     return tilKontor(j, fra, `${tittel(S, j)} er startet. Kontoret ser at den pågår.`, 'Startet');
   }
   function ferdig(id, fra) {
@@ -389,7 +390,7 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
     j.skjema = 'godkjent'; j.regn = S.deler.regn;
     if (j.h === eier(S) && S.tlf !== 'skj') { S.tlf = j.d === IDAG ? 'dag' : 'uke'; S.apen = ''; }
     tegn();
-    const m = `${FAG[S.fag].skjema} er godkjent.${j.regn ? ' Ordren er sendt til Tripletex.' : ''}`;
+    const m = `${FAG[S.fag].skjema} er godkjent.${j.regn ? ' I verktøyet går ordren nå til Tripletex.' : ''}`;
     if (j.h !== eier(S)) return si(m);
     return synk('tlf', fra, `[data-flip="t-${id}"]`, m + ` ${rolleNavn(S, 'montor')}en ser det på telefonen.`, 'Godkjent');
   }
@@ -443,7 +444,9 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
   // ---- Trykk og tastatur i de to skjermene -------------------------------------------
   let nettoppDratt = false;
   felt.addEventListener('click', (h) => {
-    const t = h.target.closest('button'); if (!t || nettoppDratt) return;
+    let t = h.target.closest('button'); if (!t || nettoppDratt) return;
+    // Tok besøkeren over midt i avspillingen, er skjermen tegnet på nytt: finn den samme knappen igjen, så trykket virker.
+    if (!t.isConnected) { t = t.dataset.k && $(`[data-k="${t.dataset.k}"]`, felt); if (!t) return; }
     const ds = t.dataset, r = t.getBoundingClientRect();
     if (ds.enhetKnapp) return visEnhet(ds.enhetKnapp);
     if (ds.pc) { S.pc = ds.pc; S.valgt = ''; return tegn(); }
@@ -452,10 +455,14 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
     if (ds.kunde) { S.kunde = +ds.kunde; return tegn(); }
     if (ds.slipp) { const [a, b] = ds.slipp.split(',').map(Number); const id = S.valgt; flytt(id, a, b); return $(`[data-k="kort-${id}"]`, pc)?.focus({ preventScroll: true }); }
     if (ds.vare) { const [id, i] = ds.vare.split(','); jobb(id).varer.push(+i); tegn(); return si(`${FAG[S.fag].varer[+i]} er ført på materiallista.`); }
-    if (t.matches('.kort[data-id]')) { S.valgt = S.valgt === ds.id ? '' : ds.id; tegn(); return si(S.valgt ? 'Velg en dag i kalenderen, eller bruk piltastene.' : ''); }
+    if (t.matches('.kort[data-id]')) {
+      const j = jobb(ds.id), slipper = S.valgt === ds.id;
+      S.valgt = slipper ? '' : ds.id; S.valgtFra = slipper ? null : { h: j.h, d: j.d, tid: j.tid }; tegn();
+      return si(slipper ? 'Sluppet.' : 'Velg en dag i kalenderen, eller flytt med piltastene. Esc angrer.');
+    }
     switch (ds.gjor) {
       case 'start': return start(ds.id, r);
-      case 'ferdig': return ferdig(ds.id, r);
+      case 'ferdig': return Date.now() < (S.sperr || 0) ? undefined : ferdig(ds.id, r);
       case 'godkjenn': return godkjenn(ds.id, r);
       case 'notat': return notat(ds.id, r);
       case 'diktat': return diktat();
@@ -466,13 +473,18 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
   });
   scene.addEventListener('change', (h) => {
     const p = h.target.dataset.punkt; if (!p) return;
-    const [id, i] = p.split(','); jobb(id).sjekk[+i] = h.target.checked ? 1 : 0; tegn();
+    const [id, i] = p.split(','), j = jobb(id); j.sjekk[+i] = h.target.checked ? 1 : 0; tegn();
+    const n = j.sjekk.filter(Boolean).length; si(n === 3 ? 'Alle tre punktene er krysset av. Nå kan dere fullføre.' : `${n} av 3 punkter er krysset av.`);
   });
   // Piltaster flytter den valgte jobben i kalenderen. Esc slipper den.
   pc.addEventListener('keydown', (h) => {
     const k = h.target.closest?.('.kort[data-id]'); if (!k) return;
     const j = jobb(k.dataset.id), pil = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[h.key];
-    if (h.key === 'Escape' && S.valgt) { S.valgt = ''; tegn(); return si('Sluppet.'); }
+    if (h.key === 'Escape' && S.valgt) {
+      const fra = S.valgtFra, flyttet = fra && (fra.h !== j.h || fra.d !== j.d);
+      if (flyttet) { Object.assign(j, fra); if (fra.h === eier(S)) { S.tlf = fra.d === IDAG ? 'dag' : 'uke'; S.apen = ''; } }
+      S.valgt = ''; S.valgtFra = null; tegn(); return si(flyttet ? 'Flyttingen er angret.' : 'Sluppet.');
+    }
     if (!pil || S.valgt !== j.id) return;
     h.preventDefault();
     let nh = j.h === null ? eier(S) : Math.max(0, Math.min(2, j.h + pil[0])), nd = j.d === null ? IDAG : j.d + pil[1];
@@ -484,7 +496,9 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
   let dra = null;
   const celleUnder = (x, y) => d.elementFromPoint(x, y)?.closest('.k-celle');
   pc.addEventListener('pointerdown', (h) => {
-    const k = h.target.closest('button.kort[data-id]'); if (!k || h.pointerType === 'touch' || h.button) return;
+    if (h.pointerType === 'touch' || h.button) return;
+    if (spiller && h.isTrusted) stopp(); // skjermen tegnes på nytt, så kortet må finnes igjen under pekeren
+    const k = d.elementFromPoint(h.clientX, h.clientY)?.closest('button.kort[data-id]'); if (!k || !pc.contains(k)) return;
     dra = { id: k.dataset.id, x: h.clientX, y: h.clientY, k, sp: null };
   });
   addEventListener('pointermove', (h) => {
@@ -531,7 +545,7 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
       S.deler[t.dataset.del] = t.checked;
       const navn = [...DELER, ...BYGGES].find((x) => x[0] === t.dataset.del)[1], ny = BYGGES.some((x) => x[0] === t.dataset.del);
       if (t.checked && S.rolle === 'leder' && { tavle: 'tavle', tilbud: 'tilbud', skjema: 'skj', post: 'post', ai: 'ai', minn: 'minn' }[t.dataset.del]) S.pc = { tavle: 'tavle', tilbud: 'tilbud', skjema: 'skj' }[t.dataset.del] || t.dataset.del;
-      si(t.checked ? (ny ? `${navn} finnes ikke ennå, men kan bygges. Den står i menyen på kontoret, merket «Kan bygges».` : `${navn} er slått på.`) : `${navn} er slått av.`);
+      si(t.checked ? (ny ? `${navn} finnes ikke ennå, men kan bygges. Den står i menyen på kontoret, merket «Kan bygges».` : t.dataset.del === 'regn' ? 'Tripletex er slått på. Godkjente skjema blir ordre i Tripletex, så dere slipper å føre to ganger.' : `${navn} er slått på.`) : `${navn} er slått av.`);
     } else return;
     if (h.isTrusted) stopp();
     alt();
@@ -624,7 +638,7 @@ ${ok.length ? `<h4 class="a-under">Godkjent i dag</h4><ul class="sk-liste">${ok.
   spillKnapp.addEventListener('click', () => (spiller ? stopp('Stoppet. Prøv selv.') : spill()));
   $('#sim-nytt').addEventListener('click', () => { stopp(); avbryt(); nullstill(); tegn(); bildetekst(0, 'Startet på nytt.'); si('Prøveutgaven er satt tilbake til start.'); });
   // Besøkeren tar over: første ekte trykk eller tast i en av skjermene stopper avspillingen.
-  for (const hva of ['pointerdown', 'keydown']) felt.addEventListener(hva, (h) => { if (spiller && h.isTrusted && !h.target.closest('#sim-spill') && h.key !== 'Tab' && h.key !== 'Shift') stopp(); }, true);
+  for (const hva of ['click', 'keydown']) felt.addEventListener(hva, (h) => { if (spiller && h.isTrusted && !h.target.closest('#sim-spill') && h.key !== 'Tab' && h.key !== 'Shift') stopp(); }, true);
   smal.addEventListener('change', tegn);
 
   rot.classList.add('prov-klar');
