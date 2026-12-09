@@ -18,6 +18,7 @@ import * as oversikt from './oversikt.js';
 import * as avvik from './avvik.js';
 import { glemBilder } from './bilder.js';
 import { glemMaler } from './data.js';
+import { glemUtboks } from './utboks.js';
 
 // Alle har «Min dag» og «Kalender» (kalenderen viser seg selv + dem admin har gitt innsyn i).
 const VISNINGER = {
@@ -119,7 +120,7 @@ async function loggUt(melding = '') {
   aktiv = null;
   document.body.classList.remove('bilmodus');
   bil.settPa(false); // neste som logger inn på samme telefon starter i vanlig visning
-  glemBilder(); glemMaler();
+  glemBilder(); glemMaler(); glemUtboks();
   for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
   visInnlogging(melding);
 }
@@ -185,7 +186,7 @@ function kobleMeny() {
     S.firma = S.oppsett.medlemskap.find((m) => m.firma_id === e.target.value) ?? S.firma;
     lukkMeny();
     for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
-    glemBilder(); glemMaler();
+    glemBilder(); glemMaler(); glemUtboks();
     await gjor(async () => { await hentMedlemmer(); await hentRegnskap(); byggMeny(); aktiv = null; await visRute(); });
   });
 }

@@ -316,3 +316,29 @@ export function kundeForslag(navn, kunder = [], grense = 0.7) {
   if (!navn) return [];
   return kunder.map((k) => ({ k, l: navnLikhet(navn, k.navn) })).filter((x) => x.l >= grense).sort((a, b) => b.l - a.l).map((x) => x.k);
 }
+
+// ---------------------------------------------------------------- linjer i skjemaet (jobb 1312)
+// Skjemaet viser én pakke (antall 1) og ett tillegg per vare. Linjer det ikke kan vise slik (to pakker, pakke med antall ≠ 1,
+// samme tillegg to ganger, varer som ikke står i prislisten lenger) er «ekstra»: de vises for seg og blir med uendret ved
+// lagring til brukeren fjerner dem selv. Ingen linje forsvinner stille.
+
+/** Fordeler tilbudets linjer: { pakkeId, antall: Map(vare_id → antall), ekstra: [linje …] } (ekstra i opprinnelig rekkefølge). */
+export function fordelLinjer(linjer = [], varer = []) {
+  const vare = new Map(varer.map((v) => [v.id, v]));
+  let pakkeId = null;
+  const antall = new Map();
+  const ekstra = [];
+  for (const l of linjer) {
+    const v = vare.get(l.vare_id);
+    if (v?.slag === 'pakke' && pakkeId === null && l.antall === 1) pakkeId = l.vare_id;
+    else if (v?.slag === 'tillegg' && !antall.has(l.vare_id) && l.antall >= 1) antall.set(l.vare_id, l.antall);
+    else ekstra.push(l);
+  }
+  return { pakkeId, antall, ekstra };
+}
+
+/** Samme linjer (vare og antall), uansett rekkefølge: da trenger ikke linjene sendes på nytt. */
+export function sammeLinjer(a = [], b = []) {
+  const nokkel = (ls) => ls.map((l) => `${l.vare_id}×${l.antall}`).sort().join('|');
+  return nokkel(a) === nokkel(b);
+}

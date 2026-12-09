@@ -7,7 +7,10 @@ import { nyttTilbud } from './tilbudskjema.js';
 import { bildeBoks } from './bilder.js';
 import { sjekklisteBoks } from './sjekkliste.js';
 import { notatBoks, lastNedKundekort, glemNotater } from './notat.js';
+import { lagreMedNett, VENT_TEKST } from './utboks.js';
 
+/** Ventende lagring av kundekortet per kunde-id: et nytt Lagre på samme kunde avbryter det gamle (eldre verdier vinner aldri). */
+const ventKunde = new Map();
 const T = { rot: null, sok: '', ferdige: false, kunde: null, liste: [] };
 
 export function nullstill() { glemNotater(); T.rot = null; T.sok = ''; T.ferdige = false; T.kunde = null; T.liste = []; }
@@ -100,23 +103,32 @@ function sjekkFelt(v) {
 function nyKunde() {
   const d = $('dialog-skjema');
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+  const venter = el('p', { klasse: 'sjekktale', role: 'status', id: 'ny-kunde-venter', hidden: true, tekst: VENT_TEKST });
+  const id = crypto.randomUUID(); // samme id ved nytt forsøk: aldri to like kunder om svaret ble borte
+  const avbryt = new AbortController();
+  d.addEventListener('close', () => avbryt.abort(), { once: true });
   const skjema = el('form', {
     novalidate: true,
     onsubmit: async (ev) => {
       ev.preventDefault();
-      const v = lesFelt(skjema);
-      const m = sjekkFelt(v);
+      const m = sjekkFelt(lesFelt(skjema));
       if (m) { feil.textContent = m; feil.hidden = false; return; }
-      const knapp = ev.submitter; knapp.disabled = true;
+      const knapp = ev.submitter; knapp.disabled = true; feil.hidden = true;
       try {
-        const { rad } = await lagreKunde(null, v);
+        // Uten nett: dialogen blir stående og lagrer selv når nettet er tilbake (med det som står i feltene da).
+        const { rad } = await lagreMedNett(() => {
+          const v = lesFelt(skjema);
+          const m2 = sjekkFelt(v);
+          if (m2) throw new Error(m2);
+          return lagreKunde(null, v, { id });
+        }, { signal: avbryt.signal, vedVent: () => { venter.hidden = false; } });
         d.close();
         melding('Kunden er lagret.');
         location.hash = `kunder/${rad.id}`;
-      } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { knapp.disabled = false; }
+      } catch (e) { if (!e.avbrutt) { feil.textContent = feiltekst(e); feil.hidden = false; } } finally { knapp.disabled = false; venter.hidden = true; }
     },
   },
-  el('div', { klasse: 'innhold' }, el('h2', { tekst: 'Ny kunde' }), ...kundeFelt(null, true), feil),
+  el('div', { klasse: 'innhold' }, el('h2', { tekst: 'Ny kunde' }), ...kundeFelt(null, true), venter, feil),
   el('div', { klasse: 'knapper' },
     el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Avbryt', onclick: () => d.close() }),
     el('button', { type: 'submit', klasse: 'knapp gul', tekst: 'Lagre' })));
@@ -144,25 +156,45 @@ async function visKunde(id, { stille = false } = {}) {
   const skriv = kanSkrive('kunder');
   const adr = fullAdresse(k);
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+  const venter = el('p', { klasse: 'sjekktale', role: 'status', id: 'kunde-venter', hidden: true, tekst: VENT_TEKST });
   const skjema = el('form', {
     klasse: 'kort kundeskjema', novalidate: true,
     oninput: () => { skjema.dataset.endret = '1'; },
     onsubmit: async (ev) => {
       ev.preventDefault();
-      const v = lesFelt(skjema);
-      const m = sjekkFelt(v);
+      const m = sjekkFelt(lesFelt(skjema));
       if (m) { feil.textContent = m; feil.hidden = false; return; }
       const knapp = ev.submitter; knapp.disabled = true; feil.hidden = true;
+      const grunnlag = T.kunde; // kunden slik vi sist hentet den (flettes mot ferskere ved 409)
+      let sendt = null; let forsok = 0;
+      ventKunde.get(id)?.abort();
+      const stopp = new AbortController();
+      ventKunde.set(id, stopp);
       try {
-        const { flettet } = await lagreKunde(T.kunde, v);
+        // Uten nett (jobb 1312): endringen lagres av seg selv når nettet er tilbake, også om brukeren har gått til en annen side.
+        const { rad, flettet } = await lagreMedNett((n) => {
+          forsok = n;
+          sendt = lesFelt(skjema);
+          const m2 = sjekkFelt(sendt);
+          if (m2) throw new Error(m2);
+          return lagreKunde(grunnlag, sendt);
+        }, { signal: stopp.signal, vedVent: () => { venter.hidden = false; } });
+        const her = skjema.isConnected && T.kunde?.id === id;
+        if (!her) { melding(`Endringen på ${rad?.navn || 'kunden'} er lagret.`); if (T.kunde?.id === id) await oppfrisk(); return; }
+        melding(flettet && !forsok ? 'Lagret (flettet med endringer fra en annen).' : 'Lagret.');
+        // Skrevet mer mens den ventet? Behold det i feltene (lagres med neste Lagre); ellers tegn kunden på nytt.
+        if (JSON.stringify(lesFelt(skjema)) !== JSON.stringify(sendt)) { if (rad) T.kunde = rad; return; }
         skjema.dataset.endret = '';
-        melding(flettet ? 'Lagret (flettet med endringer fra en annen).' : 'Lagret.');
         await visKunde(id);
-      } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { knapp.disabled = false; }
+      } catch (e) {
+        if (e.avbrutt) return; // nytt Lagre på samme kunde, utlogget eller annet firma
+        if (skjema.isConnected) { feil.textContent = feiltekst(e); feil.hidden = false; } else melding(feiltekst(e), { feil: true });
+      } finally { if (ventKunde.get(id) === stopp) ventKunde.delete(id); knapp.disabled = false; venter.hidden = true; }
     },
   },
   el('h2', { tekst: 'Kunde' }),
   ...kundeFelt(k, skriv),
+  venter,
   feil,
   skriv ? el('div', { klasse: 'handlinger' },
     el('button', { type: 'submit', klasse: 'knapp gul', tekst: 'Lagre' }),

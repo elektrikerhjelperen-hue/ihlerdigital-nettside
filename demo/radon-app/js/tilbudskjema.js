@@ -3,7 +3,7 @@
 import { $, el, vis as melding, feiltekst, bekreft, debounce, ikon } from './ui.js';
 import { SERVER } from './config.js';
 import { S, hentKunder, lagreKunde, hentPrisliste, lagreTilbud, sendTilbud, forkastTilbud } from './data.js';
-import { kr, tolkTale, isoIdag, plussDager, status as tilbudStatus, STATUS } from './tilbudlogikk.js';
+import { kr, tolkTale, isoIdag, plussDager, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer } from './tilbudlogikk.js';
 import { fullAdresse } from './tid.js';
 import { tilbudArk, arkData, pdfKnapp } from './tilbudvis.js';
 
@@ -70,8 +70,11 @@ function skjema(d, t, { kunde = null, lytt = false }) {
   let valgt = kunde ?? (t ? { id: t.kunde_id, navn: t.kunde_navn, adresse: t.kunde_adresse, postnr: t.kunde_postnr, poststed: t.kunde_poststed, telefon: t.kunde_telefon, epost: t.kunde_epost } : null);
   const pakker = v.filter((x) => x.slag === 'pakke');
   const tillegg = v.filter((x) => x.slag === 'tillegg');
-  let pakkeId = t?.linjer.find((l) => l.slag === 'pakke')?.vare_id ?? null;
-  const antall = new Map((t?.linjer ?? []).filter((l) => l.slag === 'tillegg').map((l) => [l.vare_id, l.antall]));
+  // Linjer skjemaet ikke kan vise som pakke/tillegg (to pakker, utgått vare …) blir med uendret til brukeren fjerner dem (jobb 1312).
+  const fordelt = fordelLinjer(t?.linjer ?? [], v);
+  let pakkeId = fordelt.pakkeId;
+  const antall = fordelt.antall;
+  const ekstra = fordelt.ekstra;
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
 
   // ---- tale
@@ -137,8 +140,9 @@ function skjema(d, t, { kunde = null, lytt = false }) {
   // ---- pakker og tillegg
   const pakkeBoks = el('div', { klasse: 'pakker', role: 'group', 'aria-label': 'Pakke' });
   const tilleggBoks = el('div', { klasse: 'tillegg' });
+  const ekstraBoks = el('div', { klasse: 'tillegg ekstralinjer', id: 't-ekstra' });
   const sumTekst = el('b', { id: 't-sum' });
-  const linjer = () => [...(pakkeId ? [{ vare_id: pakkeId, antall: 1 }] : []), ...tillegg.filter((x) => antall.get(x.id) > 0).map((x) => ({ vare_id: x.id, antall: antall.get(x.id) }))];
+  const linjer = () => [...(pakkeId ? [{ vare_id: pakkeId, antall: 1 }] : []), ...ekstra.map((l) => ({ vare_id: l.vare_id, antall: l.antall })), ...tillegg.filter((x) => antall.get(x.id) > 0).map((x) => ({ vare_id: x.id, antall: antall.get(x.id) }))];
   const tegnVarer = () => {
     pakkeBoks.replaceChildren(...pakker.map((p) => el('button', {
       type: 'button', 'aria-pressed': String(p.id === pakkeId), 'data-vare': p.navn,
@@ -154,7 +158,21 @@ function skjema(d, t, { kunde = null, lytt = false }) {
           el('span', { tekst: String(n) }),
           el('button', { type: 'button', 'aria-label': `Flere ${x.navn}`, onclick: () => sett(n + 1) }, ikon('pluss'))));
     }));
-    const sum = linjer().reduce((s, l) => s + l.antall * (v.find((x) => x.id === l.vare_id)?.pris_ore ?? 0), 0);
+    ekstraBoks.replaceChildren(...(ekstra.length ? [
+      el('label', { tekst: 'Andre linjer i tilbudet' }),
+      el('p', { klasse: 'muted liten', tekst: 'Disse blir med som de er. Fjern dem du ikke vil ha.' }),
+      ...ekstra.map((l) => {
+        const x = v.find((y) => y.id === l.vare_id);
+        const navn = x?.navn ?? l.navn ?? 'Ukjent vare';
+        return el('div', { klasse: 'tilleggrad valgt', 'data-ekstra': navn },
+          el('div', { klasse: 'hvem' }, el('b', { tekst: `${l.antall} × ${navn}` }),
+            el('span', { klasse: 'muted', tekst: x ? kr(x.pris_ore) : `${kr(l.pris_ore ?? 0)} · ikke i prislisten lenger` })),
+          el('button', { type: 'button', klasse: 'knapp lys liten', 'aria-label': `Fjern ${navn}`, tekst: 'Fjern', onclick: () => { ekstra.splice(ekstra.indexOf(l), 1); tegnVarer(); } }));
+      })] : []));
+    ekstraBoks.hidden = !ekstra.length;
+    const pris = (l) => v.find((x) => x.id === l.vare_id)?.pris_ore ?? l.pris_ore ?? 0; // utgått vare: prisen i tilbudet
+    const sum = [...(pakkeId ? [{ vare_id: pakkeId, antall: 1 }] : []), ...ekstra, ...tillegg.filter((x) => antall.get(x.id) > 0).map((x) => ({ vare_id: x.id, antall: antall.get(x.id) }))]
+      .reduce((s, l) => s + l.antall * pris(l), 0);
     sumTekst.textContent = kr(sum);
     const fh = d.querySelector('#t-forhandsvis');
     if (fh) fh.textContent = sum ? `Forhåndsvis · ${kr(sum)}` : 'Forhåndsvis';
@@ -203,7 +221,12 @@ function skjema(d, t, { kunde = null, lytt = false }) {
     // Bare det som er endret.
     const endret = {};
     if (alle.kunde_id !== t.kunde_id) endret.kunde_id = alle.kunde_id;
-    if (JSON.stringify(alle.linjer) !== JSON.stringify(t.linjer.map((x) => ({ vare_id: x.vare_id, antall: x.antall })))) endret.linjer = alle.linjer;
+    if (!sammeLinjer(alle.linjer, t.linjer)) {
+      // Linjene sendes på nytt (prises fra prislisten): en vare som er tatt ut av prislisten kan ikke være med.
+      const borte = ekstra.find((l) => !v.some((x) => x.id === l.vare_id));
+      if (borte) throw new Error(`«${borte.navn ?? 'En vare'}» står ikke i prislisten lenger. Fjern linjen under «Andre linjer i tilbudet» først.`);
+      endret.linjer = alle.linjer;
+    }
     if (alle.notat !== t.notat) endret.notat = alle.notat;
     if (alle.gyldig_til !== t.gyldig_til) endret.gyldig_til = alle.gyldig_til;
     return Object.keys(endret).length ? lagreTilbud(t, endret) : t;
@@ -230,6 +253,7 @@ function skjema(d, t, { kunde = null, lytt = false }) {
     kundeBoks,
     pakker.length ? el('label', { tekst: 'Pakke' }) : '', pakkeBoks,
     tillegg.length ? el('label', { tekst: 'Tillegg' }) : '', tilleggBoks,
+    ekstraBoks,
     !v.length ? el('p', { klasse: 'varsel', tekst: 'Prislisten er tom.' }) : '',
     el('div', { klasse: 'to-felt' },
       el('div', {}, el('label', { for: 't-gyldig', tekst: 'Gyldig til' }), gyldig),

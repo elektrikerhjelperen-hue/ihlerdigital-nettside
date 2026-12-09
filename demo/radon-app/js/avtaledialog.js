@@ -7,6 +7,7 @@ import { bildeBoks, kanTaBilde } from './bilder.js';
 import { skjemaBoks } from './skjema.js';
 import { tripletexKnapp } from './regnskap.js';
 import { S, erUtforer, kanSkrive, erPlanlegger, kanPlanlegge, planbare, medlem, visningsnavn, hentKunder, lagreKunde, hentAvtaler, lagreAvtale, slettAvtale, Dobbeltbooking, tilbudIKalender } from './data.js';
+import { lagreMedNett, VENT_TEKST } from './utboks.js';
 
 const VARIGHETER = [15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480];
 
@@ -20,15 +21,15 @@ export function konfliktTekst(montorId, annen) {
 /**
  * Lagrer og spør ved dobbeltbooking («Lagre likevel»). Gir lagret avtale, eller null hvis brukeren avbrøt.
  */
-export async function lagreMedSjekk(gammel, felt) {
+export async function lagreMedSjekk(gammel, felt, { id = null } = {}) {
   try {
-    return await lagreAvtale(gammel, felt);
+    return await lagreAvtale(gammel, felt, { id });
   } catch (e) {
     if (!(e instanceof Dobbeltbooking)) throw e;
     const montor = felt.montor_id ?? gammel?.montor_id;
     const ja = await bekreft('Dobbeltbooking', konfliktTekst(montor, e.annen), 'Lagre likevel', 'Avbryt');
     if (!ja) return null;
-    return lagreAvtale(gammel, felt, { tillat: true });
+    return lagreAvtale(gammel, felt, { tillat: true, id });
   }
 }
 
@@ -58,6 +59,9 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
     const montor = el('select', { id: 'a-montor', required: true, disabled: !skriv });
     const notat = el('textarea', { id: 'a-notat', maxlength: 2000, rows: 2, disabled: !skriv, verdi: avtale?.notat ?? forslag.notat ?? '' });
     const varsel = el('div', { klasse: 'varsel', role: 'alert', hidden: true });
+    const venter = el('p', { klasse: 'sjekktale', role: 'status', id: 'avtale-venter', hidden: true, tekst: VENT_TEKST });
+    const avbryt = new AbortController();
+    const nyKundeId = crypto.randomUUID(); const nyAvtaleId = crypto.randomUUID();
     const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
 
     const fyllVarighet = (min) => {
@@ -203,27 +207,34 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
         const lagreKnapp = ev.submitter ?? skjema.querySelector('[type=submit]');
         lagreKnapp.disabled = true;
         try {
-          if (!kunde && nyKunde) {
-            const v = (id) => d.querySelector(id)?.value.trim() ?? '';
-            const { rad } = await lagreKunde(null, { navn: v('#nk-navn'), adresse: v('#nk-adresse'), postnr: v('#nk-postnr'), poststed: v('#nk-poststed'), telefon: v('#nk-telefon') });
-            kunde = rad; nyKunde = null; tegnKunde();
-          }
-          const alle = {
-            kunde_id: kunde.id, type, montor_id: montor.value, start: s,
-            slutt: new Date(s.getTime() + Number(varighet.value) * 60000), notat: notat.value,
-          };
-          // Endring: send bare feltene som er endret, så en annens samtidige endring i andre felt ikke overskrives.
-          const lik = (a, b) => (a instanceof Date ? a.getTime() === b?.getTime?.() : a === b);
-          const felt = avtale ? Object.fromEntries(Object.entries(alle).filter(([k, v]) => !lik(v, avtale[k] ?? (k === 'notat' ? '' : avtale[k])))) : alle;
-          if (avtale && !Object.keys(felt).length) { d.close(); return; }
-          const lagret = await lagreMedSjekk(avtale, felt);
+          // Uten nett (jobb 1312): dialogen blir stående og lagrer selv når nettet er tilbake. Faste id-er, så et forsøk der
+          // bare svaret ble borte ikke gir to kunder/avtaler. Lukkes dialogen (Avbryt), lagres ingenting.
+          const svar = await lagreMedNett(async () => {
+            if (!kunde && nyKunde) {
+              const v = (id) => d.querySelector(id)?.value.trim() ?? '';
+              const { rad } = await lagreKunde(null, { navn: v('#nk-navn'), adresse: v('#nk-adresse'), postnr: v('#nk-postnr'), poststed: v('#nk-poststed'), telefon: v('#nk-telefon') }, { id: nyKundeId });
+              kunde = rad; nyKunde = null; tegnKunde();
+            }
+            const st = beregnStart() ?? s; // dag/tid kan være endret mens den ventet på nett
+            const alle = {
+              kunde_id: kunde.id, type, montor_id: montor.value, start: st,
+              slutt: new Date(st.getTime() + Number(varighet.value) * 60000), notat: notat.value,
+            };
+            // Endring: send bare feltene som er endret, så en annens samtidige endring i andre felt ikke overskrives.
+            const lik = (a, b) => (a instanceof Date ? a.getTime() === b?.getTime?.() : a === b);
+            const felt = avtale ? Object.fromEntries(Object.entries(alle).filter(([k, v]) => !lik(v, avtale[k] ?? (k === 'notat' ? '' : avtale[k])))) : alle;
+            if (avtale && !Object.keys(felt).length) return { ingen: true };
+            return { lagret: await lagreMedSjekk(avtale, felt, { id: nyAvtaleId }) };
+          }, { signal: avbryt.signal, vedVent: () => { venter.hidden = false; } });
+          if (svar.ingen) { d.close(); return; }
+          const { lagret } = svar;
           if (!lagret) return;
           resultat = { lagret };
           d.close();
           vis(avtale ? 'Avtalen er endret.' : 'Avtalen er satt opp.');
         } catch (e) {
-          feil.textContent = feiltekst(e); feil.hidden = false;
-        } finally { lagreKnapp.disabled = false; }
+          if (!e.avbrutt) { feil.textContent = feiltekst(e); feil.hidden = false; }
+        } finally { lagreKnapp.disabled = false; venter.hidden = true; }
       },
     },
     el('div', { klasse: 'innhold' },
@@ -242,11 +253,11 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
         el('div', {}, el('label', { for: 'a-varighet', tekst: 'Varighet' }), varighet),
         el('div', {}, el('label', { for: 'a-montor', tekst: 'Hvem' }), montor)),
       el('label', { for: 'a-notat', tekst: 'Notat' }), notat,
-      feil, slett),
+      venter, feil, slett),
     knapper);
 
     d.replaceChildren(skjema);
-    d.addEventListener('close', () => ferdigLos(resultat), { once: true });
+    d.addEventListener('close', () => { avbryt.abort(); ferdigLos(resultat); }, { once: true });
     d.showModal();
     sjekkKonflikt();
     if (!avtale && !kunde) setTimeout(() => d.querySelector('#a-kunde')?.focus(), 30);

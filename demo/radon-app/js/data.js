@@ -92,10 +92,17 @@ export async function hentKunde(id) {
  * Har en annen endret kunden i mellomtiden (409), flettes det per felt: andres endringer i andre felt beholdes,
  * våre endringer vinner i felt begge har endret (nyeste vinner). Gir { rad, flettet }.
  */
-export async function lagreKunde(grunnlag, verdier) {
+export async function lagreKunde(grunnlag, verdier, { id = null } = {}) {
   if (!grunnlag) {
-    const [rad] = await rpc('lagre_kunde', { p_firma: F(), p_id: crypto.randomUUID(), p_felt: verdier, p_versjon: null });
-    return { rad, flettet: false };
+    // id = fast id for nytt forsøk etter nettbrudd (utboks.js): kom forrige forsøk fram selv om svaret ble borte, er kunden der alt.
+    try {
+      const [rad] = await rpc('lagre_kunde', { p_firma: F(), p_id: id ?? crypto.randomUUID(), p_felt: verdier, p_versjon: null });
+      return { rad, flettet: false };
+    } catch (e) {
+      const fins = id && !(e instanceof ApiFeil && e.kode === 'nett') ? await hentKunde(id).catch(() => null) : null;
+      if (fins) return { rad: fins, flettet: false };
+      throw e;
+    }
   }
   const { ny, felt } = brukEndringer(grunnlag, verdier);
   if (!felt.length) return { rad: grunnlag, flettet: false };
@@ -155,9 +162,10 @@ export async function hentAvtale(id) {
   return a ? medDatoer(a) : null;
 }
 
-export async function lagreAvtale(gammel, felt, { tillat = false, forsok = 0 } = {}) {
+export async function lagreAvtale(gammel, felt, { tillat = false, forsok = 0, id = null } = {}) {
+  // id = fast id for ny avtale som prøves på nytt etter nettbrudd (utboks.js), så den ikke lages to ganger.
   const send = (versjon) => rpc('lagre_avtale', {
-    p_firma: F(), p_id: gammel?.id ?? crypto.randomUUID(), p_felt: tilServer(felt), p_versjon: versjon, p_tillat_konflikt: tillat,
+    p_firma: F(), p_id: gammel?.id ?? id ?? crypto.randomUUID(), p_felt: tilServer(felt), p_versjon: versjon, p_tillat_konflikt: tillat,
   });
   try {
     const [rad] = await send(gammel?.versjon ?? null);
@@ -171,6 +179,10 @@ export async function lagreAvtale(gammel, felt, { tillat = false, forsok = 0 } =
       const fersk = await hentAvtale(gammel.id);
       if (!fersk) throw e;
       return lagreAvtale(fersk, felt, { tillat, forsok: forsok + 1 });
+    }
+    if (!gammel && id && !(e instanceof ApiFeil && e.kode === 'nett')) {
+      const fins = await hentAvtale(id).catch(() => null);
+      if (fins) return fins; // forrige forsøk kom fram, bare svaret ble borte
     }
     throw e;
   }
