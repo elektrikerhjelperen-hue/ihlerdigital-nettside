@@ -321,9 +321,9 @@ export function aapneSkjema(id) {
   const punkter = (u.punkter ?? []).map((p, i) => punktVisning(u, p, i + 1));
   const handling = el('div', { klasse: 'knapper' });
   if (kanGodkjenne(u)) {
-    const merknad = el('textarea', { id: 's-merknad', placeholder: a ? 'Merknad til godkjenningen (valgfritt), f.eks. hva som er gjort med avviket' : 'Merknad (valgfritt)', maxlength: '1000' });
+    const merknad = el('textarea', { id: 's-merknad', placeholder: 'Merknad (valgfritt)', maxlength: '1000' });
     handling.append(el('label', { for: 's-merknad', tekst: 'Merknad' }), merknad,
-      el('button', { type: 'button', klasse: 'hoved', 'data-test': 'godkjenn', tekst: a ? `Godkjenn med ${flertall(a, 'avvik', 'avvik')}` : 'Godkjenn', onclick: async (e) => {
+      el('button', { type: 'button', klasse: 'hoved', 'data-test': 'godkjenn', tekst: a ? `Godkjenn med ${flertall(a, 'avvik', 'avvik')}` : 'Godkjenn skjemaet', onclick: async (e) => {
         e.target.disabled = true;
         try {
           await godkjenn(u, merknad.value.trim());
