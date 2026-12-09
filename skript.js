@@ -1,62 +1,17 @@
-// Ihler Digital – eget, lokalt skript (jobb 1463). Ingen sporing, ingen informasjonskapsler, ingenting hentes utenfra.
-// Siden virker uten dette: all tekst står i HTML, miniutgaven av verktøyet styres av CSS, og lederne står tent.
+// Ihler Digital – eget, lokalt skript (jobb 1463, lagt om i jobb 1471). Ingen sporing, ingen informasjonskapsler, ingenting hentes utenfra.
+// Siden virker uten dette: all tekst står i HTML, og miniutgaven av verktøyet styres av CSS.
 (() => {
-  const d = document, rot = d.documentElement;
+  const d = document;
   const $ = (s, e = d) => e.querySelector(s), $$ = (s, e = d) => [...e.querySelectorAll(s)];
   const rolig = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // ---- 1. Lederne får strøm etter hvert som man ruller -------------------------
-  // «Fronten» ligger 62 % ned på skjermen (og går helt til bunnen på slutten av siden). Over fronten er lederne tent.
-  const led = $$('.led, .f-klemme'), gren = $$('.gren, .akse, .tapp');
-  let geo = [], gg = [], maal = 0, naa = 0, ramme = 0, H = 0;
-  function maalOpp() {
-    const y0 = scrollY, logo = $('.topp .logo img');
-    const periode = parseFloat(getComputedStyle(rot).getPropertyValue('--p')) * 28 / 13;
-    const start = logo ? logo.getBoundingClientRect().top + y0 + logo.offsetHeight * 4 / 64 : 0;
-    geo = led.map((e) => {
-      const r = e.getBoundingClientRect();
-      let topp = r.top + y0, bunn = r.bottom + y0;
-      if (e.matches('.topp')) topp = start;
-      if (e.matches('.f-klemme')) {
-        const s = $$('.sving', e).find((x) => x.getBoundingClientRect().height);
-        if (s) bunn = s.getBoundingClientRect().top + y0;
-        topp = bunn - innerHeight * 4;
-      }
-      // De gule og grønne feltene skal fortsette i takt fra logoen og ned, også over skjøtene mellom delene.
-      const m = (((topp - start) % periode) + periode) % periode;
-      e.style.setProperty('--fase', (-m).toFixed(2) + 'px');
-      return [e, topp, bunn, -1];
-    });
-    gg = gren.map((e) => [e, e.getBoundingClientRect().top + y0]);
-    H = rot.scrollHeight;
-  }
-  function front() {
-    const vh = innerHeight, rest = H - vh - scrollY;
-    return rest < vh * 0.38 ? scrollY + vh - Math.max(0, rest) : scrollY + vh * 0.62;
-  }
-  function tegn() {
-    ramme = 0;
-    naa += (maal - naa) * 0.28;
-    if (Math.abs(maal - naa) < 0.5) naa = maal;
-    for (const g of geo) {
-      const u = Math.round(Math.max(0, Math.min(g[2] - g[1], g[2] - naa)));
-      if (g[3] === u) continue;
-      g[3] = u;
-      g[0].style.setProperty('--ulyst', u + 'px');
-      if (g[0].matches('.f-klemme')) g[0].classList.toggle('pa', u === 0);
-    }
-    for (const [e, y] of gg) e.classList.toggle('pa', naa >= y + 8);
-    if (naa !== maal) ramme = requestAnimationFrame(tegn);
-  }
-  const rull = () => { maal = front(); if (!ramme) ramme = requestAnimationFrame(tegn); };
-  if (!rolig && led.length) {
-    const paaNytt = () => { maalOpp(); rull(); };
-    maalOpp(); naa = maal = front(); tegn();
-    addEventListener('scroll', rull, { passive: true });
-    addEventListener('resize', paaNytt);
-    addEventListener('load', paaNytt);
-    if (d.fonts) d.fonts.ready.then(paaNytt);
-    if ('ResizeObserver' in window) new ResizeObserver(paaNytt).observe(d.body);
+  // ---- 1. Delene trer rolig fram etter hvert som man ruller ----------------------
+  // Bare det som ligger under skjermkanten når siden åpnes, får vente. Det som alt er synlig, røres ikke.
+  if (!rolig && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((treff) => treff.forEach((t) => {
+      if (t.isIntersecting || t.boundingClientRect.top < 0) { t.target.classList.remove('venter'); io.unobserve(t.target); }
+    }), { rootMargin: '0px 0px -8% 0px' });
+    for (const e of $$('.vis, .merke')) if (e.getBoundingClientRect().top > innerHeight) { e.classList.add('venter'); io.observe(e); }
   }
 
   // ---- 2. Miniutgaven av verktøyet ----------------------------------------------
@@ -85,6 +40,8 @@
       }
     });
     skap.addEventListener('pointerdown', () => { rort = true; stopp(); });
+    // Tastatur: runden stopper også når noe i miniutgaven får fokus, så ingenting bytter under den som tabber.
+    skap.addEventListener('focusin', () => { rort = true; stopp(); });
     const velg = (id) => { const r = $('#f-' + id); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); };
     if (!rolig && 'IntersectionObserver' in window) {
       const io = new IntersectionObserver(([p]) => {

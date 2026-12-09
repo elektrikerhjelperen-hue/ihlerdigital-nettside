@@ -1,10 +1,10 @@
-// Miniutgaven av verktøyet på forsiden (jobb 1463). Virker uten skript: radioknapper, avkrysningsbokser og :has() i CSS.
+// Miniutgaven av verktøyet på forsiden (jobb 1463; lerret, nøytrale brytere og oppsett-felt fra jobb 1471). Virker uten skript: radioknapper, avkrysningsbokser og :has() i CSS.
 // Firmaene er oppdiktet (sjekket mot Enhetsregisteret 9.12.2026: ingen med akkurat disse navnene).
 export const FIRMA = [
-  { id: 'std', navn: 'Standard', fag: 'startpakken', vis: 'Ditt Firma', ord: 'Jobb', flere: 'jobber', jobb: 'Montering', skjema: 'Sjekk&shy;liste', egen: '' },
-  { id: 'ror', navn: 'Muffe &amp; Bend', fag: 'rørlegger', vis: 'Muffe &amp; Bend', ord: 'Oppdrag', flere: 'oppdrag', jobb: 'Bytte bereder', skjema: 'Trykk&shy;prøving', egen: 'Vaktliste' },
-  { id: 'tre', navn: 'Vinkel &amp; Vater', fag: 'tømrer', vis: 'Vinkel &amp; Vater', ord: 'Prosjekt', flere: 'prosjekter', jobb: 'Ny terrasse', skjema: 'Våtroms&shy;kontroll', egen: 'Kappliste' },
-  { id: 'luft', navn: 'Lunt &amp; Luftig', fag: 'ventilasjon', vis: 'Lunt &amp; Luftig', ord: 'Serviceordre', flere: 'serviceordrer', jobb: 'Årsservice varmepumpe', skjema: 'Service&shy;rapport', egen: 'Service&shy;avtaler' },
+  { id: 'std', farge: '#2c5d9e', navn: 'Standard', fag: 'startpakken', vis: 'Ditt Firma', ord: 'Jobb', flere: 'jobber', jobb: 'Montering', skjema: 'Sjekk&shy;liste', egen: '' },
+  { id: 'ror', farge: '#0b6b74', navn: 'Muffe &amp; Bend', fag: 'rørlegger', vis: 'Muffe &amp; Bend', ord: 'Oppdrag', flere: 'oppdrag', jobb: 'Bytte bereder', skjema: 'Trykk&shy;prøving', egen: 'Vaktliste' },
+  { id: 'tre', farge: '#2e6a3b', navn: 'Vinkel &amp; Vater', fag: 'tømrer', vis: 'Vinkel &amp; Vater', ord: 'Prosjekt', flere: 'prosjekter', jobb: 'Ny terrasse', skjema: 'Våtroms&shy;kontroll', egen: 'Kappliste' },
+  { id: 'luft', farge: '#74c4f2', navn: 'Lunt &amp; Luftig', fag: 'ventilasjon', vis: 'Lunt &amp; Luftig', ord: 'Serviceordre', flere: 'serviceordrer', jobb: 'Årsservice varmepumpe', skjema: 'Service&shy;rapport', egen: 'Service&shy;avtaler' },
 ];
 export const MODULER = [['kal', 'Kalender'], ['kun', 'Kunder'], ['til', 'Tilbud'], ['skj', 'Skjema'], ['ai', 'AI'], ['pos', 'E-post']];
 const PAA = ['kal', 'kun', 'til', 'skj'];
@@ -29,6 +29,7 @@ export const MINI = `${IKONER}<fieldset class="bytt"><legend class="etikett">Byt
 ${FIRMA.map((x, n) => `<input type="radio" name="firma" id="f-${x.id}"${n ? '' : ' checked'}><label for="f-${x.id}"><b>${x.navn}</b><small>${x.fag}</small></label>`).join('\n')}
 </div></fieldset>
 <div class="vt-felt">
+<p class="etikett vt-fane"><span><i aria-hidden="true"></i>${hver('vis')}</span><span>Miniutgave</span></p>
 <div class="vt" role="group" aria-label="Miniutgave av verktøyet, med eksempeldata">
 <div class="vt-topp"><span class="vt-logo"><span data-f="std">DF</span>${FIRMA.slice(1).map((x) => `<svg data-f="${x.id}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${x.id}"/></svg>`).join('')}</span><b>${hver('vis')}</b><span class="vt-rolle"><span data-r="leder">Leder</span><span data-r="larling">Lærling</span></span></div>
 <div class="vt-kropp">
@@ -47,13 +48,24 @@ ${flis('egen', 'egen', 'Egen', hver('egen'))}
 <div class="vt-meny"><span class="vt-aktiv">${i('dag')}Min dag</span><span class="m-kal">${i('kal')}Kalender</span><span class="m-kun">${i('kun')}Kunder</span><span class="m-til">${i('til')}Tilbud</span><span class="m-skj">${i('skj')}Skjema</span><span class="m-pos">${i('pos')}Innboks</span></div>
 </div>
 <div class="vt-styring">
-<fieldset class="kurser"><legend class="etikett">Slå deler av og på</legend><div>
+<fieldset class="deler"><legend class="etikett">Slå deler av og på</legend><div>
 ${MODULER.map(([id, navn]) => `<label class="bryter"><input type="checkbox" role="switch" id="m-${id}"${PAA.includes(id) ? ' checked' : ''}><i aria-hidden="true"></i><span>${navn}</span></label>`).join('\n')}
 </div></fieldset>
 <fieldset class="rolle"><legend class="etikett">Vis som</legend><div>
 <input type="radio" name="rolle" id="r-leder" checked><label for="r-leder">Leder</label>
 <input type="radio" name="rolle" id="r-larling"><label for="r-larling">Lærling</label>
 </div></fieldset>
+</div>
+<div class="oppsett">
+<p class="etikett">Oppsettet bak</p>
+<dl>
+<div><dt>firma</dt><dd>${hver('vis')}</dd></div>
+<div><dt>farge</dt><dd><i aria-hidden="true"></i>${hver('farge')}</dd></div>
+<div><dt>ord</dt><dd>${hver('ord', (s) => s.toLowerCase())}</dd></div>
+<div><dt>skjema</dt><dd>${hver('skjema', (s) => s.replace(/&shy;/g, '').toLowerCase())}</dd></div>
+<div><dt>deler</dt><dd>${MODULER.map(([id, navn]) => `<span class="d d-${id}">${navn.toLowerCase()}</span>`).join('')}<span class="d d-egen">${hver('egen', (s) => s.replace(/&shy;/g, '').toLowerCase())}</span><span class="d d-ingen">ingen</span></dd></div>
+<div><dt>rolle</dt><dd><span data-r="leder">leder</span><span data-r="larling">lærling</span></dd></div>
+</dl>
 <p class="etikett vt-merknad">Eksempel. Firmaene er oppdiktet.</p>
 </div>
 </div>`;
@@ -62,7 +74,8 @@ ${MODULER.map(([id, navn]) => `<label class="bryter"><input type="checkbox" role
 const S = '.f-skredder';
 // Uten :has() (eldre nettlesere) vises Standard som leder, fast. Med :has() styrer radioknappene og bryterne.
 export const MINI_CSS = [
-  `[data-f]:not([data-f=std]),[data-r=larling]{display:none}`,
+  `${S}{--f:${FIRMA[0].farge}}`,
+  `[data-f]:not([data-f=std]),[data-r=larling],.d-ingen{display:none}`,
   `@supports selector(:has(*)){`,
   `${S}:has(#f-std:not(:checked)) [data-f=std],${S}:has(#r-larling:checked) [data-r=leder]{display:none}`,
   FIRMA.slice(1).map((x) => `${S}:has(#f-${x.id}:checked) [data-f=${x.id}]`).join(',') + `,${S}:has(#r-larling:checked) [data-r=larling]{display:revert}`,
@@ -70,5 +83,10 @@ export const MINI_CSS = [
   // Ingenting å vise: alle brytere av, eller lærling med bare deler lærlingen ikke ser.
   `${S}:not(:has(.bryter input:checked)) .m-egen,${S}:has(#r-larling:checked):not(:has(:is(#m-kal,#m-skj,#m-ai):checked)) .m-egen{display:none}`,
   `${S}:not(:has(.bryter input:checked)) .vt-tom,${S}:has(#r-larling:checked):not(:has(:is(#m-kal,#m-skj,#m-ai):checked)) .vt-tom{display:block}`,
+  // Firmafargen og oppsett-feltet (delene som er slått på, uavhengig av rolle).
+  FIRMA.slice(1).map((x) => `${S}:has(#f-${x.id}:checked){--f:${x.farge}}`).join(''),
+  MODULER.map(([id]) => `${S}:has(#m-${id}:not(:checked)) .d-${id}`).join(',') + `{display:none}`,
+  `${S}:not(:has(.bryter input:checked)) .d-ingen{display:inline-block}`,
+  `${S}:not(:has(.bryter input:checked)) .d-egen{display:none}`,
   `}`,
 ].join('\n');
