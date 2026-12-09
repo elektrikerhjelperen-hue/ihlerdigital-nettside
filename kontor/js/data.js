@@ -12,16 +12,18 @@ const KOLONNER = {
   kunde: 'id,navn,adresse,telefon,epost,notater,data,versjon,slettet_tid,endret_tid',
   oppgave: 'id,kunde_id,tekst,ferdig,data,versjon,slettet_tid,endret_tid',
   oppgave_tildeling: 'oppgave_id,medlem_id,status,status_tid,tildelt_tid,frigjort_fra,frigjort_tid,frigjort_sett_tid,versjon,endret_tid',
-  bilde: 'id,kunde_id,fil_sti,storrelse,sjekksum,miniatyr_sti,tatt_tid,data,versjon,slettet_tid,endret_tid',
+  bilde: 'id,kunde_id,mappe_id,fil_sti,storrelse,sjekksum,miniatyr_sti,tatt_tid,data,versjon,slettet_tid,endret_tid',
+  // Jobb 1192: bildemappene (navn og mappe i mappe), bare til å gruppere kundens bilder.
+  mappe: 'id,kunde_id,overmappe_id,navn,versjon,slettet_tid,endret_tid',
   sjekkliste_mal: 'id,navn,beskrivelse,punkter,startmal,laget_av,laget_tid,versjon,slettet_tid,endret_tid',
   sjekkliste_utfylling: 'id,mal_id,tittel,punkter,kunde_id,sted,oppgave_id,status,krever_godkjenning,levert_av,levert_tid,godkjent_av,godkjent_tid,godkjent_merknad,laget_av,laget_tid,versjon,slettet_tid,endret_tid',
   sjekkliste_svar: 'utfylling_id,punkt_id,svar,kommentar,bilder,svart_av,enhet_tid,versjon,endret_tid',
 };
-const NOKKEL = { kunde: 'id', oppgave: 'id', oppgave_tildeling: 'oppgave_id', bilde: 'id', sjekkliste_mal: 'id', sjekkliste_utfylling: 'id', sjekkliste_svar: 'utfylling_id,punkt_id' };
+const NOKKEL = { kunde: 'id', oppgave: 'id', oppgave_tildeling: 'oppgave_id', bilde: 'id', mappe: 'id', sjekkliste_mal: 'id', sjekkliste_utfylling: 'id', sjekkliste_svar: 'utfylling_id,punkt_id' };
 const radNokkel = (tabell, r) => (tabell === 'sjekkliste_svar' ? `${r.utfylling_id}/${r.punkt_id}` : r[NOKKEL[tabell]]);
 // Ekstra filter per tabell: bare kundens egne bilder (ikke rommenes).
 const FILTER = { bilde: '&kunde_id=not.is.null' };
-const HAR_SLETTET = new Set(['kunde', 'oppgave', 'bilde', 'sjekkliste_mal', 'sjekkliste_utfylling']);
+const HAR_SLETTET = new Set(['kunde', 'oppgave', 'bilde', 'mappe', 'sjekkliste_mal', 'sjekkliste_utfylling']);
 export const ANGRE_DAGER = 30;
 export const HENT_HVERT_MS = 15_000; // K2: endringer fra montørene vises innen 60 s
 
@@ -35,6 +37,7 @@ export const lager = {
   oppgaver: new Map(),
   tildeling: new Map(), // oppgave_id → rad
   bilder: new Map(), // bilde-id → rad (bare kundens bilder)
+  mapper: new Map(), // mappe-id → rad (bildemappene, jobb 1192)
   maler: new Map(), // sjekkliste_mal
   utfyllinger: new Map(), // sjekkliste_utfylling
   svar: new Map(), // «utfylling/punkt» → sjekkliste_svar
@@ -54,7 +57,7 @@ function varsle() { for (const fn of lyttere) { try { fn(); } catch (e) { consol
 export function tom() {
   lager.bedrift = null; lager.tilgang = null; lager.kanEndre = false; lager.kanSlette = false; lager.erInstallator = false;
   lager.kunder.clear(); lager.oppgaver.clear(); lager.tildeling.clear(); lager.medlemmer = []; lager.markor = {}; lager.harHentet = false;
-  lager.bilder.clear(); lager.maler.clear(); lager.utfyllinger.clear(); lager.svar.clear(); lager.navn.clear(); lager.epostNavn.clear(); lager.nivaa = {};
+  lager.bilder.clear(); lager.mapper.clear(); lager.maler.clear(); lager.utfyllinger.clear(); lager.svar.clear(); lager.navn.clear(); lager.epostNavn.clear(); lager.nivaa = {};
 }
 
 // ---------------------------------------------------------------- tilgang (K5)
@@ -107,7 +110,7 @@ export async function velgBedrift(m) {
 // ---------------------------------------------------------------- henting
 
 const KART = {
-  kunde: () => lager.kunder, oppgave: () => lager.oppgaver, oppgave_tildeling: () => lager.tildeling, bilde: () => lager.bilder,
+  kunde: () => lager.kunder, oppgave: () => lager.oppgaver, oppgave_tildeling: () => lager.tildeling, bilde: () => lager.bilder, mappe: () => lager.mapper,
   sjekkliste_mal: () => lager.maler, sjekkliste_utfylling: () => lager.utfyllinger, sjekkliste_svar: () => lager.svar,
 };
 function bruk(tabell, rad) {
@@ -197,7 +200,10 @@ export function hentEndringer({ medlemmer = false } = {}) {
     endret = (await hentTabell('kunde', forste)) || endret;
     endret = (await hentTabell('oppgave', forste)) || endret;
     endret = (await hentTabell('oppgave_tildeling', forste)) || endret;
-    if (harNivaa('bilder', 'se')) endret = (await hentValgfri('bilde', forste)) || endret;
+    if (harNivaa('bilder', 'se')) {
+      endret = (await hentValgfri('mappe', forste)) || endret;
+      endret = (await hentValgfri('bilde', forste)) || endret;
+    }
     if (harNivaa('kontroller', 'se')) {
       if (forste || medlemmer) endret = (await hentNavn()) || endret;
       for (const t of ['sjekkliste_mal', 'sjekkliste_utfylling', 'sjekkliste_svar']) endret = (await hentValgfri(t, forste)) || endret;
@@ -337,6 +343,24 @@ export async function nyKunde({ navn, adresse = '', telefon = '', epost = '', no
     navn: navn.trim(), adresse, telefon, epost, notater,
     data: { opprettet: sekunder(new Date()) },
   });
+}
+
+/**
+ * Ny kunde med fast id (fra Tripletex, jobb 1191: samme id som appene lager). Finnes id-en fra før (også slettet), lages ingen ny.
+ * Gir { rad, laget }.
+ */
+export async function nyKundeMedId(id, { navn, adresse = '', telefon = '', epost = '' }) {
+  const har = lager.kunder.get(id) ?? await hentEn('kunde', id);
+  if (har) { if (bruk('kunde', har)) varsle(); return { rad: har, laget: false }; }
+  const svar = await kall('POST', `/rest/v1/kunde?on_conflict=id&select=${KOLONNER.kunde}`, {
+    kropp: { id, bedrift_id: lager.bedrift.id, versjon: 1, slettet_tid: null, navn: String(navn).trim(), adresse, telefon, epost, notater: '',
+      data: { opprettet: sekunder(new Date()) } },
+    // Kom en annen (appen) først med samme id, lages ingenting (tomt svar), og raden hentes.
+    hoder: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+  });
+  const r = svar?.[0] ?? await hentEn('kunde', id);
+  if (r) { bruk('kunde', r); varsle(); }
+  return { rad: r, laget: !!svar?.[0] };
 }
 
 export function endreKunde(id, felt) {

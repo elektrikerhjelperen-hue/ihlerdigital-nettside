@@ -119,7 +119,7 @@ export function filAdresse(sti) {
 }
 export function tomFiler() {
   for (const a of adresser.values()) a.then((u) => URL.revokeObjectURL(u)).catch(() => {});
-  adresser.clear(); filer.clear(); sendinger.clear(); tt.status = null; tt.kunder = new Map(); tt.finnes = null;
+  adresser.clear(); filer.clear(); sendinger.clear(); tt.status = null; tt.kunder = new Map(); tt.rader = []; tt.finnes = null;
 }
 
 /** Bildet som JPEG-bytes (maks `maks` px på lengste side, hvit bakgrunn). PNG/HEIC o.l. tegnes om i nettleseren. */
@@ -142,11 +142,12 @@ export async function somJpeg(blob, maks = 1800) {
 
 // ---------------------------------------------------------------- Tripletex (testmodus, jobb 1062)
 
-export const tt = { status: null, kunder: new Map(), finnes: null };
+export const tt = { status: null, kunder: new Map(), rader: [], finnes: null }; // rader: hele tripletex_kunder (jobb 1191)
 const sendinger = new Map(); // kunde_id → [sending]
 
 /** Henter koblingsstatus og hvilke kunder som er koblet. Mangler funksjonene på serveren: Tripletex vises ikke. */
-export async function hentTripletex() {
+/** kast = true (jobb 1191): feil fra tripletex_kunder kastes, så koble-dialogen ikke viser en gammel/tom liste som om den var fersk. */
+export async function hentTripletex({ kast = false } = {}) {
   if (tt.finnes === false || !lager.bedrift) return;
   try {
     tt.status = await rpc('tripletex_status', { p_bedrift: lager.bedrift.id });
@@ -155,12 +156,13 @@ export async function hentTripletex() {
     if (e.kode === 'PGRST202' || e.status === 404) { tt.finnes = false; return; }
     throw e;
   }
-  if (tt.status?.status !== 'koblet' || !harNivaa('kunder', 'se')) { tt.kunder = new Map(); return; }
+  if (tt.status?.status !== 'koblet' || !harNivaa('kunder', 'se')) { tt.kunder = new Map(); tt.rader = []; return; }
   // Feiler kallet (nett/5xx), beholdes forrige liste: kundene skal ikke se «ikke koblet» ut på grunn av ett feilet kall.
   let liste;
-  try { liste = (await rpc('tripletex_kunder', { p_bedrift: lager.bedrift.id })) ?? []; } catch { return; }
+  try { liste = (await rpc('tripletex_kunder', { p_bedrift: lager.bedrift.id })) ?? []; } catch (e) { if (kast) throw e; return; }
   const m = new Map();
-  for (const k of Array.isArray(liste) ? liste : liste.kunder ?? []) {
+  tt.rader = (Array.isArray(liste) ? liste : liste.kunder ?? []).filter((k) => k && typeof k.tripletex_id === 'number');
+  for (const k of tt.rader) {
     if (k?.kunde_id && ['ny', 'koblet'].includes(k.valg)) m.set(k.kunde_id, { nr: k.nr ?? null, tripletexId: k.tripletex_id, inaktiv: !!k.inaktiv });
   }
   tt.kunder = m;
@@ -192,7 +194,7 @@ export async function sendingId(type, dokId, innhold) {
 
 const TT_FEIL = {
   ikke_satt_opp: 'Tripletex er ikke satt opp på serveren ennå.',
-  kunde_ikke_koblet: 'Kunden er ikke koblet til Tripletex. Koble den i appen med «Hent fra Tripletex».',
+  kunde_ikke_koblet: 'Kunden er ikke koblet til Tripletex. Koble den med «Koble til Tripletex» på kundekortet.',
   mangler_tilgang: 'Tripletex-koblingen mangler tilgang til dokumentarkivet. Installatøren må gi tilgangen i Tripletex.',
   for_stor: 'Fila er for stor for Tripletex (høyst 10 MB).',
   opptatt: 'Dokumentet sendes allerede. Prøv igjen om et par minutter.',
@@ -324,7 +326,7 @@ export function dokumenterForKunde(kundeId) {
 // ---------------------------------------------------------------- PDF-ene
 
 let firma = null;
-async function firmaHode() {
+export async function firmaHode() {
   if (firma?.id === lager.bedrift.id) return firma;
   const f = { id: lager.bedrift.id, navn: lager.bedrift.navn, orgnr: null, logo: null };
   try {

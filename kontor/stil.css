@@ -521,3 +521,91 @@ section.kort > h2 { font-size: 17px; }
 .kal-celle { height: 92px; padding: 4px; cursor: copy; }
 .kal-celle > .kal-jobb + .kal-jobb { margin-top: 4px; }
 @media print { .kal-verktoy, .kal-uten { display: none; } .kal-dagramme { max-height: none; overflow: visible; } }
+
+/* Montører (jobb 1190) */
+.inv-ramme { border: 1px solid var(--linje); border-radius: 10px; padding: 12px 14px; margin: 8px 0 14px; background: var(--flate); }
+.inv-ramme h3 { margin: 0 0 8px; font-size: 15px; }
+.inv-ramme .under, .vis-medlemmer > .under { font-size: 13px; color: var(--gra); margin: 8px 0 0; }
+.inv-skjema { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.inv-skjema label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--gra); }
+.inv-skjema input { min-width: 260px; }
+.inv-skjema input, .inv-skjema select, .folk select { padding: 7px 9px; border: 1px solid var(--inn-kant); border-radius: 8px; background: var(--flate); color: var(--tekst); font: inherit; }
+.inv-boks { border: 2px solid var(--gul); border-radius: 10px; padding: 12px 14px; margin: 8px 0 14px; background: var(--flate); }
+.inv-topp { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.inv-topp .under { font-size: 13px; color: var(--gra); margin-top: 2px; }
+.inv-kode { font: 700 26px/1.1 ui-monospace, Menlo, monospace; letter-spacing: 2px; }
+.inv-tekst { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.45; font-family: inherit; background: var(--side); border-radius: 8px; padding: 10px; margin: 10px 0; }
+.inv-boks .knapper { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.inv-boks a.hoved { text-decoration: none; display: inline-block; }
+.inv-boks .lenke-knapp { margin-top: 0; }
+.folk { width: 100%; border-collapse: collapse; margin-top: 10px; }
+.folk th { text-align: left; font-size: 12px; color: var(--gra); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--linje); }
+.folk td { padding: 9px 8px; border-bottom: 1px solid var(--linje); vertical-align: middle; font-size: 14px; }
+.folk td .navn { font-weight: 600; overflow-wrap: anywhere; }
+.folk td .under { font-size: 13px; color: var(--gra); margin-top: 2px; overflow-wrap: anywhere; }
+.folk td.tall { text-align: center; }
+.folk td.gra { color: var(--gra); }
+.folk td.handling { text-align: right; }
+.folk td.handling .knapper { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.folk .status-med { background: var(--gronn-lys); }
+.folk .status-invitert { background: var(--oransje-lys, #fff1d6); }
+.folk.fjernet td { color: var(--gra); }
+.vis-medlemmer .feil-tekst { color: var(--rod); }
+@media (max-width: 760px) {
+  .folk thead { display: none; }
+  .folk tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--linje); }
+  .folk td { border: 0; padding: 2px 4px; }
+  .folk td[data-navn]:not(:empty)::before { content: attr(data-navn) ': '; color: var(--gra); font-size: 12px; }
+  .folk td.handling { text-align: left; }
+}
+/* Tripletex-kunder (jobb 1191): koble-dialogen og «Nye i Tripletex» */
+.kunder-topp { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.kunder-topp .chips { flex: 1 1 auto; }
+.tt-overskrift { margin: 18px 0 6px; font-size: 15px; }
+.tt-liste { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 52vh; overflow-y: auto; }
+dialog.stor .tt-liste { max-height: 70vh; }
+.tt-valg { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 44px; padding: 8px 12px;
+  border: 1px solid var(--inn-kant); border-radius: 10px; background: var(--flate); color: var(--tekst); cursor: pointer; }
+.tt-valg:hover:not(:disabled), .tt-valg:focus-visible { border-color: var(--lenke); }
+.tt-valg:disabled { opacity: .6; cursor: default; }
+.tt-navn { font-weight: 600; }
+.tt-treff { font-size: 12px; font-weight: 700; color: var(--gronn); }
+.tt-ny { border: 1px solid var(--inn-kant); border-radius: 10px; padding: 10px 12px; }
+.tt-ny.ferdig { background: var(--gronn-lys); }
+.tt-ny .knapper { margin-top: 8px; }
+.tt-dublett { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: var(--oransje-lys, #fff1d6); }
+
+/* ---------------------------------------------------------------- Materialliste til Tripletex (jobb 1292) */
+.ml-status.ml-vent { background: var(--gul-lys); }
+.ml-status.ml-ok { background: var(--gronn-lys); }
+.ml-status.ml-feil { background: var(--rod-lys); }
+.ml-status.ml-info { background: var(--bla-lys); }
+.brikke.ml-vent { background: var(--gul-lys); }
+.brikke.ml-fri { margin-left: 8px; font-size: 12px; }
+.ml-detalj { padding-bottom: 14px; }
+.ml-melding { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; margin: 8px 0 12px; border-radius: 10px; background: var(--bla-lys); }
+.ml-melding.ok { background: var(--gronn-lys); }
+.ml-melding.vent { background: var(--gul-lys); }
+.ml-melding.feil { background: var(--rod-lys); }
+.ml-linjer { width: 100%; border-collapse: collapse; margin: 6px 0 14px; }
+.ml-linjer th { text-align: left; font-size: 13px; color: var(--gra); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--linje); }
+.ml-linjer td { padding: 6px 8px; border-bottom: 1px solid var(--linje); vertical-align: middle; }
+.ml-linjer .tall { text-align: right; width: 110px; }
+.ml-linjer td.tom { text-align: left; }
+.ml-antall { width: 90px; padding: 6px 8px; border: 1px solid var(--inn-kant); border-radius: 8px; text-align: right; }
+.ml-antall.ugyldig, .ml-antall:invalid { border-color: var(--rod); background: var(--rod-lys); }
+.skjult-tekst { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ml-legg-til input[type=search], .ml-fav input[type=search], .ml-detalj textarea { width: 100%; padding: 9px 12px; border: 1px solid var(--inn-kant); border-radius: 10px; margin: 4px 0; }
+.ml-detalj textarea { resize: vertical; }
+.ml-forslag { display: flex; flex-direction: column; max-height: 340px; overflow-y: auto; margin-bottom: 6px; }
+.ml-forslag-tittel { font-size: 12px; font-weight: 700; color: var(--gra); text-transform: uppercase; letter-spacing: .04em; padding: 8px 4px 2px; }
+.ml-forslagrad { display: flex; align-items: baseline; gap: 10px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--linje); padding: 8px 6px; color: var(--tekst); cursor: pointer; border-radius: 6px; }
+.ml-forslagrad:hover, .ml-forslagrad:focus-visible { background: var(--flate-hover); }
+.ml-forslagrad .tekst { flex: 1; }
+.ml-forslagrad.fritekst .tekst { font-style: italic; }
+.ml-stjerne { color: var(--gul-kant); }
+.ml-bryter { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+.ml-bryter input { width: 40px; height: 22px; accent-color: var(--gronn); cursor: pointer; }
+.ml-knapper { padding: 6px 0 0; }
+.ml-topp { display: flex; align-items: center; gap: 14px; margin: 8px 0 10px; }
+.ml-topp .ml-status { font-size: 14px; padding: 3px 10px; }

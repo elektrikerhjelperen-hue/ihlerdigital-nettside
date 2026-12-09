@@ -10,7 +10,9 @@ import {
   tt, tripletexKoblet, kundeITripletex, kanSende, hentSendinger, sendingerFor, send, kvittering, tripletexFeil,
   skjemaDok, bildeDok, kundeDok, dokumenterForKunde, lagSkjemaPdf, kanSendesSkjema,
 } from './dok.js';
+import { kobleKnapp, nyeKnapp, kanKobleKunder } from './ttkunder.js';
 import { lesPunkter, telling, tellingTekst, SYMBOLER, kursFarge } from './punkter.js';
+import { grupperBilder } from './mapper.js';
 
 let kontekst = { tegn: () => {}, gaaTil: () => {}, lukkOppgavePanel: () => {} };
 export function settOpp(k) { kontekst = { ...kontekst, ...k }; }
@@ -42,7 +44,7 @@ function sendKnapp(dok, { stor = false } = {}) {
     const b = el('button', {
       type: 'button', klasse: stor ? 'hoved' : 'knapp liten-knapp', tekst,
       disabled: !koblet || !kanSende(),
-      title: !koblet ? 'Kunden er ikke koblet til Tripletex (koble den i appen med «Hent fra Tripletex»)' : !kanSende() ? 'Du har ikke lov til å sende dokumenter' : 'Last opp til kundens dokumentarkiv i Tripletex',
+      title: !koblet ? 'Kunden er ikke koblet til Tripletex (koble den med «Koble til Tripletex» på kundekortet)' : !kanSende() ? 'Du har ikke lov til å sende dokumenter' : 'Last opp til kundens dokumentarkiv i Tripletex',
       onclick: async (e) => {
         e.stopPropagation();
         if (sporFor && !(await bekreft('Sende dokumentet på nytt?', sporFor, 'Send på nytt'))) return;
@@ -85,11 +87,13 @@ export function kundeTillegg(k) {
     const kt = kundeITripletex(k.id);
     deler.push(el('p', { klasse: 'tt-linje', 'data-test': 'tt-kunde' },
       el('span', { klasse: `brikke ${kt ? 'ferdig' : 'aapen'}`, tekst: kt ? `Tripletex${kt.nr ? ` kundenr. ${kt.nr}` : ''}${kt.inaktiv ? ' (inaktiv)' : ''}` : 'Ikke koblet til Tripletex' }),
-      kt ? null : el('span', { klasse: 'liten', tekst: ' Koble kunden i appen med «Hent fra Tripletex», så kan dokumentene sendes herfra.' })));
+      kt ? null : el('span', { klasse: 'liten', tekst: kanKobleKunder() ? ' Koble kunden én gang, så kan dokumentene sendes herfra.' : ' Installatøren kobler kunden med «Koble til Tripletex», så kan dokumentene sendes herfra.' })));
   } else if (tt.finnes && lager.erInstallator) {
     deler.push(el('p', { klasse: 'liten', tekst: 'Tripletex er ikke koblet. Installatøren kobler bedriften i appen (Bedriften → Tripletex).' }));
   }
   const knapper = el('div', { klasse: 'knapper' });
+  const koble = kobleKnapp(k);
+  if (koble) knapper.append(koble);
   if (tripletexKoblet() && kanSende() && kundeITripletex(k.id)) {
     knapper.append(el('button', { type: 'button', klasse: 'hoved', 'data-test': 'send-alt', tekst: 'Send alt til Tripletex', onclick: () => sendAlt(k) }));
   }
@@ -143,7 +147,7 @@ export function faner(k, fane, ekstra = []) {
     harNivaa('kontroller', 'se') ? f('skjema', 'Skjemaer', tilG || skjema.length, tilG > 0) : null,
     f('dokumenter', 'Dokumenter', null),
     harNivaa('bilder', 'se') ? f('bilder', 'Bilder og tegninger', bilder.length) : null,
-    ...ekstra.map((e) => f(e.kode, e.tekst, e.antall)),
+    ...ekstra.map((e) => f(e.kode, e.tekst, e.antall, e.varsel)),
     tripletexKoblet() ? f('tripletex', 'Sendt til Tripletex', sendingerFor(k.id).filter((s) => s.status === 'sendt').length) : null);
 }
 
@@ -170,7 +174,12 @@ export function skjemaFane(k) {
 export function bildeFane(k) {
   const liste = bilderForKunde(k.id);
   if (!liste.length) return [el('div', { klasse: 'tom', tekst: 'Ingen bilder eller tegninger på denne kunden ennå. De tas og legges inn i appen.' })];
-  return [el('div', { klasse: 'bilderutenett' }, ...liste.map(bildeKort))];
+  const grupper = grupperBilder(liste, lager.mapper);
+  // Jobb 1192: gruppert per mappe som i appen. Bare bilder uten mappe: ingen overskrift (som før).
+  if (grupper.length === 1 && grupper[0].sti.length === 0) return [el('div', { klasse: 'bilderutenett' }, ...liste.map(bildeKort))];
+  return grupper.map((g) => el('section', { klasse: 'bildemappe', 'data-test': 'bildemappe', 'data-mappe': g.navn },
+    el('h3', { klasse: 'gruppe' }, el('span', { 'aria-hidden': 'true', tekst: '📁 ' }), g.navn, el('span', { klasse: 'antall', tekst: ` ${g.bilder.length}` })),
+    el('div', { klasse: 'bilderutenett' }, ...g.bilder.map(bildeKort))));
 }
 
 function bildeKort(b) {
@@ -222,7 +231,8 @@ export function kunderVisning(kunder) {
     type: 'button', klasse: `chip${kundeFilter === kode ? ' valgt' : ''}`, 'aria-pressed': kundeFilter === kode ? 'true' : 'false', 'data-test': `filter-${kode}`,
     onclick: () => { kundeFilter = kode; kontekst.tegn(); },
   }, `${navn} (${alle.filter(pass[kode]).length})`)));
-  const deler = [chips];
+  const nye = nyeKnapp();
+  const deler = [nye ? el('div', { klasse: 'kunder-topp' }, chips, nye) : chips];
   deler.push(...rader.map((i) => el('div', { klasse: 'rad', 'data-test': 'kunde-rad', 'data-kunde': i.k.id, onclick: () => kontekst.gaaTil({ type: 'kunde', id: i.k.id }) },
     ikon('kunde'),
     el('div', { klasse: 'midt' }, el('div', { klasse: 'tekst', tekst: i.k.navn }), el('div', { klasse: 'under', tekst: i.k.adresse || '' })),

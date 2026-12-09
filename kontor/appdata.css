@@ -1,7 +1,7 @@
 /* Appdata på kundekortet (rom, kursfortegnelse, besøk, beregninger). Bare lesing. */
 .app-blokk { margin-bottom: 14px; }
-.rom-rutenett { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; margin: 8px 0 14px; }
-.rom-kort { display: flex; gap: 10px; justify-content: space-between; border: 1px solid var(--linje); background: var(--flate); border-radius: 8px; padding: 10px; }
+.rom-rutenett { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; margin: 8px 0 14px; }
+.rom-kort { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; border: 1px solid var(--linje); background: var(--flate); border-radius: 8px; padding: 10px; }
 .rom-tekst { flex: 1; min-width: 0; }
 .rom-navn { font-weight: 700; margin-bottom: 4px; overflow-wrap: anywhere; }
 .rom-info { display: grid; grid-template-columns: 74px 1fr; gap: 2px 8px; margin: 0 0 6px; font-size: 14px; }
@@ -24,3 +24,36 @@
 .beregning-liste dt { color: var(--gra); }
 .beregning-liste dd { margin: 0; overflow-wrap: anywhere; }
 .beregning-liste dd.utheva { font-weight: 800; }
+
+/* Jobb 1192: knapp ved tittelen, skannede sider i kursfortegnelsen, bildemapper */
+.app-hode { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.app-hode h2 { margin: 0; }
+.kurs-sider { margin-top: 12px; }
+.kurs-side-rad { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.kurs-side { padding: 0; border: 1px solid var(--linje); border-radius: 6px; background: var(--flate); cursor: zoom-in; width: 140px; min-height: 44px; }
+.kurs-side img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.kurs-side.stor { width: 100%; max-width: 900px; cursor: zoom-out; }
+.bildemappe { margin-bottom: 18px; }
+.bildemappe h3.gruppe { margin: 6px 0 8px; }
+.bildemappe .antall, .dokmappe { color: var(--gra); }
+.dokmappe { margin: 12px 0 4px; font-weight: 600; }
+
+/* Jobb 1192: rom-detaljer i tegningen og materiallista */
+.rom-info.rom-detaljer { flex: 1 1 100%; align-content: start; align-self: flex-start; grid-template-columns: 130px 1fr; border-top: 1px solid var(--linje); padding-top: 6px; margin: 0; }
+.rom-svg .rom-aapning { stroke-width: 3; stroke-linecap: butt; }
+.rom-svg .rom-aapning.dor { stroke: #8d6e63; }
+.rom-svg .rom-aapning.vindu { stroke: #1e88e5; }
+.rom-svg .rom-aapning.aapning { stroke: var(--flate); }
+.rom-svg .rom-lys { fill: #f9a825; stroke: var(--tekst); stroke-width: .5; }
+.rom-svg .rom-punkt { fill: var(--tekst); }
+.rom-svg .rom-punkt.bryter { fill: #e65100; }
+.rom-svg .rom-punkt.utstyr { fill: #00897b; }
+.rom-svg .rom-ror { fill: none; stroke: #8e24aa; stroke-width: 1; stroke-dasharray: 2 1.5; }
+.kort dl.materiell-liste { display: block; margin: 6px 0 0; max-width: 560px; }
+.materiell-rad { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--linje); }
+.materiell-rad dt { margin: 0; }
+.materiell-rad dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.materiell-merknad ul { margin: 6px 0; padding-left: 20px; }
+.materiell-merknad { border-left: 4px solid var(--gul); }
+.materiell-valg { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; min-height: 44px; }
+.materiell-valg input { width: 20px; height: 20px; }

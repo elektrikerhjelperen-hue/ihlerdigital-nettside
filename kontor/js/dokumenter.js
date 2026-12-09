@@ -6,6 +6,7 @@ import {
   bilderForKunde, erPdf, bildeKommentar, bildeTid, skjemaStatus, antallAvvik, lagSkjemaPdf, lagKundePdf,
 } from './dok.js';
 import { aapneSkjema, visBilde } from './kundeside.js';
+import { mappeSti, mappeTekst, grupperBilder } from './mapper.js';
 import { el, gjor, datoKort } from './ui.js';
 
 const FILTRE = [
@@ -46,7 +47,9 @@ export function alleDokumenter() {
       for (const b of bilderForKunde(k.id)) {
         const pdf = erPdf(b);
         const navn = bildeKommentar(b) || (pdf ? 'Tegning' : 'Bilde');
-        ut.push({ type: pdf ? 'tegning' : 'bilde', id: b.id, kunde: k, navn: pdf ? `${navn}.pdf` : navn, tid: bildeTid(b),
+        const sti = mappeSti(b.mappe_id, lager.mapper);
+        ut.push({ type: pdf ? 'tegning' : 'bilde', id: b.id, kunde: k, navn: pdf ? `${navn}.pdf` : navn, tid: bildeTid(b), mappeId: b.mappe_id,
+          mappe: sti.length ? mappeTekst(sti) : '',
           info: b.storrelse ? `${Math.max(1, Math.round(b.storrelse / 1024))} kB` : '', apne: () => visBilde(b.id) });
       }
     }
@@ -69,7 +72,7 @@ function passer(d) {
   if (filter !== 'alle' && d.type !== filter) return false;
   if (kundeFilter && d.kunde.id !== kundeFilter) return false;
   const q = normaliser(sok);
-  return !q || normaliser(`${d.navn} ${kundeTekst(d.kunde)}`).includes(q);
+  return !q || normaliser(`${d.navn} ${kundeTekst(d.kunde)} ${d.mappe ?? ''}`).includes(q);
 }
 
 function dokRad(d) {
@@ -77,9 +80,22 @@ function dokRad(d) {
     el('span', { klasse: `filmerke ${d.type}`, tekst: MERKE[d.type] }),
     el('button', { type: 'button', klasse: 'dokmidt', onclick: () => (d.apne ? d.apne() : gjor(async () => lastNed(await d.last(), ren(d.navn)))) },
       el('span', { klasse: 'doknavn', tekst: d.navn }),
-      el('span', { klasse: 'liten', tekst: [kundeTekst(d.kunde), d.tid ? datoKort(d.tid) : null, d.info].filter(Boolean).join(' · ') })),
+      el('span', { klasse: 'liten', tekst: [kundeTekst(d.kunde), d.mappe ? `📁 ${d.mappe}` : null, d.tid ? datoKort(d.tid) : null, d.info].filter(Boolean).join(' · ') })),
     d.last && d.apne ? el('button', { type: 'button', klasse: 'knapp liten-knapp', tekst: 'Last ned', onclick: () => gjor(async () => lastNed(await d.last(), ren(d.navn))) }) : null,
     el('span', { klasse: 'brikke', tekst: FILTRE.find((f) => f.kode === d.type)?.navn ?? '' }));
+}
+
+/** Én kunde valgt (jobb 1192): bildene og tegningene gruppert per mappe som i appen, de andre dokumentene først. */
+function perMappe(rader) {
+  const bilder = rader.filter((d) => d.type === 'bilde' || d.type === 'tegning');
+  const grupper = grupperBilder(bilder.map((d) => ({ ...d, mappe_id: d.mappeId })), lager.mapper);
+  if (!grupper.some((g) => g.sti.length)) return rader.map(dokRad);
+  return [
+    ...rader.filter((d) => !bilder.includes(d)).map(dokRad),
+    ...grupper.flatMap((g) => [
+      el('div', { klasse: 'gruppe dokmappe', 'data-test': 'dok-mappe', tekst: `📁 ${g.navn} (${g.bilder.length})` }),
+      ...g.bilder.map(dokRad)]),
+  ];
 }
 
 /** Forslag til søket: kunder (navn/adresse) og dokumentnavn. */
@@ -101,7 +117,7 @@ export function dokumenterVisning() {
 
   const tegnListe = () => {
     const rader = alle.filter(passer);
-    liste.replaceChildren(...rader.map(dokRad));
+    liste.replaceChildren(...(kundeFilter ? perMappe(rader) : rader.map(dokRad)));
     if (!rader.length) liste.append(el('div', { klasse: 'tom', tekst: sok || kundeFilter ? 'Ingen dokumenter passer søket.' : 'Ingen dokumenter ennå. De kommer fra appen (skjema, bilder, tegninger).' }));
     chips.replaceChildren(...FILTRE.map((f) => {
       const n = alle.filter((d) => (f.kode === 'alle' || d.type === f.kode) && (!kundeFilter || d.kunde.id === kundeFilter)).length;
@@ -146,5 +162,5 @@ export function dokumenterVisning() {
 /** Fanen «Dokumenter» på kundekortet. */
 export function kundeDokumenter(kundeId) {
   const rader = alleDokumenter().filter((d) => d.kunde.id === kundeId);
-  return [el('div', { klasse: 'dokliste' }, ...rader.map(dokRad))];
+  return [el('div', { klasse: 'dokliste' }, ...perMappe(rader))];
 }

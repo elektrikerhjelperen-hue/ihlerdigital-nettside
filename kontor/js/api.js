@@ -78,7 +78,7 @@ async function raa(metode, sti, { kropp, skjema, hoder = {}, token, somBlob = fa
   if (!r.ok) {
     const d = data && typeof data === 'object' ? data : {};
     throw new ApiFeil(r.status, d.code ?? d.error_code ?? d.error ?? d.feil ?? null,
-      d.message ?? d.msg ?? d.error_description ?? `Serveren svarte ${r.status}`);
+      d.message ?? d.msg ?? d.error_description ?? d.tekst ?? `Serveren svarte ${r.status}`);
   }
   return data;
 }
@@ -194,6 +194,19 @@ export function tripletexSend(meta, blob, filnavn) {
   f.append('meta', JSON.stringify(meta));
   f.append('fil', blob, filnavn);
   return kall('POST', SERVER.tripletexSend ?? '/functions/v1/tripletex-send', { skjema: f });
+}
+
+/** Edge Functions «tripletex-kunde» og «tripletex-hent» (JSON, jobb 1191). I testene: samme falske 127.0.0.1-tjeneste som tripletex-send. */
+export function tripletexFunksjon(navn, kropp) {
+  if (!['tripletex-kunde', 'tripletex-hent'].includes(navn)) throw new Error('Ukjent funksjon');
+  const sti = SERVER.tripletexSend ? SERVER.tripletexSend.replace(/\/tripletex-send$/, `/${navn}`) : `/functions/v1/${navn}`;
+  return kall('POST', sti, { kropp });
+}
+
+/** Edge Function «tripletex-materialliste» (jobb 1292, FORMAT §2): «Godkjenn og send». I testene: den falske 127.0.0.1-tjenesten. */
+export function tripletexMaterialliste(kropp) {
+  const sti = SERVER.tripletexSend ? SERVER.tripletexSend.replace(/\/tripletex-send$/, '/tripletex-materialliste') : '/functions/v1/tripletex-materialliste';
+  return kall('POST', sti, { kropp });
 }
 
 export const rpc = (navn, param = {}) => kall('POST', `/rest/v1/rpc/${navn}`, { kropp: param });

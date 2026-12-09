@@ -17,15 +17,20 @@ import {
 import { hentTripletex, tomFiler, hentSendinger, tilGodkjenning, synligeMaler, lagJobbPdf } from './dok.js';
 import { harNivaa } from './data.js';
 import { koderEl, glemKoder, tomKoder } from './koder.js';
+import { settOpp as settOppTtKunder } from './ttkunder.js';
 import { ikon } from './ikoner.js';
 import { tomtOppsett, lesOppsett, lagreOppsett, flytt, NAVN } from './meny.js';
 import { FAKTURA, alleLister, listeFor, listeFarge, rensListenavn, lesSjekkliste, rensSjekkliste, sjekkTelling, fraMal, flettSjekkliste, sammeListe } from './lister.js';
-import { tomAppData, appFaner, appFaneInnhold, hentAppData } from './appdata.js';
+import { tomAppData, appFaner, appFaneInnhold, hentAppData, romkartForslagFor } from './appdata.js';
+import {
+  settOppMl, tomMl, hentMl, mlPaa, antallVentende, materiellVisning, materiellTittel, mlVisning, mlTittel, skjemaKort, bedriftKort, slippUendret, harUlagret,
+} from './materialliste.js';
 import { skjemaerVisning, settOppSkjemaer, tomSkjemaer } from './skjemaer.js';
 import { dokumenterVisning, antallDokumenter, kundeDokumenter } from './dokumenter.js';
 import { dagStart, fraSekunder } from './flett.js';
 import { settOppKalender, kalenderVisning, kalenderTittel, tomKalender } from './kalender.js';
 import { tidFor, tidTekst, klokkeslett, tidFraSkjema } from './kalendertid.js';
+import { settOppMontorer, montorerVisning, montorerTittel, tomMontorer, hentMontorer, antallMed } from './montorer.js';
 import {
   $, el, DAG, DAG_LANG, MND, MND_LANG, idag, pluss, sammeDag, p2, klokke, datoKort, datoLang, tidKort, isoDag, fraIsoDag,
   vis, feiltekst, gjor, bekreft,
@@ -42,7 +47,7 @@ async function loggUt(grunn) {
   // Skjul og tøm skjermen med en gang (før nettkallet), så ingen kundedata står igjen på en felles PC.
   $('hoved').hidden = true; $('velg').hidden = true;
   for (const id of ['liste', 'kundekort', 'panel', 'nav-deler', 'nav-visninger', 'dialog']) $(id).replaceChildren();
-  tomAppData(); tomSkjemaer(); tomKoder(); tomKalender(); menyRediger = false;
+  tomAppData(); tomSkjemaer(); tomKoder(); tomMontorer(); tomKalender(); tomMl(); menyRediger = false;
   if ($('dialog').open) $('dialog').close();
   if ($('dialog-bekreft').open) $('dialog-bekreft').close();
   tom();
@@ -140,7 +145,7 @@ async function aapneBedrift(m, andre = []) {
     if (e.status === 403) return visIngenTilgang([...andre, m]);
     throw e;
   }
-  tomAppData(); tomSkjemaer(); tomKoder();
+  tomAppData(); tomSkjemaer(); tomKoder(); tomMontorer(); tomMl();
   $('innlogging').hidden = true; $('velg').hidden = true; $('hoved').hidden = false;
   $('testmerke2').hidden = !SERVER.test;
   $('bedrift-navn').textContent = `${lager.bedrift.navn} · ${rolleNavn(lager.tilgang.rolle)}${lager.kanEndre ? '' : ' (bare lesing)'}`;
@@ -149,6 +154,8 @@ async function aapneBedrift(m, andre = []) {
   tegn();
   await gjor(() => hentEndringer());
   await gjor(async () => { await hentTripletex(); tegn(); });
+  // Jobb 1292: Materialliste til Tripletex (av/på og listene). Feil her stopper ingenting.
+  await hentMl().catch(() => {}); tegn();
   clearInterval(hentTimer);
   hentTimer = setInterval(async () => {
     const g = utloptGrunn();
@@ -162,6 +169,8 @@ async function aapneBedrift(m, andre = []) {
       }
       await hentEndringer({ medlemmer: runde % 4 === 0 });
       if (runde % 4 === 0) { await hentTripletex().catch(() => {}); tegn(); }
+      // Jobb 1292: av/på og listene hvert 30. sekund (K1/K5: innen 1 min).
+      if (runde % 2 === 0) { await hentMl().catch(() => {}); tegn(); }
       oppdatertTid();
     } catch (e) { if (e.status !== 401) oppdatertTid(e); }
   }, HENT_HVERT_MS);
@@ -206,6 +215,10 @@ function gaaTil(v) {
   // Kvitteringene fra Tripletex for kunden (hentes når kunden åpnes).
   if (nyKunde || v.fane === 'tripletex') hentSendinger(v.id).then(tegn).catch(() => {});
   if (nyKunde) hentAppData(v.id).then(tegn).catch(() => {});
+  if (v.type === 'medlemmer') hentMontorer({ tving: true }).catch(() => {});
+  // Materiallister: hent på nytt når siden, kunden eller en liste åpnes (FORMAT §3). Åpne lister uten endringer glemmes.
+  if (v.type !== 'ml') slippUendret();
+  if (['materiell', 'ml', 'skjemaer'].includes(v.type) || nyKunde || v.fane === 'materiell') hentMl().then(tegn).catch(() => {});
   if (v.type === 'skjemaer') {
     Promise.all([...new Set(tilGodkjenning().map((u) => u.kunde_id))].map((k) => hentSendinger(k).catch(() => {}))).then(tegn);
   }
@@ -292,8 +305,10 @@ function menyPunkt(id, t, v) {
     kalender: { ikon: 'kalender' },
     tavle: { ikon: 'tavle', antall: aapneOppgaverListe().length },
     skjemaer: harNivaa('kontroller', 'se') ? { ikon: 'skjemaer', antall: tilG || synligeMaler().length, varsel: tilG > 0 } : null,
+    materiell: mlPaa() ? { ikon: 'materiell', antall: antallVentende(), varsel: antallVentende() > 0 } : null, // jobb 1292, bare når på
     ferdig: { ikon: 'ferdig', antall: t.ferdig },
     dokumenter: { ikon: 'dokumenter', antall: antallDokumenter() + kundeListe().length }, // + dokumentasjons-PDF per kunde, som «Alle»
+    medlemmer: { ikon: 'medlemmer', antall: antallMed() }, // jobb 1190: Montører (montorer.js), samme tall som tittelen
     slettet: lager.kanSlette ? { ikon: 'slettet' } : null,
   }[id];
   if (!def) return null;
@@ -434,10 +449,19 @@ function tegnInnhold() {
     if (!rader.length) deler.push(el('div', { klasse: 'tom', tekst: 'Ingen åpne jobber i lista. Dra en jobb hit, eller velg lista i jobben.' }));
   } else if (v.type === 'skjemaer') {
     tittel = 'Skjemaer'; under = 'Lag sluttkontroller og andre skjemaer som montørene fyller ut i appen';
-    deler.push(...skjemaerVisning());
+    deler.push(skjemaKort(), ...skjemaerVisning());
   } else if (v.type === 'dokumenter') {
     tittel = 'Dokumenter'; under = 'Skjemaer, bilder, tegninger og PDF på kundene';
     deler.push(...dokumenterVisning());
+  } else if (v.type === 'medlemmer') {
+    ({ tittel, under } = montorerTittel());
+    deler.push(...montorerVisning(), bedriftKort()); // bryteren «Materialliste til Tripletex» (bare installatøren)
+  } else if (v.type === 'materiell') {
+    ({ tittel, under } = materiellTittel());
+    deler.push(...materiellVisning());
+  } else if (v.type === 'ml') {
+    ({ tittel, under } = mlTittel(v.id));
+    deler.push(...mlVisning(v.id));
   } else if (v.type === 'ferdig') {
     tittel = 'Ferdig'; under = 'siste 7 dager';
     const sju = Date.now() - 7 * 864e5;
@@ -497,10 +521,10 @@ function tegnInnhold() {
   }
 
   $('tittel').replaceChildren(...[tittel, under ? el('small', { tekst: under }) : null].filter((x) => x != null));
-  $('hjelp-oppgave').hidden = ['kunder', 'skjemaer', 'dokumenter', 'tavle', 'kalender', 'slettet'].includes(v.type) || (v.type === 'kunde' && (v.fane ?? 'oppgaver') !== 'oppgaver');
-  $('hurtig').hidden = !lager.kanEndre || ['skjemaer', 'dokumenter', 'kunder', 'kalender', 'slettet'].includes(v.type);
+  $('hjelp-oppgave').hidden = ['kunder', 'skjemaer', 'dokumenter', 'tavle', 'kalender', 'medlemmer', 'slettet', 'materiell', 'ml'].includes(v.type) || (v.type === 'kunde' && (v.fane ?? 'oppgaver') !== 'oppgaver');
+  $('hurtig').hidden = !lager.kanEndre || ['skjemaer', 'dokumenter', 'kunder', 'kalender', 'medlemmer', 'slettet', 'materiell', 'ml'].includes(v.type);
   liste.className = `liste vis-${v.type}`;
-  liste.replaceChildren(...deler);
+  liste.replaceChildren(...deler.filter(Boolean));
 }
 
 function slettetRad(tekst, tid, onAngre) {
@@ -1244,6 +1268,7 @@ function oppsettSok() {
 
 async function start() {
   settOppKundeside({ tegn, gaaTil, lukkOppgavePanel: () => { valgt = null; } });
+  settOppTtKunder({ tegn, gaaTil });
   oppsettTema();
   oppsettInnlogging();
   oppsettHurtig();
@@ -1251,6 +1276,10 @@ async function start() {
   oppsettMeny();
   settOppSkjemaer(tegn);
   settOppKalender({ aapnePanel, valgt: () => valgt, montorer: montorListe, kunder: kundeListe, tegn });
+  settOppMontorer({ tegn });
+  settOppMl({ tegn, gaaTil, romkart: romkartForslagFor });
+  // Ulagrede endringer i en materialliste (bare i minnet): spør før fanen lukkes eller lastes på nytt.
+  window.addEventListener('beforeunload', (e) => { if (harUlagret()) { e.preventDefault(); e.returnValue = ''; } });
   startTidsvakt();
   const o = hentOkt();
   if (o) {
