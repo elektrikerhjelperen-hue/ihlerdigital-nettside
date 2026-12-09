@@ -41,7 +41,7 @@ function skjemaKort(grunnlag) {
   const feltListe = el('div', { klasse: 'malliste' });
   const kort = el('form', { klasse: `kort malkort${grunnlag?.skjult ? ' skjult-mal' : ''}`, 'data-skjemamal': grunnlag?.id ?? 'ny', novalidate: true });
   const tegnPunkter = () => { punktListe.replaceChildren(...mal.punkter.map((p, i) => el('div', { klasse: 'malrad' },
-    el('textarea', { verdi: p.tekst, rows: 1, maxlength: 200, 'aria-label': `Spørsmål ${i + 1}`, 'data-malpunkt': i, oninput: (e) => { p.tekst = e.target.value.replace(/\n/g, ' '); autoHoyde(e.target); } }),
+    el('textarea', { verdi: p.tekst, rows: 1, maxlength: 200, 'aria-label': `Spørsmål ${i + 1}`, 'data-malpunkt': i, oninput: (e) => { e.target.value = e.target.value.replace(/\n/g, ' '); p.tekst = e.target.value; autoHoyde(e.target); } }),
     el('label', { klasse: 'liten bildevalg' },
       el('input', { type: 'checkbox', 'data-bilde-pakrevd': i, checked: p.bilde === true, onchange: (e) => { if (e.target.checked) p.bilde = true; else delete p.bilde; } }),
       ' Bilde påkrevd'),
@@ -87,7 +87,7 @@ function skjemaKort(grunnlag) {
     el('h3', { tekst: 'Felt (tall og tekst)' }), feltListe,
     el('button', {
       type: 'button', klasse: 'knapp lys', tekst: '+ Felt',
-      onclick: () => { mal.felt.push({ id: nyId(`felt-${mal.felt.length + 1}`, mal.felt.map((f) => f.id)), navn: '', enhet: '', type: 'tall' }); tegnFelt(); feltListe.querySelector('.malrad:last-child textarea')?.focus(); },
+      onclick: () => { mal.felt.push({ id: nyId(`felt-${mal.felt.length + 1}`, mal.felt.map((f) => f.id)), navn: '', enhet: '', type: 'tall' }); tegnFelt(); feltListe.querySelector('.malrad:last-child input')?.focus(); },
     }),
     feil,
     el('div', { klasse: 'handlinger' },
@@ -110,7 +110,7 @@ function malKort(slag, grunnlag) {
   const kort = el('form', { klasse: 'kort malkort', 'data-mal': slag, novalidate: true });
 
   const tegnPunkter = () => { punktListe.replaceChildren(...mal.punkter.map((p, i) => el('div', { klasse: 'malrad' },
-    el('textarea', { verdi: p.tekst, rows: 1, maxlength: 200, 'aria-label': `Punkt ${i + 1}`, 'data-malpunkt': i, oninput: (e) => { p.tekst = e.target.value.replace(/\n/g, ' '); autoHoyde(e.target); } }),
+    el('textarea', { verdi: p.tekst, rows: 1, maxlength: 200, 'aria-label': `Punkt ${i + 1}`, 'data-malpunkt': i, oninput: (e) => { e.target.value = e.target.value.replace(/\n/g, ' '); p.tekst = e.target.value; autoHoyde(e.target); } }),
     el('button', { type: 'button', klasse: 'knapp lys liten-knapp', 'aria-label': 'Flytt opp', tekst: '↑', disabled: i === 0, onclick: () => { [mal.punkter[i - 1], mal.punkter[i]] = [mal.punkter[i], mal.punkter[i - 1]]; tegnPunkter(); } }),
     el('button', { type: 'button', klasse: 'knapp lys liten-knapp', 'aria-label': 'Fjern punktet', tekst: '×', onclick: () => { mal.punkter.splice(i, 1); tegnPunkter(); } })))); tilpass(punktListe); };
   const tegnFelt = () => feltListe.replaceChildren(...mal.felt.map((f, i) => el('div', { klasse: 'malrad feltrad' },
@@ -154,7 +154,7 @@ function malKort(slag, grunnlag) {
     el('h3', { tekst: 'Felt (tall og tekst)' }), feltListe,
     el('button', {
       type: 'button', klasse: 'knapp lys', tekst: '+ Felt',
-      onclick: () => { mal.felt.push({ id: nyId(`felt-${mal.felt.length + 1}`, mal.felt.map((f) => f.id)), navn: '', enhet: '', type: 'tall' }); tegnFelt(); feltListe.querySelector('.malrad:last-child textarea')?.focus(); },
+      onclick: () => { mal.felt.push({ id: nyId(`felt-${mal.felt.length + 1}`, mal.felt.map((f) => f.id)), navn: '', enhet: '', type: 'tall' }); tegnFelt(); feltListe.querySelector('.malrad:last-child input')?.focus(); },
     }),
     feil,
     el('div', { klasse: 'handlinger' },
