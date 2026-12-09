@@ -141,7 +141,7 @@
 /* Kort: en jobb i kalenderen, på tavla og på telefonen */
 .kort{display:grid;gap:1px;min-width:0;width:100%;padding:6px 8px;border:0;border-left:3px solid var(--f);border-radius:6px;background:var(--tone);color:var(--at);font:inherit;text-align:left;transition:background-color .35s,border-color .35s}
 .kort small{font:600 .625rem/1.4 var(--mono);letter-spacing:.01em;color:var(--ft)}
-.kort b{font-size:.75rem;line-height:1.2;overflow-wrap:anywhere}
+.kort b{font-size:.75rem;line-height:1.2;overflow-wrap:anywhere;hyphens:auto}
 .kort span{font-size:.6875rem;line-height:1.25;color:var(--ad);overflow-wrap:anywhere}
 .k-celle .kort span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kort .a-merke{margin-top:3px;background:#0000;padding:0;white-space:normal}
