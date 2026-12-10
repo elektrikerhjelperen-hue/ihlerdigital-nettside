@@ -494,6 +494,12 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 .bilknapp.gul{background:var(--paa-sort);border-color:var(--paa-sort);color:#111}
 .bilknapp.gronn{background:#2f9e0f;border-color:#2f9e0f;color:#fff}
 .bilknapp[disabled]{opacity:.45}
+/* Forslag (jobb 1485): «Mente du …?» – stiplet kant i firmafargen, så det ses at det er et forslag og ikke valgt */
+.bilknapp.bilforslag{border-style:dashed;border-color:var(--paa-sort)!important;background:#16160f}
+.bilknapp.bilforslag b{font-size:1.5rem}
+#bil-adresse-forslag{flex:0 0 auto;min-height:96px}
+#t-adresse-forslag .knapp,#t-kjent .knapp{border-style:dashed;border-width:2px}
+.bilknapp.bilforslag small{-webkit-line-clamp:4}
 /* Merkefargen i bil-modus (jobb 1275): ikonene og en svak kant i firmafargen på sort (--paa-sort er alltid minst 7:1 mot sort) */
 .bilknapp:not(.gul):not(.gronn):not([disabled]){border-color:color-mix(in srgb,var(--paa-sort) 45%,#1b1b1b)}
 .bilknapp:not(.gul):not(.gronn):not([disabled]) .ikon{color:var(--paa-sort)}
@@ -710,6 +716,17 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 .notattekst{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.02rem}
 .notathandling{display:flex;gap:8px}
 .notathandling .knapp{min-height:44px}
+/* Skrive eller snakke inn (jobb 1406): «Snakk inn notat» stor, «Skriv» ved siden av */
+.notatstart{display:flex;gap:8px}
+.notatstart .mik{flex:1 1 0;width:auto;min-width:0}
+.notatstart [data-skriv-notat]{flex:0 0 auto;min-height:64px;padding-inline:16px}
+/* Lagre størst, alle tre på én rad også på iPhone SE */
+.notatpanel .handlinger{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
+.notatpanel .handlinger .knapp{min-width:0;white-space:normal;padding-inline:8px}
+/* Notat på jobben (Min dag og avtalen) */
+.jobbnotat{margin-top:10px;padding-top:10px;border-top:1px solid var(--linje)}
+.jobbnotat h3{margin:0 0 4px}
+.jobbnotat > .muted.liten{margin:0 0 8px}
 
 /* Notat + Meld avvik side om side (jobb 1285): de store knappene over beholder høyden */
 .bilrad{display:flex;gap:12px;flex:0 0 auto}
@@ -773,8 +790,53 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 .avkryss{margin:0}
 .avkryss input{width:28px;height:28px;min-height:0;padding:0;flex:none;accent-color:var(--tekst)}
 #vilkar-tekst{width:100%;min-height:200px;font:inherit;padding:10px;border:1px solid var(--linje);border-radius:10px;background:var(--kortflate);color:var(--tekst)}
+/* Firmaets kontaktinfo nederst på tilbudet/kundesiden (jobb 1408) */
+.firmakontakt{margin:18px 0 0;padding-top:12px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);display:flex;flex-direction:column;gap:0;font-size:.95rem}
+.firmakontakt>b{margin-bottom:4px}
+.firmakontakt div{display:flex;gap:10px;flex-wrap:wrap;align-items:center;min-height:44px}
+.firmakontakt div>span:first-child{min-width:4.5em}
+.firmakontakt a{font-weight:700;min-height:44px;display:inline-flex;align-items:center;overflow-wrap:anywhere}
+.firmakontakt span{overflow-wrap:anywhere}
+.midtboks .firmakontakt{text-align:left}
 
 /* Ny versjon / appen er utdatert (jobb 1405): fast linje øverst, over toppen. */
 .ny-versjon{position:sticky;top:0;z-index:31;display:block;width:100%;min-height:48px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));border:0;background:var(--gul,#f5c400);color:var(--gul-tekst,#111);font:inherit;font-size:1rem;font-weight:800;text-align:center;cursor:pointer}
 body:has(> .ny-versjon:not([hidden])) .topp{top:48px}
 .ny-versjon[hidden]{display:none}
+
+/* Oversikt: «I alt» er summen, skilt fra Ferdig/Ikke ferdig (jobb 1407) */
+.flis.i-alt{background:transparent;border-style:dashed}
+.flis.i-alt span{font-weight:700}
+.o-seksjon .fliser.tre .flis.i-alt{margin-right:6px}
+#prisliste{margin-left:auto}
+#dialog-skjema .liste + .knapp{margin-top:12px}
+
+/* Kalender (jobb 1407): typen kuttes ikke hardt, mange avtaler i én rute ruller i ruta, passerte jobber er merket */
+.avt .t{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
+.avt .t svg{flex:none}
+.avt .t{flex-wrap:wrap}
+.avt.kort1 .t{flex-wrap:nowrap}
+.uke td .cellebox{max-height:220px;min-height:64px;overflow-y:auto;overscroll-behavior:contain}
+.uke td{height:auto}
+.avt.passert{border-left-style:dashed}
+.avt .ikke-ferdig{display:inline-block;align-self:flex-start;font-size:.7rem;font-weight:800;color:var(--rod);margin-top:2px}
+.avt.kort1 .ikke-ferdig{margin:0}
+
+/* Stor tekst (200 %) på mobil (jobb 1407): merkene holder seg i toppen og ligger aldri oppå logoen; firmanavnet gir plass */
+.topp .merke{flex:1 1 0;min-width:0}
+.topp .testmerke,.topp .topp-bil,.topp .brukermeny{flex:none}
+@media (max-width:480px){
+  .topp{gap:8px}
+  .topp .testmerke{margin-left:0;padding:3px 6px}
+  .topp .testmerke:not([hidden])+.topp-bil{margin-left:auto}
+}
+@media (max-width:380px){
+  .topp-bil{font-size:0;gap:0;padding:0 10px}
+  .topp .menyknapp{width:44px;height:44px}
+}
+.sjekkfelt.bredt{grid-column:1/-1}
+.sjekkfelt textarea.tekstfelt{resize:none;overflow:hidden;min-height:48px}
+/* Stor tekst på smal skjerm: «Snakk inn notat» brytes i stedet for å kuttes (jobb 1407) */
+.notatstart{flex-wrap:wrap}
+.notatstart .mik{flex:1 1 12rem;white-space:normal;text-align:center;line-height:1.15}
+.notatstart .mik span{min-width:0}

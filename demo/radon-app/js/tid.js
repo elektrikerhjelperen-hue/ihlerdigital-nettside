@@ -111,9 +111,10 @@ export function varighetTekst(min) {
   return `${String(Math.round(t * 100) / 100).replace('.', ',')} t`;
 }
 
-/** Kartlenke: Apple Kart på iPhone/iPad, ellers Google Maps. */
-export function kartLenke(adresse, ios = false) {
+/** Kartlenke: Apple Kart på iPhone/iPad/Mac, geo: (kartappen) på Android, ellers Google Maps (PC). */
+export function kartLenke(adresse, ios = false, android = false) {
   const q = encodeURIComponent(adresse.trim());
+  if (android && !ios) return `geo:0,0?q=${q}`;
   return ios ? `https://maps.apple.com/?daddr=${q}` : `https://www.google.com/maps/dir/?api=1&destination=${q}`;
 }
 

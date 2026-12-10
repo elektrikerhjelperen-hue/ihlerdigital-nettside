@@ -4,8 +4,8 @@
 import { SERVER } from './config.js';
 import { FIRMA } from './firma.js';
 import { $, el, bekreft, vis as melding } from './ui.js';
-import { tilbudArk, arkData, pdfKnapp } from './tilbudvis.js';
-import { datoNorsk } from './tilbudlogikk.js';
+import { tilbudArk, arkData, pdfKnapp, kontaktBoks } from './tilbudvis.js';
+import { datoNorsk, kr } from './tilbudlogikk.js';
 import { brukTema, merke, folgSystemetsModus } from './tema.js';
 import { temaVariabler } from './temalogikk.js';
 
@@ -50,7 +50,8 @@ function vis(t) {
       type: 'button', klasse: 'knapp gul stor-knapp', id: 'godta', tekst: 'Godta tilbudet',
       onclick: async (ev) => {
         const knapp = ev.currentTarget;
-        if (!await bekreft('Godta tilbudet?', `${t.firma_navn} tar kontakt for å avtale tid.`, 'Godta', 'Avbryt', t.vilkar ? { avkryss: 'Jeg har lest vilkårene' } : {})) return;
+        // Nummer og sum står i spørsmålet (jobb 1408, B3), så kunden ser hva som godtas.
+        if (!await bekreft('Godta tilbudet?', `Tilbud nr. ${t.nummer} på ${kr(t.sum_ore ?? 0)} inkl. mva. ${t.firma_navn} tar kontakt for å avtale tid.`, 'Godta', 'Avbryt', t.vilkar ? { avkryss: 'Jeg har lest vilkårene' } : {})) return;
         knapp.disabled = true;
         try { vis(await rpc('godta_tilbud', { p_token: token })); } catch (e) {
           if (e.message === 'tilbudet er trukket tilbake') { vis({ ...t, status: 'trukket', tilgjengelig: false }); return; }
@@ -86,7 +87,8 @@ function visUtilgjengelig(t) {
     el('div', { klasse: 'kort midtboks', id: trukket ? 'trukket' : 'utilgjengelig' },
       el('h1', { tekst: `Tilbud ${t.nummer}` }),
       el('p', { tekst: trukket ? 'Tilbudet er trukket tilbake.' : 'Tilbudet er ikke lenger tilgjengelig.' }),
-      el('p', { klasse: 'muted', tekst: `Ta kontakt med ${t.firma_navn}.` })));
+      el('p', { klasse: 'muted', tekst: `Ta kontakt med ${t.firma_navn}.` }),
+      kontaktBoks(null, t.firma_kontakt)));
 }
 
 (async () => {

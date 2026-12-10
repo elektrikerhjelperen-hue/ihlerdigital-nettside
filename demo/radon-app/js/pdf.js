@@ -1,6 +1,6 @@
 // Liten PDF-lager uten tredjepartsbibliotek: A4, Helvetica (WinAnsi, så æøå virker), tekst, streker og felt.
 // Brukes til tilbudet (forhåndsvisning/nedlasting i appen og på kundens side). Ren funksjon – testet i test/pdf.test.mjs.
-import { kr, mvaAv, datoNorsk } from './tilbudlogikk.js';
+import { kr, mvaAv, datoNorsk, kontaktLinjer } from './tilbudlogikk.js';
 
 const A4 = [595.28, 841.89];
 // Bredder (1/1000 em) for Helvetica, nok til å høyrestille tall og bryte linjer. Ukjente tegn regnes som 556.
@@ -120,6 +120,39 @@ export function rgb(hex, reserve = [0.2, 0.2, 0.2]) {
   return typeof hex === 'string' && /^#[0-9a-f]{6}$/i.test(hex.trim()) ? [1, 3, 5].map((i) => parseInt(hex.trim().slice(i, i + 2), 16) / 255) : reserve;
 }
 
+/**
+ * Bunnteksten på hver side (jobb 1408): firmanavnet og kontaktinfoen (telefon, e-post, org.nr., adresse) i én eller to grå
+ * linjer under BUNN. Tom kontaktinfo = ingen bunntekst.
+ */
+function bunntekst(pdf, V, H, navn, kontakt) {
+  const linjer = kontaktLinjer(kontakt);
+  if (!linjer.length) return;
+  // Hele felt per linje (et felt deles bare når det alene er for langt), «·» mellom feltene. Høyst 3 linjer, så bunnteksten
+  // aldri går inn i innholdet over BUNN; vanlig kontaktinfo bruker 1–2. Blir det mer, slutter siste linje med «…».
+  const MAKS = H - V;
+  const kutt = (t) => { let x = t; while (x && bredde(`${x}…`, 9) > MAKS) x = x.slice(0, -1); return `${x}…`; };
+  const deler = (t) => bryt(t, 9, MAKS).flatMap((l) => {
+    const ut = []; let rest = l;
+    while (bredde(rest, 9) > MAKS) { let n = rest.length; while (n > 1 && bredde(rest.slice(0, n), 9) > MAKS) n--; ut.push(rest.slice(0, n)); rest = rest.slice(n); }
+    return [...ut, rest];
+  });
+  let rader = [];
+  for (const felt of [navn, ...linjer].filter(Boolean)) {
+    const prov = rader.length ? `${rader[rader.length - 1]}  ·  ${felt}` : felt;
+    if (rader.length && bredde(prov, 9) <= MAKS) rader[rader.length - 1] = prov;
+    else rader.push(...deler(felt));
+  }
+  if (rader.length > 3) rader = [...rader.slice(0, 2), kutt(rader[2])];
+  const topp = A4[1] - 30 - rader.length * 11;
+  const gjeldende = pdf.ops;
+  for (const ops of pdf.sider) {
+    pdf.ops = ops;
+    pdf.strek(V, topp - 10, H, topp - 10);
+    rader.forEach((r, i) => pdf.tekst(V, topp + i * 11, r, { str: 9, farge: [0.25, 0.25, 0.25] }));
+  }
+  pdf.ops = gjeldende;
+}
+
 /** Toppen på hver side: stripe i firmafargen, logo (eller firmanavnet) til venstre, tittel til høyre. */
 function sidetopp(pdf, V, H, { farge, logo, navn, tittel }) {
   pdf.felt(0, 0, A4[0], 8, farge);
@@ -134,7 +167,8 @@ function sidetopp(pdf, V, H, { farge, logo, navn, tittel }) {
 
 /**
  * Tilbudet som PDF. utseende = { hoved: '#rrggbb' (stripa øverst), logo: { data, bredde, hoyde } (JPEG) } fra firmatemaet. t = { firma_navn, nummer, dato (iso), gyldig_til, kunde_navn, kunde_adresse, kunde_postnr, kunde_poststed,
- * kunde_telefon, kunde_epost, linjer [{ navn, beskrivelse, antall, pris_ore }], sum_ore, notat, lenke }.
+ * kunde_telefon, kunde_epost, linjer [{ navn, beskrivelse, antall, pris_ore }], sum_ore, notat, vilkar, lenke, status, akseptert_tid,
+ * firma_kontakt }. Godtatt = «Godtatt <dato>» i stedet for lenken; trukket = ingen lenke.
  */
 export function tilbudPdf(t, utseende = {}) {
   const pdf = new Pdf();
@@ -204,18 +238,24 @@ export function tilbudPdf(t, utseende = {}) {
     }
     y += 12;
   }
-  if (t.lenke) {
+  if (t.status === 'akseptert' && t.akseptert_tid) {
+    // Godtatt (jobb 1408): ingen «Godta her»-lenke, men når det ble godtatt.
+    if (y + 30 > BUNN) { pdf.ny(); topp(false); }
+    pdf.tekst(V, y, `Godtatt ${datoNorsk(new Date(t.akseptert_tid).toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' }))}`, { str: 11, fet: true, farge: [0.17, 0.48, 0.04] }); y += 16;
+  } else if (t.lenke && t.status !== 'trukket') {
     if (y + 30 > BUNN) { pdf.ny(); topp(false); }
     pdf.tekst(V, y, 'Godta tilbudet her:', { str: 10, fet: true }); y += 14;
     for (const l of bryt(t.lenke.replace(/(.{60})/g, '$1 '), 8.5, H - V)) { pdf.tekst(V, y, l.replace(/ /g, ''), { str: 8.5, farge: gra }); y += 11; }
   }
+  bunntekst(pdf, V, H, t.firma_navn, t.firma_kontakt);
   return pdf.bytes();
 }
 
 /**
  * Sluttkontrollen (eller befaringssjekklisten) som PDF til kunden. d = { firma_navn, tittel, kunde_navn, kunde_adresse,
  * kunde_postnr, kunde_poststed, dato (avtalens dag, iso), utfylt (iso), montor, punkter [{ tekst, ok }],
- * felt [{ navn, verdi, enhet }], notat, hoppet_over, begrunnelse }. Lages av sjekklogikk.pdfData.
+ * felt [{ navn, verdi, enhet }], notat, hoppet_over, begrunnelse, firma_kontakt, bilder [{ data (JPEG), bredde, hoyde, tekst }] }.
+ * Lages av sjekklogikk.pdfData.
  */
 export function sjekklistePdf(d, utseende = {}) {
   const pdf = new Pdf();
@@ -281,7 +321,27 @@ export function sjekklistePdf(d, utseende = {}) {
     plass(30);
     pdf.tekst(V, y, 'Merknad', { str: 12, fet: true }); y += 18;
     for (const l of bryt(d.notat, 10.5, H - V)) { plass(14); pdf.tekst(V, y, l, { str: 10.5 }); y += 14; }
+    y += 14;
   }
+  // Bildene (jobb 1408): inntil 6, tre i bredden, hver i en rute på ca. 150 × 112 pt (forholdet beholdes).
+  const bilder = (d.bilder ?? []).filter((b) => b?.data?.length && b.bredde > 0 && b.hoyde > 0).slice(0, 6);
+  if (bilder.length) {
+    const GAP = 12; const W = (H - V - 2 * GAP) / 3; const HH = W * 0.75;
+    plass(34 + HH + 22); // overskriften står aldri alene nederst
+    pdf.tekst(V, y, 'Bilder', { str: 12, fet: true }); y += 12;
+    for (let i = 0; i < bilder.length; i += 3) {
+      plass(HH + 22);
+      bilder.slice(i, i + 3).forEach((b, j) => {
+        const s = Math.min(W / b.bredde, HH / b.hoyde);
+        const w = b.bredde * s; const h = b.hoyde * s;
+        const x = V + j * (W + GAP);
+        pdf.bilde(x + (W - w) / 2, y + (HH - h) / 2, w, h, b);
+        if (b.tekst) pdf.tekst(x, y + HH + 11, bryt(b.tekst, 8.5, W)[0], { str: 8.5, farge: gra });
+      });
+      y += HH + 22;
+    }
+  }
+  bunntekst(pdf, V, H, d.firma_navn, d.firma_kontakt);
   return pdf.bytes();
 }
 

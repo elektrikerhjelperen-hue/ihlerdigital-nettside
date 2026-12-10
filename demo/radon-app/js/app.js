@@ -17,6 +17,7 @@ import * as mindag from './mindag.js';
 import * as ansatte from './ansatte.js';
 import * as tilbud from './tilbud.js';
 import * as bil from './bil.js';
+import { startTilbake } from './tilbake.js';
 import * as maler from './maler.js';
 import * as oversikt from './oversikt.js';
 import * as avvik from './avvik.js';
@@ -401,9 +402,10 @@ export function bilModus(pa) {
 async function visRute() {
   if (!S.firma) return;
   const [navn, ...rest] = location.hash.replace(/^#/, '').split('/');
+  if (aktiv === 'bil' && navn !== 'bil' && VISNINGER[navn]?.synlig()) { bil.settPa(false); bil.nullstill(); } // tilbake ut av bil-modus = «Vanlig visning» (jobb 1406)
   let valgt = VISNINGER[navn]?.synlig() ? navn : standardVisning();
   if (!valgt) { visSeksjon('ingen'); visIngenTilgang(); return; }
-  if (valgt !== navn) { history.replaceState(null, '', `#${valgt}`); }
+  if (valgt !== navn) { history.replaceState(history.state, '', `#${valgt}`); } // tilstanden er tilbake-knappens (tilbake.js)
   const ny = valgt !== aktiv;
   aktiv = valgt;
   visSeksjon(valgt);
@@ -422,7 +424,8 @@ function visIngenTilgang() {
   $('vis-ingen').replaceChildren(el('div', { klasse: 'kort midtboks' },
     el('h1', { tekst: 'Ingen tilgang' }),
     el('p', { klasse: 'muted', tekst: `Innlogget som ${S.oppsett?.epost ?? ''}.` }),
-    el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Logg ut', onclick: () => loggUtKnapp() })));
+    el('p', { id: 'ingen-forklaring', tekst: 'Denne e-posten er ikke lagt inn hos noe firma. Logg inn med adressen lederen din har registrert, eller be lederen legge deg inn.' }),
+    el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Prøv en annen e-post', onclick: () => loggUtKnapp() })));
 }
 
 function visFirmaskjema() {
@@ -441,6 +444,8 @@ function visFirmaskjema() {
     },
   },
   el('h1', { tekst: 'Nytt firma' }),
+  el('p', { id: 'firma-hint', klasse: 'muted', tekst: `Du er innlogget som ${S.oppsett?.epost ?? ''}. Hører du til et firma som allerede bruker appen? Da skal du ikke lage et nytt: logg inn med e-posten lederen din la inn, eller be lederen legge deg inn.` }),
+  el('button', { type: 'button', klasse: 'lenke', id: 'firma-annen-epost', tekst: 'Prøv en annen e-post', onclick: () => loggUtKnapp() }),
   el('label', { for: 'firma-navn', tekst: 'Firmanavn' }), el('input', { id: 'firma-navn', required: true, maxlength: 120, autocomplete: 'organization' }),
   el('label', { for: 'mitt-navn', tekst: 'Ditt navn' }), el('input', { id: 'mitt-navn', required: true, maxlength: 80, autocomplete: 'name' }),
   feil,
@@ -554,6 +559,7 @@ function init() {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { let t = null; try { t = localStorage.getItem('ri-tema'); } catch { /* */ } settTema(t); });
   kobleInnlogging();
   kobleMeny();
+  startTilbake(); // tilbake-knappen lukker øverste dialog / bil-steg, spør når noe er ulagret (jobb 1406)
   bil.vedVanlig(() => bilModus(false));
   mindag.vedBil(() => bilModus(true));
   mindag.vedAvvik((v) => avvik.meldAvvikDialog(v));

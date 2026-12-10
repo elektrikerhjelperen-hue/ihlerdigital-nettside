@@ -24,7 +24,8 @@ export const sorter = (liste) => [...liste].sort((a, b) => new Date(b.opprettet)
 export function medVentende(server, ventende, kunde) {
   const ids = new Set(server.map((n) => n.id));
   const venter = ventende.filter((v) => v.kunde === kunde && !ids.has(v.id))
-    .map((v) => ({ id: v.id, kunde_id: v.kunde, tekst: v.tekst, navn: v.navn ?? '', opprettet: v.tid, egen: true, kan_endre: false, venter: true, avvist: v.avvist ?? null, versjon: null }));
+    .map((v) => ({ id: v.id, kunde_id: v.kunde, tekst: v.tekst, navn: v.navn ?? '', opprettet: v.tid, egen: true, kan_endre: false, venter: true, avvist: v.avvist ?? null, versjon: null,
+      avtale_id: v.avtale ?? null, avtale_type: v.avtaleType ?? null }));
   return sorter([...server, ...venter]);
 }
 
@@ -35,6 +36,12 @@ export function erNettfeil(e) {
   if (typeof e.status === 'number' && e.status > 0) return e.status >= 500 || e.status === 408 || e.status === 429;
   // Bare nettleserens egne nettfeil – en programfeil (TypeError «Cannot read properties …») er ikke nett og prøves ikke igjen (jobb 1403).
   return /failed to fetch|networkerror|load failed|network request failed|network connection was lost|internet connection appears to be offline|offline|internet_disconnected/i.test(String(e.message ?? e));
+}
+
+/** Hvem/når-linja over et notat. Skrevet på en jobb (jobb 1406): «Fra Tor Tekniker» + tid + avtaletypen, så kontoret ser hvor det kom fra. */
+export function notatHode(n) {
+  const navn = n.navn || 'Ukjent';
+  return n.avtale_id ? { navn: `Fra ${navn}`, tid: notatTid(n.opprettet), type: n.avtale_type || 'Jobb' } : { navn, tid: notatTid(n.opprettet), type: '' };
 }
 
 const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];

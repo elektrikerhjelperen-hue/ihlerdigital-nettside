@@ -1,5 +1,5 @@
 // Dialogen for ny avtale / endre avtale (kunde, type, dag, tid, varighet, montør, notat) med varsel om dobbeltbooking.
-import { $, el, vis, feiltekst, bekreft, erIos, debounce, ikon, gjor } from './ui.js';
+import { $, el, vis, feiltekst, bekreft, erIos, erMac, erAndroid, debounce, ikon, gjor } from './ui.js';
 import { standardType, arbeidsType, typeIkon } from './typer.js';
 import { TYPER, TYPE_REKKE, isoDag, fraIsoDag, klokke, tilMin, vedMin, minutter, tidsrom, finnKonflikt, varighetTekst, kartLenke, fullAdresse, dagStart, pluss, datoKort, forslagForTilbud } from './tid.js';
 import { ferdigKnappTrykket, apneSjekkliste, slagForAvtale, ferdigTekst } from './sjekkliste.js';
@@ -8,6 +8,7 @@ import { skjemaBoks } from './skjema.js';
 import { tripletexKnapp } from './regnskap.js';
 import { S, erUtforer, kanSkrive, erPlanlegger, kanPlanlegge, planbare, medlem, visningsnavn, hentKunder, lagreKunde, hentAvtaler, lagreAvtale, slettAvtale, Dobbeltbooking, tilbudIKalender, hentTilbud } from './data.js';
 import { lagreMedNett, VENT_TEKST } from './utboks.js';
+import { jobbNotatBoks } from './notat.js';
 
 const VARIGHETER = [15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480];
 
@@ -21,13 +22,14 @@ export function konfliktTekst(montorId, annen) {
 /**
  * Lagrer og spør ved dobbeltbooking («Lagre likevel»). Gir lagret avtale, eller null hvis brukeren avbrøt.
  */
-export async function lagreMedSjekk(gammel, felt, { id = null } = {}) {
+export async function lagreMedSjekk(gammel, felt, { id = null, varsletId = null } = {}) {
   try {
     return await lagreAvtale(gammel, felt, { id });
   } catch (e) {
     if (!(e instanceof Dobbeltbooking)) throw e;
     const montor = felt.montor_id ?? gammel?.montor_id;
-    const ja = await bekreft('Dobbeltbooking', konfliktTekst(montor, e.annen), 'Lagre likevel', 'Avbryt');
+    // Dialogen har allerede vist varselet om akkurat denne avtalen, og knappen sa «Lagre likevel»: ikke spør en gang til (jobb 1407).
+    const ja = (varsletId && e.annen?.id === varsletId) || await bekreft('Dobbeltbooking', konfliktTekst(montor, e.annen), 'Lagre likevel', 'Avbryt');
     if (!ja) return null;
     return lagreAvtale(gammel, felt, { tillat: true, id });
   }
@@ -130,22 +132,25 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
     tegnKunde();
 
     // ---- dobbeltbooking (varsel mens man fyller ut)
-    let sjekkNr = 0;
+    let sjekkNr = 0; let varsletId = null;
     const sjekkKonflikt = debounce(async () => {
       const nr = ++sjekkNr;
       const s = beregnStart(); const m = Number(varighet.value);
-      if (!s || !montor.value || !skriv) { varsel.hidden = true; return; }
+      if (!s || !montor.value || !skriv) { varsel.hidden = true; varsletId = null; return; }
       const ny = { id: avtale?.id ?? 'ny', montor_id: montor.value, start: s, slutt: new Date(s.getTime() + m * 60000) };
       try {
         const rader = await hentAvtaler(dagStart(s), pluss(dagStart(s), 2));
         if (nr !== sjekkNr) return;
         const annen = finnKonflikt(rader, ny);
+        varsletId = annen?.id ?? null;
         varsel.replaceChildren(...(annen ? [el('b', { tekst: '⚠ Dobbeltbooking: ' }), konfliktTekst(montor.value, annen)] : []));
         varsel.hidden = !annen;
         const lagreK = d.querySelector('button[type=submit]');
         if (lagreK) lagreK.textContent = annen ? 'Lagre likevel' : 'Lagre';
-      } catch { varsel.hidden = true; }
+      } catch { varsel.hidden = true; varsletId = null; }
     }, 250);
+    // Varselet gjelder bare tidspunktet det ble vist for: ved endring nullstilles det med en gang (før debounce).
+    for (const f of [dag, fra, montor, varighet]) for (const h of ['change', 'input']) f.addEventListener(h, () => { varsletId = null; });
     for (const f of [dag, fra, montor]) f.addEventListener('change', sjekkKonflikt);
     fra.addEventListener('input', sjekkKonflikt);
     // «Foreslått: …» gjelder bare så lenge feltene står som foreslått; endres dag, tid eller hvem, skjules teksten.
@@ -160,7 +165,7 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
     // ---- knapper: nederst bare Avbryt/Lagre. Naviger og Ferdig øverst i dialogen, Slett for seg selv nederst.
     const adr = kunde ? fullAdresse(kunde) : '';
     const handlinger = el('div', { klasse: 'handlinger' });
-    if (avtale && adr) handlinger.append(el('a', { klasse: 'knapp gul', href: kartLenke(adr, erIos()), target: '_blank', rel: 'noopener' }, ikon('naviger'), 'Naviger'));
+    if (avtale && adr) handlinger.append(el('a', { klasse: 'knapp gul', href: kartLenke(adr, erIos() || erMac(), erAndroid()), target: '_blank', rel: 'noopener' }, ikon('naviger'), 'Naviger'));
     if (avtale?.kunde_telefon) handlinger.append(el('a', { klasse: 'knapp lys', href: `tel:${avtale.kunde_telefon.replace(/[^\d+]/g, '')}` }, ikon('tlf'), 'Ring'));
     if (avtale && (egen || skriv)) {
       handlinger.append(el('button', {
@@ -235,7 +240,7 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
             const lik = (a, b) => (a instanceof Date ? a.getTime() === b?.getTime?.() : a === b);
             const felt = avtale ? Object.fromEntries(Object.entries(alle).filter(([k, v]) => !lik(v, avtale[k] ?? (k === 'notat' ? '' : avtale[k])))) : alle;
             if (avtale && !Object.keys(felt).length) return { ingen: true };
-            return { lagret: await lagreMedSjekk(avtale, felt, { id: nyAvtaleId }) };
+            return { lagret: await lagreMedSjekk(avtale, felt, { id: nyAvtaleId, varsletId: varsel.hidden ? null : varsletId }) };
           }, { signal: avbryt.signal, vedVent: () => { venter.hidden = false; } });
           if (svar.ingen) { d.close(); return; }
           const { lagret } = svar;
@@ -253,7 +258,8 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
       avtale ? el('p', { klasse: 'muted liten', tekst: [adr, avtale.ferdig_tid ? `Ferdig ${datoKort(avtale.ferdig_tid)} ${klokke(avtale.ferdig_tid)}` : ''].filter(Boolean).join(' · ') }) : '',
       handlinger.childElementCount ? handlinger : '',
       dokumentasjon,
-      ...(avtale && !skriv ? [lesVisning()] : [
+      // Notat på jobben (jobb 1406): den som bare ser avtalen (montøren) kan skrive eller snakke inn notat på kunden herfra.
+      ...(avtale && !skriv ? [lesVisning(), avtale.kunde_id ? jobbNotatBoks(avtale, TYPER[type]?.navn ?? type, { ny: true }) : ''] : [
         el('label', { for: 'a-kunde', tekst: 'Kunde' }), kundeBoks,
         el('label', { tekst: 'Type' }), typeBoks,
         el('div', { klasse: 'to-felt' },

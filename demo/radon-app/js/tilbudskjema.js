@@ -3,11 +3,13 @@
 // SMS (sms:), e-post (mailto:) og Del (navigator.share) fra montørens egen telefon, så kunden faktisk får lenken (jobb 1337).
 import { $, el, vis as melding, feiltekst, bekreft, debounce, ikon, erIos } from './ui.js';
 import { SERVER } from './config.js';
-import { S, hentKunder, lagreKunde, hentPrisliste, hentVilkar, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud } from './data.js';
-import { kr, tolkTale, isoIdag, plussDager, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, kundeForslag, prisEndringer } from './tilbudlogikk.js';
+import { S, hentKunder, lagreKunde, hentPrisliste, hentVilkar, hentKontakt, firmaKontakt, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud } from './data.js';
+import { kr, tolkTale, isoIdag, plussDager, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, prisEndringer } from './tilbudlogikk.js';
 import { smsLenke, smsTekst, sjekkTelefon, epostLenke, epostEmne, epostTekst } from './billogikk.js';
 import { fullAdresse } from './tid.js';
 import { tilbudArk, arkData, pdfKnapp } from './tilbudvis.js';
+import { adresseForslag, varmAdresser, kunderSomLigner } from './taleretting.js';
+import { hintTekst } from './adresselogikk.js';
 
 import { stillhetsvakt } from './talestopp.js';
 /** «9. desember» (Oslo-tid i nettleseren). */
@@ -19,7 +21,7 @@ let varer = null; // prislisten (lastes når Tilbud vises, så «Snakk inn» kan
 let vilkarNa = '';
 /** Prislisten (og firmaets vilkår, som forhåndsvisningen viser før «Send» kopierer dem til tilbudet). */
 export async function lastVarer() {
-  [varer, vilkarNa] = await Promise.all([hentPrisliste(), hentVilkar().catch(() => vilkarNa)]);
+  [varer, vilkarNa] = await Promise.all([hentPrisliste(), hentVilkar().catch(() => vilkarNa), hentKontakt().catch(() => {})]);
   return varer;
 }
 export const prisliste = () => varer ?? [];
@@ -55,6 +57,7 @@ export async function apneTilbud(t) {
 
 function dialog() {
   const d = $('dialog-tilbud');
+  d.dataset.tilbake = 'selv'; // tilbake-knappen (tilbake.js): tilbudet spør selv («Forkaste tilbudet?»)
   return d;
 }
 
@@ -120,7 +123,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     r.onend = () => { vakt.slutt(); if (lytter === r) lytter = null; settMik(false); brukTale(tale.value); if (tale.value.trim()) sjekk.hidden = false; };
     try { r.start(); lytter = r; settMik(true); } catch (e) { console.error(e); tale.focus(); }
   };
-  mik.addEventListener('click', startLytting);
+  mik.addEventListener('click', () => { varmAdresser(); startLytting(); });
   tale.addEventListener('input', debounce(() => brukTale(tale.value), 500));
 
   // ---- kunde
@@ -134,6 +137,9 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
   const forslag = el('div', { klasse: 'forslag', hidden: true });
   // Kjent kunde ut fra navnet som ble sagt: forslag rett under navnet, aldri valgt av seg selv (M4, som iPhone-appen i jobb 1284).
   const kjent = el('div', { klasse: 'kjentkunde', id: 't-kjent', hidden: true });
+  // Adresse som ikke finnes: «Mente du Kvednavegen 12, 3570 Ål?» fra Kartverket (modulen «tale», jobb 1485). Ett trykk fyller
+  // feltene; ellers står det som ble sagt. Bare adresseteksten sendes.
+  const adrForslag = el('div', { klasse: 'kjentkunde', id: 't-adresse-forslag', hidden: true });
   // Telefonen sjekkes (8 sifre, mobil for SMS), men stopper ingenting (M4).
   const tlfMerk = el('p', { klasse: 'feltmerk', id: 't-tlf-merk', role: 'status', hidden: true });
   const nyFelt = el('div', { klasse: 'nykunde' },
@@ -141,6 +147,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     kjent,
     felt('adresse', 'Adresse', { maxlength: 200 }),
     el('div', { klasse: 'to-felt' }, felt('postnr', 'Postnr', { inputmode: 'numeric', maxlength: 4 }), felt('poststed', 'Poststed', { maxlength: 80 })),
+    adrForslag,
     el('div', { klasse: 'to-felt' }, felt('telefon', 'Telefon', { type: 'tel', maxlength: 40 }, tlfMerk), felt('epost', 'E-post', { type: 'email', maxlength: 200, inputmode: 'email' })));
   const sjekkTlf = () => { const m = sjekkTelefon(kf.telefon.value, { sms: true }); tlfMerk.textContent = m; tlfMerk.hidden = !m; };
   kf.telefon.addEventListener('input', sjekkTlf);
@@ -150,21 +157,39 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     const mitt = ++forslagNr;
     const navn = kf.navn.value.trim();
     if (valgt || !navn || !kf.navn.dataset.auto) { kjent.hidden = true; return; }
-    let treff = [];
+    let treff = []; // [{ kunde, grunner }]
     try {
       const medNavn = await hentKunder(navn, 20);
       const like = medNavn.filter((k) => k.navn.trim().toLowerCase() === navn.toLowerCase());
-      if (like.length) treff = like;
+      if (like.length) treff = like.map((kunde) => ({ kunde }));
       else {
         alleKunder ??= await hentKunder('', 500);
-        treff = kundeForslag(navn, alleKunder);
+        // Navnet hørt litt feil: kunder som ligner på navn (lyd og stavemåte), sammen med adresse og telefon når det er sagt
+        treff = kunderSomLigner({ navn, adresse: kf.adresse.value.trim(), telefon: kf.telefon.value.trim() }, alleKunder);
       }
     } catch { /* uten nett: ingen forslag */ }
     if (mitt !== forslagNr || valgt || kf.navn.value.trim() !== navn) return;
-    kjent.replaceChildren(...treff.slice(0, 3).map((k) => el('button', { type: 'button', klasse: 'knapp lys', 'data-kunde': k.id, onclick: () => velgKunde(k) },
-      el('span', {}, el('b', { tekst: `Bruk ${k.navn}` }), ' (kunde fra før)', fullAdresse(k) ? el('small', { tekst: fullAdresse(k) }) : ''))));
+    kjent.replaceChildren(...treff.slice(0, 3).map(({ kunde: k, grunner }) => el('button', { type: 'button', klasse: 'knapp lys', 'data-kunde': k.id, onclick: () => velgKunde(k) },
+      el('span', {}, el('b', { tekst: grunner ? `Mente du ${k.navn}?` : `Bruk ${k.navn}` }), ' (kunde fra før)',
+        el('small', { tekst: [grunner ? hintTekst(grunner) : '', fullAdresse(k)].filter(Boolean).join(' · ') })))));
     kjent.hidden = !treff.length;
   };
+  let adrNr = 0;
+  const visAdresse = async (tekst) => {
+    const mitt = ++adrNr;
+    adrForslag.hidden = true;
+    const auto = ['adresse', 'postnr', 'poststed'].every((f) => !kf[f].value.trim() || kf[f].dataset.auto);
+    const sagt = { adresse: kf.adresse.value.trim(), postnr: kf.postnr.value.trim(), poststed: kf.poststed.value.trim(), tekst };
+    if (valgt || !sagt.adresse || !auto) return;
+    const f = await adresseForslag(sagt);
+    if (!f || mitt !== adrNr || valgt || kf.adresse.value.trim() !== sagt.adresse) return;
+    adrForslag.replaceChildren(el('button', { type: 'button', klasse: 'knapp lys', id: 't-adresse-bruk', onclick: () => {
+      for (const k of ['adresse', 'postnr', 'poststed']) { kf[k].value = f[k]; delete kf[k].dataset.auto; } // valgt av brukeren: tale overskriver ikke
+      adrForslag.hidden = true; visKjent();
+    } }, el('span', {}, el('b', { tekst: `Mente du ${f.tekst}?` }), el('small', { tekst: `Trykk for å bruke. Ellers står det du sa. Adresse fra ${f.kilde}` }))));
+    adrForslag.hidden = false;
+  };
+  for (const k of ['adresse', 'postnr', 'poststed']) kf[k].addEventListener('input', () => { adrForslag.hidden = true; adrNr++; });
   kf.navn.addEventListener('input', () => { kjent.hidden = true; forslagNr++; });
   const visForslag = debounce(async () => {
     const q = kf.navn.value.trim();
@@ -176,7 +201,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
   }, 250);
   kf.navn.addEventListener('input', visForslag);
   kf.navn.addEventListener('blur', () => setTimeout(() => { forslag.hidden = true; }, 200));
-  const velgKunde = (k) => { valgt = k; forslag.hidden = true; kjent.hidden = true; tegnKunde(); };
+  const velgKunde = (k) => { valgt = k; forslag.hidden = true; kjent.hidden = true; adrForslag.hidden = true; adrNr++; tegnKunde(); };
   const tegnKunde = () => {
     if (valgt) {
       kundeBoks.replaceChildren(el('label', { tekst: 'Kunde' }), el('div', { klasse: 'valgt-kunde' },
@@ -237,6 +262,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
       }
       sjekkTlf();
       visKjent();
+      visAdresse(tekst);
       // Kjent telefonnummer: bruk kunden som finnes.
       if (r.kunde.telefon) {
         const sifre = r.kunde.telefon.replace(/\D/g, '');
@@ -252,7 +278,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     tegnVarer();
   }
 
-  const gyldig = el('input', { id: 't-gyldig', type: 'date', verdi: t?.gyldig_til ?? plussDager(isoIdag(), 30), min: isoIdag() });
+  const gyldig = el('input', { id: 't-gyldig', type: 'date', verdi: t?.gyldig_til ?? plussDager(isoIdag(), 30), min: isoIdag(), max: plussDager(isoIdag(), 365) }); // høyst ett år fram, som serveren (B4)
   const merknad = el('textarea', { id: 't-merknad', rows: 2, maxlength: 2000, verdi: t?.notat ?? '' });
 
   // ---- lagre (utkast) og gå til forhåndsvisning
@@ -339,6 +365,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
       for (const [k, verdi] of Object.entries(utfylt.tolket ?? {})) if (kf[k] && verdi) { kf[k].value = verdi; kf[k].dataset.auto = '1'; }
       sjekkTlf();
       visKjent();
+      visAdresse(tekst);
     }
     sjekk.hidden = !tale.value.trim();
   }
@@ -373,7 +400,7 @@ function forhandsvis(d, t) {
   d.oncancel = null; // Esc lukker som før (utkastet er lagret)
   // Vilkårene kan være endret siden prislisten ble lastet: hent på nytt, så forhåndsvisningen viser det «Send» kopierer.
   hentVilkar().then((v) => { if (v !== vilkarNa) { vilkarNa = v ?? ''; if (d.open && d.querySelector('[data-ark]')) forhandsvis(d, t); } }).catch(() => {});
-  const data = arkData({ ...t, vilkar: vilkarNa }, { firmaNavn: S.firma.firma_navn });
+  const data = arkData({ ...t, vilkar: vilkarNa }, { firmaNavn: S.firma.firma_navn, kontakt: firmaKontakt() });
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
   d.replaceChildren(
     el('div', { klasse: 'innhold' },
@@ -444,7 +471,7 @@ function visSendt(t, dEnd = null, { beskjed = 'Lenken er laget.' } = {}) {
     d.addEventListener('close', () => { if (ferdigSvar === los) { ferdigSvar = null; los(null); } }, { once: true });
   }) : null;
   const lenke = t.token ? kundeLenke(t.token) : '';
-  const data = arkData(t, { firmaNavn: S.firma.firma_navn, lenke });
+  const data = arkData(t, { firmaNavn: S.firma.firma_navn, lenke, kontakt: firmaKontakt() });
   const st = tilbudStatus(t);
   const lenkeFelt = el('input', { id: 't-lenke', readonly: true, verdi: lenke, 'aria-label': 'Lenken til kunden' });
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });

@@ -1,12 +1,13 @@
 // Tilbudet som et A4-lignende ark på skjermen (forhåndsvisning i appen og kundens side), og PDF-nedlasting.
 // All tekst settes med textContent (via el).
 import { el } from './ui.js';
-import { kr, mvaAv, datoNorsk, isoIdag } from './tilbudlogikk.js';
+import { kr, mvaAv, datoNorsk, isoIdag, kontaktLinjer } from './tilbudlogikk.js';
 import { tilbudPdf } from './pdf.js';
 import { pdfUtseende } from './tema.js';
 
 /** Data til arket/PDF fra en tilbudsrad (appen) eller kundens svar. */
-export function arkData(t, { firmaNavn, lenke } = {}) {
+/** kontakt = firmaets kontaktinfo (appen: data.firmaKontakt(); kundesiden får den med tilbudet som firma_kontakt). */
+export function arkData(t, { firmaNavn, lenke, kontakt } = {}) {
   return {
     firma_navn: t.firma_navn ?? firmaNavn ?? '', nummer: t.nummer,
     // Norsk dato (ikke UTC-dagen i tidsstempelet)
@@ -14,6 +15,7 @@ export function arkData(t, { firmaNavn, lenke } = {}) {
     kunde_navn: t.kunde_navn, kunde_adresse: t.kunde_adresse, kunde_postnr: t.kunde_postnr, kunde_poststed: t.kunde_poststed,
     kunde_telefon: t.kunde_telefon, kunde_epost: t.kunde_epost,
     linjer: t.linjer ?? [], sum_ore: t.sum_ore ?? 0, notat: t.notat ?? '', vilkar: t.vilkar ?? '', lenke: lenke ?? null,
+    status: t.status ?? null, akseptert_tid: t.akseptert_tid ?? null, firma_kontakt: t.firma_kontakt ?? kontakt ?? {},
   };
 }
 
@@ -37,7 +39,21 @@ export function tilbudArk(d) {
     el('div', { klasse: 'mva' }, el('span', { tekst: 'herav mva 25 %' }), el('span', { tekst: kr(mvaAv(d.sum_ore)) })),
     d.notat ? el('p', { klasse: 'merknad', tekst: d.notat }) : '',
     // Vilkårene firmaet la inn (tilbudets egen kopi). Tomt = ingenting vises.
-    d.vilkar ? el('section', { klasse: 'vilkar', 'data-vilkar': '' }, el('h3', { tekst: 'Vilkår' }), el('p', { tekst: d.vilkar })) : '');
+    d.vilkar ? el('section', { klasse: 'vilkar', 'data-vilkar': '' }, el('h3', { tekst: 'Vilkår' }), el('p', { tekst: d.vilkar })) : '',
+    kontaktBoks(d.firma_navn, d.firma_kontakt));
+}
+
+/** Firmaets kontaktinfo nederst (jobb 1408). Tom = ingenting. Telefon og e-post er lenker, så kunden kan ringe/skrive direkte. */
+export function kontaktBoks(navn, k) {
+  if (!kontaktLinjer(k).length) return '';
+  const s = (v) => (typeof v === 'string' ? v.trim() : '');
+  const rad = (etikett, verdi, href) => el('div', {}, el('span', { klasse: 'muted', tekst: etikett }), href ? el('a', { href, tekst: verdi }) : el('span', { tekst: verdi }));
+  return el('footer', { klasse: 'firmakontakt', 'data-kontakt': '' },
+    navn ? el('b', { tekst: navn }) : '',
+    s(k.telefon) ? rad('Telefon', s(k.telefon), `tel:${s(k.telefon).replace(/[^0-9+]/g, '')}`) : '',
+    s(k.epost) ? rad('E-post', s(k.epost), `mailto:${s(k.epost)}`) : '',
+    s(k.orgnr) ? rad('Org.nr.', s(k.orgnr)) : '',
+    s(k.adresse) ? rad('Adresse', s(k.adresse)) : '');
 }
 
 /** «PDF»-knapp: lager fila i nettleseren og åpner/laster den ned. */

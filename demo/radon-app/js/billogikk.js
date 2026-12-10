@@ -11,28 +11,35 @@ const sifre = (s) => String(s ?? '').replace(/\D/g, '').replace(/^47(?=\d{8}$)/,
 const enkel = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /**
- * Hvilken kunde mener brukeren? tolket = { navn, telefon, … } fra tolkTale.
+ * Hvilken kunde mener brukeren? tolket = { navn, telefon, adresse, … } fra tolkTale.
  * medTlf = treff på telefonnummer, medNavn = treff på navn (fra serveren, eller alle kunder når navnet ikke ga treff).
- * Gir { kunde } (sikker), { valg: [..] } (flere mulige, maks 3) eller { ny: true }.
+ * ligner(tolket, kunder) = kjente kunder som ligner ([{ kunde, grunner }], modulen «tale», jobb 1485); standard: nesten likt navn.
+ * Gir { kunde } (sikker), { valg: [..], hint: [{ kunde, grunner }] } (flere mulige, maks 3) eller { ny: true }.
+ * Bare helt likt telefonnummer eller helt likt navn velges av seg selv; alt annet er et spørsmål.
  */
-export function finnKunde(tolket, medTlf = [], medNavn = []) {
+export function finnKunde(tolket, medTlf = [], medNavn = [], ligner = (t, k) => kundeForslag(t.navn, k).map((kunde) => ({ kunde, grunner: ['navn'] }))) {
   const tlf = sifre(tolket.telefon);
   if (tlf.length === 8) {
     const t = medTlf.filter((k) => sifre(k.telefon) === tlf);
     if (t.length === 1) return { kunde: t[0] };
     if (t.length > 1) return { valg: t.slice(0, 3) };
-    return { ny: true }; // nytt nummer = ny kunde, selv om noen andre heter det samme
+    // Nytt nummer = ny kunde, selv om noen andre heter det samme – med mindre navnet ligner OG adressen eller nummeret
+    // (ett siffer feil) også gjør det: da spørres det (talegjenkjenningen hører ofte ett siffer feil).
+    const sterke = medNavn.length ? ligner(tolket, medNavn).filter((h) => h.grunner.length > 1) : [];
+    return sterke.length ? { valg: sterke.map((h) => h.kunde), hint: sterke } : { ny: true };
   }
   const n = enkel(tolket.navn);
   if (!n) return { ny: true };
   const like = medNavn.filter((k) => enkel(k.navn) === n);
   // Bare helt likt navn velges av seg selv. Delvis likt («Lie» → «Hanne Lie») spør alltid «Hvilken kunde?».
   if (like.length === 1) return { kunde: like[0] };
+  if (like.length) return { valg: like.slice(0, 3) };
   const ordene = n.split(' ');
   const delvis = medNavn.filter((k) => { const kn = enkel(k.navn).split(' '); return ordene.every((o) => kn.includes(o)); });
+  if (delvis.length) return { valg: delvis.slice(0, 3) };
   // Nesten likt navn (talegjenkjenningen staver ofte navn annerledes: «Karianne Ødegaard» → «Kari-Anne Ødegård»): alltid spørsmål.
-  const mulige = like.length ? like : delvis.length ? delvis : kundeForslag(tolket.navn, medNavn);
-  return mulige.length ? { valg: mulige.slice(0, 3) } : { ny: true };
+  const hint = ligner(tolket, medNavn).slice(0, 3);
+  return hint.length ? { valg: hint.map((h) => h.kunde), hint } : { ny: true };
 }
 
 /** SMS med lenken (ett trykk). iOS: sms:NR&body=, ellers sms:NR?body=. */

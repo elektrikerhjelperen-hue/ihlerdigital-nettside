@@ -150,11 +150,11 @@ export const osloDag = (t) => (t ? new Date(t).toLocaleDateString('sv-SE', { tim
 
 /**
  * Data til PDF-en (pdf.sjekklistePdf). liste = rad fra serveren, kunde = { navn, adresse, postnr, poststed },
- * montor = navn, firma = firmanavn.
+ * montor = navn, firma = firmanavn, kontakt = firmaets kontaktinfo, bilder = små JPEG-er (bilder.pdfBilder, inntil 6).
  */
-export function pdfData(liste, kunde, montor, firma) {
+export function pdfData(liste, kunde, montor, firma, { kontakt = {}, bilder = [] } = {}) {
   return {
-    firma_navn: firma, tittel: SLAG[liste.slag]?.navn ?? 'Sjekkliste',
+    firma_navn: firma, firma_kontakt: kontakt ?? {}, bilder: bilder ?? [], tittel: SLAG[liste.slag]?.navn ?? 'Sjekkliste',
     kunde_navn: kunde?.navn ?? '', kunde_adresse: kunde?.adresse ?? '', kunde_postnr: kunde?.postnr ?? '', kunde_poststed: kunde?.poststed ?? '',
     dato: osloDag(liste.avtale_start), utfylt: osloDag(liste.ferdig_tid), montor,
     punkter: liste.punkter.map((p) => ({ tekst: p.tekst, ok: !!liste.svar?.[p.id] })),

@@ -82,7 +82,7 @@ function tegn() {
     return el('div', { klasse: 'o-rad', 'data-type': t },
       el('div', { klasse: 'o-navn' }, ikon(typeIkon(t)), el('span', { tekst: navn })),
       el('div', { klasse: 'fliser tre' },
-        tall(a.planlagt, 'Satt opp', { del: 'avtale', type: t, status: 'planlagt', tittel: `${navn} – satt opp` }),
+        tall(a.planlagt, 'I alt', { del: 'avtale', type: t, status: 'planlagt', tittel: `${navn} – i alt` }, 'i-alt'),
         tall(a.ferdig, 'Ferdig', { del: 'avtale', type: t, status: 'ferdig', tittel: `${navn} – ferdig` }, 'gronn'),
         tall(a.ikke_ferdig, 'Ikke ferdig', { del: 'avtale', type: t, status: 'ikke_ferdig', tittel: `${navn} – ikke ferdig` }, a.ikke_ferdig ? 'rod' : '')));
   }) : [el('p', { klasse: 'muted', tekst: 'Ingen avtaler i perioden.' })];

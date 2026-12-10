@@ -3,13 +3,13 @@
 import { $, el, vis as melding, feiltekst, bekreft, lastNedFil, ikon } from './ui.js';
 import { meldPa } from './ulagret.js';
 import { kreverSluttkontroll } from './typer.js';
-import { S, kanSe, kanPlanlegge, medlem, visningsnavn, hentMaler, malerIMinnet, hentSjekklister, lagreSjekkliste, fullforSjekkliste, merkFerdig, hentKunde } from './data.js';
+import { S, kanSe, kanPlanlegge, medlem, visningsnavn, hentMaler, malerIMinnet, hentSjekklister, lagreSjekkliste, fullforSjekkliste, merkFerdig, hentKunde, hentKontakt, hentFotoer } from './data.js';
 import { SLAG, slagFor, tomListe, somStier, fraStier, normaliser, lagbare, etterLagring, endringer, flett, ikkeKrysset, sjekkVerdier, gyldigBegrunnelse, MIN_BEGRUNNELSE, pdfData, status } from './sjekklogikk.js';
 import { lagreMedNett, VENT_TEKST } from './utboks.js';
 import { erNettfeil } from './notatlogikk.js';
 import { sjekklistePdf } from './pdf.js';
 import { pdfUtseende } from './tema.js';
-import { bildeBoks, kanTaBilde } from './bilder.js';
+import { bildeBoks, kanTaBilde, pdfBilder } from './bilder.js';
 import { datoKort, klokke, fullAdresse } from './tid.js';
 
 /** Kan jeg fylle ut lista på avtalen? (kan_fylle i firmaskjemaet) */
@@ -255,6 +255,7 @@ export async function apneSjekkliste(a, slag, valg = {}) {
 async function visSjekkliste(a, slag, { ferdig = false } = {}) {
   const d = $('dialog-sjekk');
   if (d.open) return null; // en annen sjekkliste/et skjema er alt åpen
+  d.dataset.tilbake = 'selv'; // tilbake/Esc = Lagre (sjekklisten lagrer selv), aldri «Forkaste?» fra tilbake.js
   let o = okter.get(`${a.id}:${slag}`);
   // Gjenbrukes bare når noe venter (ulagret, fullfør, avvist): ellers hentes lista på nytt (en annen kan ha endret den).
   if (o && !o.apen && !o.fullfor && !ulagret(o) && o.tilstand !== 'feil') { glemOkt(o); o = null; }
@@ -277,12 +278,23 @@ async function visSjekkliste(a, slag, { ferdig = false } = {}) {
     punktBoks.replaceChildren(...l.punkter.map((p) => el('label', { klasse: 'sjekkpunkt' },
       el('input', { type: 'checkbox', name: `p-${p.id}`, 'data-punkt': p.id, checked: !!o.verdier.svar?.[p.id], disabled: !skriv }),
       el('span', { tekst: p.tekst }))));
-    feltBoks.replaceChildren(...l.felt.map((f) => el('div', { klasse: 'sjekkfelt' },
-      el('label', { for: `f-${f.id}`, tekst: f.enhet ? `${f.navn} (${f.enhet})` : f.navn }),
-      el('input', {
+    // Tallfelt er smale. Tekstfelt (f.eks. viftetype) går over hele bredden og vokser med teksten, så ingenting kuttes (jobb 1407).
+    feltBoks.replaceChildren(...l.felt.map((f) => {
+      const tall = f.type === 'tall';
+      const felt = el(tall ? 'input' : 'textarea', {
         id: `f-${f.id}`, 'data-felt': f.id, verdi: o.verdier.verdier?.[f.id] ?? '', disabled: !skriv, autocomplete: 'off', maxlength: 200,
-        ...(f.type === 'tall' ? { inputmode: 'decimal', enterkeyhint: 'next' } : { enterkeyhint: 'next' }),
-      }))));
+        ...(tall ? { inputmode: 'decimal', enterkeyhint: 'next' } : { enterkeyhint: 'next', rows: 1, klasse: 'tekstfelt' }),
+      });
+      if (!tall) {
+        const tilpass = () => { felt.style.height = 'auto'; felt.style.height = `${felt.scrollHeight + 2}px`; };
+        felt.addEventListener('input', tilpass);
+        felt.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.preventDefault(); }); // én linje; bare brytes visuelt
+        felt._tilpass = tilpass;
+        requestAnimationFrame(tilpass);
+      }
+      return el('div', { klasse: `sjekkfelt${tall ? '' : ' bredt'}` },
+        el('label', { for: `f-${f.id}`, tekst: f.enhet ? `${f.navn} (${f.enhet})` : f.navn }), felt);
+    }));
     feltBoks.hidden = !l.felt.length;
   };
   const oppdaterTeller = () => {
@@ -312,6 +324,7 @@ async function visSjekkliste(a, slag, { ferdig = false } = {}) {
       },
     }));
   const visHopp = (tekst) => {
+    visFeil(''); // gammel feiltekst følger ikke med når hoppeboksen åpnes (jobb 1407)
     hoppTekst.textContent = tekst;
     hoppBoks.hidden = false;
     grunn.focus();
@@ -444,6 +457,7 @@ async function visSjekkliste(a, slag, { ferdig = false } = {}) {
         if (!felt) continue; // også feltet med fokus: etterLagring gir bare serverens verdi der brukeren ikke har skrevet siden
         if (del === 'svar') felt.checked = !!o.verdier.svar[id];
         else felt.value = sti === 'notat' ? o.verdier.notat : o.verdier.verdier[id];
+        felt._tilpass?.();
       }
       oppdaterTeller();
     };
@@ -473,16 +487,26 @@ async function visSjekkliste(a, slag, { ferdig = false } = {}) {
     oppdaterTeller();
     visStatus();
     d.showModal();
+    for (const f of feltBoks.querySelectorAll('textarea')) f._tilpass?.(); // høyden kan bare måles når dialogen er synlig
   });
 }
 
 /** PDF av en utfylt liste. Kundens adresse hentes fersk (kan være endret siden avtalen). */
 export async function gjorPdf(liste, a) {
   try {
-    const k = await hentKunde(liste.kunde_id ?? a?.kunde_id).catch(() => null);
+    const avtaleId = liste.avtale_id ?? a?.id;
+    // Kunden, firmaets kontaktinfo og bildene på avtalen (inntil 6, små) hentes ferskt. Feiler noe av det, lages PDF-en uten.
+    const [k, kontakt, fotoer] = await Promise.all([
+      hentKunde(liste.kunde_id ?? a?.kunde_id).catch(() => null),
+      hentKontakt().catch(() => ({})),
+      avtaleId && kanSe('bilder') ? hentFotoer({ avtale: avtaleId }).catch(() => []) : [],
+    ]);
+    // Bildene tatt i selve kontrollen først; har den ingen, bildene på avtalen (de montøren tok på jobben).
+    const egne = (fotoer ?? []).filter((f) => f.skjema_id && f.skjema_id === liste.id);
+    const bilder = await pdfBilder(egne.length ? egne : (fotoer ?? []).filter((f) => !f.skjema_id), 6);
     const kunde = k ?? { navn: a?.kunde_navn, adresse: a?.kunde_adresse, postnr: a?.kunde_postnr, poststed: a?.kunde_poststed };
     const montor = visningsnavn(medlem(liste.ferdig_av ?? liste.montor_id ?? a?.montor_id));
-    const data = pdfData({ ...liste, avtale_start: liste.avtale_start ?? a?.start?.toISOString?.() ?? a?.start }, kunde, montor, S.firma.firma_navn);
+    const data = pdfData({ ...liste, avtale_start: liste.avtale_start ?? a?.start?.toISOString?.() ?? a?.start }, kunde, montor, S.firma.firma_navn, { kontakt, bilder });
     const navn = `${slagNavnFil(liste.slag)}-${(kunde.navn || 'kunde').toLowerCase().replace(/[^a-z0-9æøå]+/g, '-').replace(/^-|-$/g, '')}-${data.dato}.pdf`;
     lastNedFil(sjekklistePdf(data, pdfUtseende()), navn);
   } catch (e) { melding(feiltekst(e), { feil: true }); }

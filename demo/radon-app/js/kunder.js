@@ -1,10 +1,12 @@
 // Kunder: søk, liste, ny kunde, kundens side (endre, avtaler, ring/e-post/naviger).
-import { $, el, vis as melding, feiltekst, bekreft, erIos, debounce, ikon, typeMerke, gjor } from './ui.js';
+import { $, el, vis as melding, feiltekst, bekreft, erIos, erMac, erAndroid, debounce, ikon, typeMerke, gjor } from './ui.js';
 import { lagret } from './ulagret.js';
 import { TYPER, klokke, datoKort, fullAdresse, kartLenke, gyldigEpost } from './tid.js';
-import { kanSkrive, erPlanlegger, kanTilbud, hentArkiv, hentKunde, lagreKunde, slettKunde, hentAvtaler, medlem, visningsnavn, farge, KUNDEFELT } from './data.js';
+import { S, firmaKontakt, hentKontakt, hentTilbudListe, kanSkrive, erPlanlegger, kanTilbud, hentArkiv, hentKunde, lagreKunde, slettKunde, hentAvtaler, medlem, visningsnavn, farge, KUNDEFELT } from './data.js';
 import { apneAvtale } from './avtaledialog.js';
-import { nyttTilbud } from './tilbudskjema.js';
+import { nyttTilbud, apneTilbud } from './tilbudskjema.js';
+import { arkData, pdfKnapp } from './tilbudvis.js';
+import { kr, status as tilbudStatus, STATUS as TILBUDSTATUS, datoNorsk } from './tilbudlogikk.js';
 import { bildeBoks } from './bilder.js';
 import { sjekklisteBoks } from './sjekkliste.js';
 import { notatBoks, lastNedKundekort, glemNotater } from './notat.js';
@@ -86,7 +88,7 @@ function kundeFelt(k, skriv) {
     el('div', { klasse: 'to-felt' },
       f('telefon', 'Telefon', { type: 'tel', maxlength: 40, autocomplete: 'off' }),
       f('epost', 'E-post', { type: 'email', maxlength: 200, autocomplete: 'off' })),
-    f('notat', 'Notat', { maxlength: 4000, rows: 3 }),
+    f('notat', 'Fast info om kunden', { maxlength: 4000, rows: 3 }),
   ];
 }
 
@@ -141,9 +143,11 @@ function nyKunde() {
 // ---------------------------------------------------------------- kundens side
 
 async function visKunde(id, { stille = false } = {}) {
-  const [k, avtaler] = await Promise.all([
+  const [k, avtaler, tilbudene] = await Promise.all([
     hentKunde(id),
     hentAvtaler(new Date(Date.now() - 864e5 * 730), new Date(Date.now() + 864e5 * 730), { kunde: id }).catch(() => []),
+    kanTilbud() ? hentTilbudListe().then((l) => l.filter((t) => t.kunde_id === id), () => []) : [],
+    kanTilbud() ? hentKontakt().catch(() => {}) : null, // firmaets kontaktinfo til tilbuds-PDF-en (jobb 1408)
   ]);
   if (!T.rot) return;
   if (!k || k.slettet_tid) {
@@ -230,8 +234,15 @@ async function visKunde(id, { stille = false } = {}) {
       k.telefon ? el('a', { klasse: 'knapp lys', href: `tel:${k.telefon.replace(/[^\d+]/g, '')}` }, ikon('tlf'), 'Ring') : '',
       k.epost ? el('a', { klasse: 'knapp lys', href: `mailto:${k.epost}` }, 'E-post') : '',
       el('button', { type: 'button', klasse: 'knapp lys', id: 'kunde-pdf', tekst: 'Kundekort (PDF)', onclick: () => lastNedKundekort(k) }),
-      adr ? el('a', { klasse: 'knapp lys', href: kartLenke(adr, erIos()), target: '_blank', rel: 'noopener' }, ikon('naviger'), 'Naviger') : ''),
+      adr ? el('a', { klasse: 'knapp lys', href: kartLenke(adr, erIos() || erMac(), erAndroid()), target: '_blank', rel: 'noopener' }, ikon('naviger'), 'Naviger') : ''),
     el('div', { klasse: 'kort notatkort' }, notatBoks(k)),
+    kanTilbud() && tilbudene.length ? el('div', { klasse: 'kort', id: 'kunde-tilbudliste' },
+      el('h2', { tekst: 'Tilbud' }),
+      el('div', { klasse: 'liste' }, ...tilbudene.map((t) => el('div', { klasse: 'tilbudlinje', 'data-tilbud': t.id, 'data-nummer': String(t.nummer) },
+        el('button', { type: 'button', klasse: 'linje', onclick: () => gjor(async () => { await apneTilbud(t); await visKunde(id); }) },
+          el('div', {}, el('b', { tekst: `Tilbud ${t.nummer}` }), el('span', { klasse: 'muted', tekst: TILBUDSTATUS[tilbudStatus(t)] ?? '' })),
+          el('div', { klasse: 'hoyre' }, el('b', { tekst: kr(t.sum_ore) }), el('span', { klasse: 'muted liten', tekst: 'Åpne' }))),
+        pdfKnapp(arkData(t, { firmaNavn: S.firma?.firma_navn, kontakt: firmaKontakt() }), { klasse: 'knapp lys liten' }))))) : '',
     el('div', { klasse: 'kundegrid' },
       skjema,
       el('div', { klasse: 'kort' },

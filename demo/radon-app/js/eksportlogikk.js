@@ -161,6 +161,7 @@ export const ARK = {
     { navn: 'Id', verdi: (r) => r.id }, { navn: 'Kunde-id', verdi: (r) => r.kunde_id }, { navn: 'Kunde', verdi: (r) => r.kunde },
     { navn: 'Notat', verdi: (r) => r.tekst }, { navn: 'Skrevet av', verdi: (r) => r.skrevet_av },
     { navn: 'Skrevet', verdi: (r) => tidCsv(r.opprettet) }, { navn: 'Endret', verdi: (r) => tidCsv(r.endret) }, { navn: 'Slettet', verdi: (r) => tidCsv(r.slettet) },
+    { navn: 'Avtale-id', verdi: (r) => r.avtale_id }, // notat skrevet på jobben (jobb 1406)
   ],
   ansatte: [
     { navn: 'Navn', verdi: (r) => r.navn }, { navn: 'E-post', verdi: (r) => r.epost }, { navn: 'Rolle', verdi: (r) => r.rolle_navn ?? r.rolle },

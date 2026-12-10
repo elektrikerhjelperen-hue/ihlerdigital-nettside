@@ -69,6 +69,30 @@ export async function nedskaler(fil) {
   throw new Error('Bildet ble for stort. Prøv et annet bilde.');
 }
 
+/**
+ * Små JPEG-er til en PDF (jobb 1408: sluttkontrollen med bildene). fotoer = rader fra <rpc>fotoer; tar de `maks` eldste,
+ * skalert til høyst 800 px. Gir [{ data: Uint8Array, bredde, hoyde, tekst }]. Et bilde som ikke kan hentes, hoppes over.
+ */
+export async function pdfBilder(fotoer = [], maks = 6) {
+  const valgte = [...fotoer].sort((a, b) => String(a.opprettet).localeCompare(String(b.opprettet))).slice(0, maks);
+  const ett = async (f) => {
+    try {
+      const bilde = await lesBilde(await hentFil(f.sti));
+      const b0 = bilde.width || bilde.naturalWidth; const h0 = bilde.height || bilde.naturalHeight;
+      const { b, h } = nyStorrelse(b0, h0, 800);
+      const lerret = document.createElement('canvas');
+      lerret.width = b; lerret.height = h;
+      const ctx = lerret.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, b, h);
+      ctx.drawImage(bilde, 0, 0, b, h);
+      bilde.close?.();
+      const blob = await new Promise((ok) => lerret.toBlob(ok, 'image/jpeg', 0.72));
+      return blob ? { data: new Uint8Array(await blob.arrayBuffer()), bredde: b, hoyde: h, tekst: f.tekst ?? '' } : null;
+    } catch { return null; } // hopp over bildet
+  };
+  return (await Promise.all(valgte.map(ett))).filter(Boolean);
+}
+
 // ---------------------------------------------------------------- visning (blob: fra minnet)
 
 const urler = new Map(); // sti → Promise<blob:-adresse> (bare i minnet, tømmes ved utlogging)

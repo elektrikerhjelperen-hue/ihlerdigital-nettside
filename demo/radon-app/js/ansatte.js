@@ -204,13 +204,13 @@ function inviterDialog(forrige = null) {
         const r = finnRolle(rolleV);
         await inviter({ epost, navn, rolle: rolleV, kalender: !!v.kalender, tilgang: [...new Set(v.tilgang)].filter((d) => kanVelges(r, d)) });
         d.close();
-        melding(`${navn} er invitert.`, { ms: 9000 });
         await hentMedlemmer(); tegn();
+        beskjedDialog(navn, epost);
       } catch (e) {
         // Vårt eget forrige trykk kom fram, men ikke svaret (jobb 1403): da er hen invitert, ikke «allerede med».
         if (e?.message === 'finnes allerede' && usikker) {
           const m = (await hentMedlemmer().catch(() => [])).find((x) => x.epost === epost && x.status !== 'fjernet');
-          if (m && m.navn === navn) { d.close(); melding(`${navn} er invitert.`, { ms: 9000 }); tegn(); return; }
+          if (m && m.navn === navn) { d.close(); tegn(); beskjedDialog(navn, epost); return; }
         }
         if (erNettfeil(e)) usikker = true;
         feil.textContent = e?.message === 'finnes allerede' ? 'Denne e-posten er allerede med.' : feiltekst(e);
@@ -231,4 +231,37 @@ function inviterDialog(forrige = null) {
   d.replaceChildren(skjema);
   d.showModal();
   skjema.querySelector(forrige ? '#i-rolle' : '#i-navn').focus();
+}
+
+/** Adressen den ansatte skal åpne (appen uten #-delen). */
+export const appAdresse = () => location.origin + location.pathname;
+
+/** Ferdig beskjed til den inviterte. Ingenting sendes fra appen (B2): lederen sender den selv. */
+export function beskjedTekst(navn, epost, adresse = appAdresse()) {
+  const fornavn = String(navn).trim().split(/\s+/)[0] || navn;
+  return `Hei ${fornavn}! Du er lagt inn i firmaet. Åpne ${adresse} og logg inn med ${epost}.`;
+}
+
+/** «Ingen e-post sendes»: forklaring + Kopier beskjed / Del. */
+function beskjedDialog(navn, epost) {
+  melding(`${navn} er invitert.`, { ms: 9000 });
+  const d = $('dialog-skjema');
+  const tekst = beskjedTekst(navn, epost);
+  const kanDele = typeof navigator.share === 'function';
+  const felt = el('textarea', { id: 'beskjed-tekst', readonly: true, rows: 4 });
+  felt.value = tekst;
+  const kopier = async () => {
+    try { await navigator.clipboard.writeText(tekst); } catch { felt.select(); document.execCommand?.('copy'); }
+    melding('Beskjeden er kopiert.');
+  };
+  d.replaceChildren(el('form', { onsubmit: (ev) => ev.preventDefault() },
+    el('div', { klasse: 'innhold', id: 'invitert-beskjed' },
+      el('h2', { tekst: `${navn} er lagt inn` }),
+      el('p', { id: 'invitert-forklaring', tekst: `Ingen e-post sendes. Si fra til ${navn} at hen åpner ${appAdresse()} og logger inn med ${epost}.` }),
+      felt),
+    el('div', { klasse: 'knapper' },
+      el('button', { type: 'button', klasse: 'knapp lys', id: 'beskjed-lukk', tekst: 'Lukk', onclick: () => d.close() }),
+      kanDele ? el('button', { type: 'button', klasse: 'knapp lys', id: 'beskjed-del', tekst: 'Del', onclick: async () => { try { await navigator.share({ text: tekst }); } catch (e) { if (e?.name !== 'AbortError') melding('Kunne ikke dele.', { feil: true }); } } }) : '',
+      el('button', { type: 'button', klasse: 'knapp gul', id: 'beskjed-kopier', tekst: 'Kopier beskjed', onclick: kopier }))));
+  if (!d.open) d.showModal();
 }

@@ -26,7 +26,7 @@ function tilbakeTil(s) {
 export async function visForesporsel(hash = location.hash) {
   const m = ID.exec(hash);
   if (!m) return false;
-  if (location.hash === hash) history.replaceState(null, '', location.pathname + location.search);
+  if (location.hash === hash) history.replaceState(history.state, '', location.pathname + location.search);
   const id = m[1];
   const d = $('dialog-claude');
   const knapper = el('div', { klasse: 'knapper' });

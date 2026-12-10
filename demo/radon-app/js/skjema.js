@@ -54,6 +54,7 @@ export async function apneSkjema(rad, avtale = null) {
   let s = await hentSkjema(rad.id) ?? rad;
   const a = avtale ?? { id: s.avtale_id, montor_id: s.montor_id, kunde_id: s.kunde_id, kunde_navn: s.kunde_navn, start: s.avtale_start };
   const d = $('dialog-sjekk');
+  d.dataset.tilbake = 'selv'; // tilbake-knappen (tilbake.js): skjemaet spør selv («Lukke uten å lagre?»)
   return new Promise((ferdig) => {
     let endret = false;
     const tegn = () => {

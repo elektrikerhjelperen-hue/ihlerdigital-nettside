@@ -149,6 +149,9 @@ export function lastNedFil(bytes, navn, type = 'application/pdf') {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+export const erAndroid = () => /Android/i.test(navigator.userAgent);
+/** Mac (ikke iPad): Apple Kart åpner også der. */
+export const erMac = () => /Mac/.test(navigator.platform ?? '') && !(navigator.maxTouchPoints > 1);
 export const erIos = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 export function debounce(fn, ms = 250) {

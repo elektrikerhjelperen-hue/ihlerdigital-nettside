@@ -3,7 +3,7 @@
 import { oppdaterGodtatt } from './godtatt.js';
 import { el, vis as melding, feiltekst, ikon, gjor } from './ui.js';
 import { typeIkon } from './typer.js';
-import { TYPER, TYPE_REKKE, dagStart, pluss, ukeStart, ukeTittel, dagTittel, klokke, minutter, vedMin, avrund, plasser, sammeDag, isoDag, fraIsoDag, fraMin, DAG, MND } from './tid.js';
+import { TYPER, TYPE_REKKE, dagStart, pluss, ukeStart, ukeTittel, dagTittel, datoKort, klokke, minutter, vedMin, avrund, plasser, sammeDag, isoDag, fraIsoDag, fraMin, DAG, MND } from './tid.js';
 import { erPlanlegger, kanPlanlegge, kanTilbud, personer as synlige, medlem, visningsnavn, hentAvtaler, farge, hentGodtatte } from './data.js';
 import { apneAvtale, lagreMedSjekk, settOppTilbud } from './avtaledialog.js';
 
@@ -153,16 +153,18 @@ function avtaleKnapp(a, { dag = false } = {}) {
   const t = TYPER[a.type] ?? { navn: a.type };
   const skriv = kanPlanlegge(a.montor_id);
   const kort = dag && (a.slutt - a.start) / 60000 < 45;
+  const passert = !a.ferdig_tid && a.slutt.getTime() < Date.now(); // tiden er ute og jobben er ikke merket ferdig
   return el('button', {
-    type: 'button', klasse: `avt${a.ferdig_tid ? ' ferdig' : ''}${skriv ? '' : ' lesbar'}${kort ? ' kort1' : ''}`, 'data-id': a.id, 'data-type': a.type, 'data-montor': a.montor_id,
+    type: 'button', title: `${klokke(a.start)}–${klokke(a.slutt)} ${t.navn}`, klasse: `avt${passert ? ' passert' : ''}${a.ferdig_tid ? ' ferdig' : ''}${skriv ? '' : ' lesbar'}${kort ? ' kort1' : ''}`, 'data-id': a.id, 'data-type': a.type, 'data-montor': a.montor_id,
     stil: { '--c': farge(a.montor_id) },
-    'aria-label': `${klokke(a.start)}–${klokke(a.slutt)} ${t.navn} ${a.kunde_navn ?? ''} ${visningsnavn(medlem(a.montor_id))}`,
+    'aria-label': `${klokke(a.start)}–${klokke(a.slutt)} ${t.navn} ${a.kunde_navn ?? ''} ${visningsnavn(medlem(a.montor_id))}${passert ? ' – ikke ferdig' : ''}`,
     onclick: () => { if (!ignorerKlikk) apne(a); },
   },
   // Fargen er personen, ikonet er typen. Korte avtaler i dagvisningen: ikon + starttid + kundenavn på én linje.
   el('span', { klasse: 't' }, ikon(typeIkon(a.type)), kort ? klokke(a.start) : `${klokke(a.start)}–${klokke(a.slutt)} ${t.navn}`),
   el('b', { tekst: a.kunde_navn ?? 'Kunde' }),
-  el('span', { klasse: 's', tekst: [a.kunde_postnr, a.kunde_poststed].filter(Boolean).join(' ') || a.kunde_adresse || '' }));
+  el('span', { klasse: 's', tekst: [a.kunde_postnr, a.kunde_poststed].filter(Boolean).join(' ') || a.kunde_adresse || '' }),
+  passert ? el('span', { klasse: 'ikke-ferdig', 'data-ikke-ferdig': '', tekst: 'Ikke ferdig' }) : '');
 }
 
 async function apne(a) {
@@ -253,13 +255,16 @@ function ukeVisning(ps) {
       const td = el('td', { klasse: `${sammeDag(d, idag) ? 'idag' : ''}${kanPlanlegge(m.id) ? '' : ' bare-se'}`, 'data-montor': m.id, 'data-dag': isoDag(d) });
       if (kanPlanlegge(m.id)) {
         td.addEventListener('click', (e) => {
-          if (e.target !== td || ignorerKlikk) return;
+          if ((e.target !== td && e.target !== td.firstChild) || ignorerKlikk) return;
           const mine = K.avtaler.filter((a) => a.montor_id === m.id && sammeDag(a.start, d)).sort((a, b) => a.slutt - b.slutt);
           const forste = Math.max(8 * 60, mine.length ? avrund(minutter(mine[mine.length - 1].slutt), 15) : 8 * 60);
           nyAvtale({ montor_id: m.id, start: vedMin(d, Math.min(forste, 19 * 60)) });
         });
       }
-      for (const a of K.avtaler.filter((x) => x.montor_id === m.id && sammeDag(x.start, d))) td.append(avtaleKnapp(a));
+      // En person med mange avtaler en dag får en egen rulleboks, så resten av uka ikke skyves ut av skjermen (jobb 1407).
+      const boks = el('div', { klasse: 'cellebox' });
+      for (const a of K.avtaler.filter((x) => x.montor_id === m.id && sammeDag(x.start, d))) boks.append(avtaleKnapp(a));
+      td.append(boks);
       tr.append(td);
     }
     kropp.append(tr);
@@ -412,7 +417,7 @@ async function flyttAvtale(a, felt) {
     if (!lagret) { K.avtaler = gammel; tegn(); return; }
     await last();
     blink(lagret.id);
-    melding(`Flyttet: ${a.kunde_navn ?? 'avtalen'} ${klokke(lagret.start)} ${visningsnavn(medlem(lagret.montor_id))}.`);
+    melding(`Flyttet: ${a.kunde_navn ?? 'avtalen'} ${datoKort(lagret.start)} ${klokke(lagret.start)} ${visningsnavn(medlem(lagret.montor_id))}.`);
   } catch (err) {
     K.avtaler = gammel; tegn();
     melding(feiltekst(err), { feil: true });

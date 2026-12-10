@@ -16,7 +16,7 @@ const SVAR = {
 export function visTilbakemelding() {
   const m = /^#regnskap=([a-z_-]+)$/.exec(location.hash);
   if (!m) return false;
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState(history.state, '', location.pathname + location.search);
   melding(SVAR[m[1]] ?? 'Kunne ikke koble til Tripletex. Prøv igjen.', { feil: m[1] !== 'koblet', ms: 8000 });
   return true;
 }

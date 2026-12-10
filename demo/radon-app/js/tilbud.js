@@ -1,7 +1,7 @@
 // Tilbud: oversikt (sendt / åpnet / akseptert / utløper), nytt tilbud med ett trykk («Snakk inn» eller «+ Nytt tilbud»),
 // «Sett opp» for godtatte, og prislisten (bare admin).
 import { $, el, vis as melding, feiltekst, ikon, bekreft, gjor } from './ui.js';
-import { erLeder, erPlanlegger, hentVilkar, lagreVilkar, hentTilbudListe, eksempelPrisliste, lagrePrisvare, medlem, visningsnavn, farge } from './data.js';
+import { erLeder, erPlanlegger, hentVilkar, lagreVilkar, hentKontakt, lagreKontakt, hentTilbudListe, eksempelPrisliste, lagrePrisvare, medlem, visningsnavn, farge } from './data.js';
 import { kr, status, utloperSnart, STATUS, datoNorsk, ikkeApnet } from './tilbudlogikk.js';
 import { TYPER, TYPE_REKKE } from './tid.js';
 import { arbeidsType } from './typer.js';
@@ -117,7 +117,9 @@ function prislisteDialog() {
         el('div', { klasse: 'liste' }, ...v.filter((x) => x.slag === 'tillegg').map(rad)),
         el('button', { type: 'button', klasse: 'knapp lys', tekst: '+ Nytt tillegg', onclick: () => vareDialog({ slag: 'tillegg' }) }),
         el('h3', { klasse: 'liten muted', tekst: 'Vilkår på tilbudet' }),
-        el('button', { type: 'button', klasse: 'knapp lys', id: 'vilkar-knapp', tekst: 'Vilkår …', onclick: () => vilkarDialog() })),
+        el('button', { type: 'button', klasse: 'knapp lys', id: 'vilkar-knapp', tekst: 'Vilkår …', onclick: () => vilkarDialog() }),
+        el('h3', { klasse: 'liten muted', tekst: 'Firmaets kontaktinfo' }),
+        el('button', { type: 'button', klasse: 'knapp lys', id: 'kontakt-knapp', tekst: 'Kontaktinfo …', onclick: () => kontaktDialog() })),
       el('div', { klasse: 'knapper' }, el('button', { type: 'button', klasse: 'knapp gul', tekst: 'Ferdig', onclick: () => d.close() })));
   };
   // Vilkår (jobb 1339): ren tekst som vises under linjene på kundesiden og i PDF-en. Tomt = ingen vilkår. Tilbud som allerede er
@@ -142,6 +144,43 @@ function prislisteDialog() {
         el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Tilbake', onclick: tegnListe }),
         el('button', { type: 'submit', klasse: 'knapp gul', id: 'vilkar-lagre', tekst: 'Lagre' }))));
     try { felt.value = (await hentVilkar()) ?? ''; felt.disabled = false; oppdaterTeller(); felt.focus(); } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
+  };
+  // Kontaktinfo (jobb 1408, B3): telefon, e-post, org.nr. og adresse nederst på kundesiden, tilbudet og sluttkontrollen, så kunden
+  // kan ringe selv. Alle er valgfrie; tomt felt vises ikke. Gjelder med en gang, også tilbud som allerede er sendt.
+  const kontaktDialog = async () => {
+    const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+    // Lagre er av til det som er lagret, er hentet: ellers kunne tomme felt viske ut kontaktinfoen (kritiker 1408).
+    const lagre = el('button', { type: 'submit', klasse: 'knapp gul', id: 'kontakt-lagre', tekst: 'Lagre', disabled: true });
+    const felt = {};
+    const rad = (n, lbl, attr) => {
+      felt[n] = el('input', { id: `kontakt-${n}`, disabled: true, ...attr });
+      return [el('label', { for: `kontakt-${n}`, tekst: lbl }), felt[n]];
+    };
+    d.replaceChildren(
+      el('form', { novalidate: true, onsubmit: async (ev) => {
+        ev.preventDefault();
+        if (lagre.disabled) return;
+        feil.hidden = true;
+        const k = Object.fromEntries(Object.entries(felt).map(([n, f]) => [n, f.value.trim()]));
+        try { await lagreKontakt(k); melding('Kontaktinfoen er lagret.'); tegnListe(); } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
+      } },
+      el('div', { klasse: 'innhold' },
+        el('h2', { tekst: 'Firmaets kontaktinfo' }),
+        el('p', { klasse: 'muted', tekst: 'Vises nederst på kundesiden, tilbudet og sluttkontrollen, så kunden kan ringe eller skrive selv. Felt du lar stå tomme, vises ikke.' }),
+        ...rad('telefon', 'Telefon', { type: 'tel', inputmode: 'tel', maxlength: 30, autocomplete: 'tel', enterkeyhint: 'next' }),
+        ...rad('epost', 'E-post', { type: 'email', inputmode: 'email', maxlength: 200, autocomplete: 'email', enterkeyhint: 'next' }),
+        ...rad('orgnr', 'Org.nr.', { inputmode: 'numeric', maxlength: 40, enterkeyhint: 'next' }),
+        ...rad('adresse', 'Adresse', { maxlength: 200, autocomplete: 'street-address', enterkeyhint: 'done' }),
+        feil),
+      el('div', { klasse: 'knapper' },
+        el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Tilbake', onclick: tegnListe }),
+        lagre)));
+    try {
+      const k = await hentKontakt();
+      for (const [n, f] of Object.entries(felt)) { f.value = k?.[n] ?? ''; f.disabled = false; }
+      lagre.disabled = false;
+      felt.telefon.focus();
+    } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
   };
   const vareDialog = (x) => {
     const ny = !x.id;

@@ -56,12 +56,12 @@ function navnPa(s) {
   return (h?.textContent ?? '').trim() || 'skjema';
 }
 
-/** Skjemaene på siden med noe som ikke er lagret. Gir navnene (overskriftene). */
-export function skjemaer() {
+/** Skjemaene på siden (eller bare inne i `rot`, f.eks. en dialog) med noe som ikke er lagret. Gir navnene (overskriftene). */
+export function skjemaer(rot = null) {
   const doc = globalThis.document;
   if (!doc) return [];
   const ut = [];
-  for (const s of doc.querySelectorAll('form, [data-vakt]')) {
+  for (const s of (rot ?? doc).querySelectorAll('form, [data-vakt]')) {
     if (s.closest(IKKE) || !synlig(s)) continue;
     // Et skjema inne i et annet vaktet skjema telles bare én gang (det ytterste).
     if (s.parentElement?.closest('form, [data-vakt]') && !s.vaktUlagret) continue;
@@ -96,7 +96,7 @@ export function beskriv() {
 }
 
 /** Vi laster selv siden på nytt (brukeren har svart ja): ingen ny advarsel fra nettleseren. */
-export function slippLukking() { slipp = true; }
+export function slippLukking(pa = true) { slipp = pa; }
 
 globalThis.addEventListener?.('beforeunload', (e) => {
   if (slipp || !noeUlagret()) return;

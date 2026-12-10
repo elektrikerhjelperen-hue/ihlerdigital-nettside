@@ -1,15 +1,16 @@
 // Min dag (montør på mobil): egne avtaler for dagen med adresse, Naviger, ring og ferdig-markering.
-import { el, vis as melding, feiltekst, erIos, ikon, gjor, typeMerke } from './ui.js';
+import { el, vis as melding, feiltekst, erIos, erMac, erAndroid, ikon, gjor, typeMerke } from './ui.js';
 import { TYPER, dagStart, pluss, datoLang, tidsrom, fullAdresse, kartLenke } from './tid.js';
 import { S, kanSe, hentAvtaler, medlem, visningsnavn, farge, hentMaler } from './data.js';
 import { ferdigKnappTrykket, apneSjekkliste, ferdigTekst, vedSjekkEndring, sjekkVenterTekst } from './sjekkliste.js';
 import { skjemaBoks } from './skjema.js';
 import { bildeKnapper, bildeBoks } from './bilder.js';
 import { slagFor } from './sjekklogikk.js';
+import { jobbNotatBoks } from './notat.js';
 
-const M = { rot: null, dato: dagStart(new Date()), avtaler: [], nokkel: '' };
+const M = { rot: null, dato: dagStart(new Date()), avtaler: [], nokkel: '', notatApne: new Set() };
 
-export function nullstill() { M.rot = null; M.dato = dagStart(new Date()); M.avtaler = []; M.nokkel = ''; }
+export function nullstill() { M.rot = null; M.dato = dagStart(new Date()); M.avtaler = []; M.nokkel = ''; M.notatApne = new Set(); }
 
 export async function vis(rot) {
   M.rot = rot;
@@ -75,6 +76,21 @@ function jobbKort(a) {
   const bilder = bildeBoks({ kunde: a.kunde_id, avtale: a.id, tittel: 'Bilder', skjulTom: true });
   const bilde = bildeKnapper({ kunde: a.kunde_id, avtale: a.id, vedLagt: () => bilder.oppdater() });
   const adr = fullAdresse({ adresse: a.kunde_adresse, postnr: a.kunde_postnr, poststed: a.kunde_poststed });
+  // Notat på jobben (jobb 1406): også for den som ikke har Kunder. Boksen gjenbrukes når kortene tegnes på nytt.
+  const notatApen = M.notatApne.has(a.id);
+  const notat = a.kunde_id ? jobbNotatBoks(a, t.navn) : null;
+  const notatPlass = el('div', { klasse: 'jobbnotatplass', hidden: !notatApen }, notat ?? '');
+  if (notat && notatApen) notat.vis();
+  const notatKnapp = notat ? el('button', {
+    type: 'button', klasse: 'knapp lys', 'data-notat-apne': a.id, 'aria-expanded': String(notatApen),
+    onclick: (ev) => {
+      const apen = !M.notatApne.has(a.id);
+      if (apen) M.notatApne.add(a.id); else M.notatApne.delete(a.id);
+      ev.currentTarget.setAttribute('aria-expanded', String(apen));
+      notatPlass.hidden = !apen;
+      if (apen) { notat.vis(); notat.querySelector('[data-snakk-notat]')?.scrollIntoView({ block: 'nearest' }); }
+    },
+  }, ikon('melding'), 'Notat') : '';
   const ferdigKnapp = el('button', {
     type: 'button', klasse: `knapp ferdigknapp ${a.ferdig_tid ? 'lenke' : 'gronn'}`, 'data-ferdig': a.id,
     onclick: async (ev) => {
@@ -95,15 +111,17 @@ function jobbKort(a) {
     el('p', { klasse: 'sjekktale sjekkvent', role: 'status', 'data-sjekkvent': a.id, tekst: sjekkVenterTekst(a.id), hidden: !sjekkVenterTekst(a.id) }),
     // Ikke ferdig: «Ferdig» rett under Naviger/Ring (det viktigste). Ferdig: «Angre ferdig» nederst og liten.
     el('div', { klasse: 'knapper' },
-      adr ? el('a', { klasse: 'knapp gul', href: kartLenke(adr, erIos()), target: '_blank', rel: 'noopener' }, ikon('naviger'), 'Naviger')
+      adr ? el('a', { klasse: 'knapp gul', href: kartLenke(adr, erIos() || erMac(), erAndroid()), target: '_blank', rel: 'noopener' }, ikon('naviger'), 'Naviger')
         : '',
       a.kunde_telefon ? el('a', { klasse: 'knapp lys', href: `tel:${a.kunde_telefon.replace(/[^\d+]/g, '')}` }, ikon('tlf'), 'Ring') : '',
       a.ferdig_tid ? '' : ferdigKnapp,
       bilde.knapper,
+      notatKnapp,
       slag ? el('button', {
         type: 'button', klasse: 'knapp lys hel', 'data-sjekk': a.id,
         onclick: async () => { const r = await apneSjekkliste(a, slag); if (r?.lagret || r?.ferdig) await gjor(last); },
       }, ikon('sjekk'), `${a.ferdig_tid ? 'Vis ' : ''}${slag === 'sluttkontroll' ? (a.ferdig_tid ? 'sluttkontroll' : 'Sluttkontroll') : (a.ferdig_tid ? 'sjekkliste' : 'Sjekkliste')}`) : ''),
+    notatPlass,
     skjemaBoks(a), // G4: skjemaene på jobben (+ Skjema, Lever)
     bilder,
     a.ferdig_tid ? el('div', { klasse: 'angre' }, ferdigKnapp) : '');

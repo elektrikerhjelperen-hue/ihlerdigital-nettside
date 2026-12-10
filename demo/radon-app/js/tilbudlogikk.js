@@ -23,6 +23,12 @@ export const plussDager = (iso, n) => {
 };
 /** «2026-12-24» → «24.12.2026» */
 export const datoNorsk = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('.') : '');
+/** Firmaets kontaktinfo som korte linjer (tomme felt tas bort): «Telefon 22 33 44 55», «E-post …», «Org.nr. …», adressen. */
+export function kontaktLinjer(k) {
+  const s = (v) => (typeof v === 'string' ? v.trim() : '');
+  return [s(k?.telefon) && `Telefon ${s(k.telefon)}`, s(k?.epost) && `E-post ${s(k.epost)}`,
+    s(k?.orgnr) && `Org.nr. ${s(k.orgnr)}`, s(k?.adresse)].filter(Boolean);
+}
 
 export const STATUS = Object.freeze({
   utkast: 'Utkast', sendt: 'Sendt', apnet: 'Åpnet', akseptert: 'Godtatt', utlopt: 'Utløpt', planlagt: 'I kalenderen', trukket: 'Trukket',
@@ -53,7 +59,7 @@ export const utloperSnart = (t, idag = isoIdag(), dager = 3) => ['sendt', 'apnet
 // ---------------------------------------------------------------- tolking av tale
 
 const TALLORD = { en: 1, ett: 1, én: 1, ei: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, sju: 7, syv: 7, åtte: 8, ni: 9, ti: 10, elleve: 11, tolv: 12, femten: 15, tjue: 20 };
-const GATE = '(?:veien|vegen|vei|veg|gata|gate|gaten|plassen|bakken|stien|svingen|lia|åsen|tunet|haugen|jordet|alle|allé|torget|kroken|løkka|myra|grenda|brekka|lunden|ringen|terrassen|toppen|kollen|dalen|berget|holmen|stranda|nes|vika|skogen|tråkket)';
+const GATE = '(?:veien|vegen|vei|veg|gata|gate|gaten|plassen|bakken|stien|svingen|lia|åsen|tunet|gutu|haugen|jordet|alle|allé|torget|kroken|løkka|myra|grenda|brekka|lunden|ringen|terrassen|toppen|kollen|dalen|berget|holmen|stranda|nes|vika|skogen|tråkket)';
 const STORE = (s) => s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

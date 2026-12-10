@@ -207,10 +207,18 @@ export const slettKunde = (id) => rpc('slett_kunde', { p_firma: F(), p_id: id })
 // ---------------------------------------------------------------- kundenotater (jobb 1285)
 /** Notatene til kunden, nyeste først: { id, tekst, navn (hvem), opprettet, versjon, egen, kan_endre }. */
 export const hentKundenotater = (kunde) => rpc('kundenotater', { p_firma: F(), p_kunde: kunde });
-/** Nytt notat (versjon null; samme id to ganger gir ett notat) eller retting. tid = når det ble sagt (kø uten nett). */
-export const lagreKundenotat = ({ id = crypto.randomUUID(), kunde, tekst, versjon = null, tid = null }) => rpc('lagre_kundenotat', {
-  p_firma: F(), p_id: id, p_kunde: kunde, p_tekst: tekst, p_versjon: versjon, p_tid: tid,
-});
+/**
+ * Nytt notat (versjon null; samme id to ganger gir ett notat) eller retting. tid = når det ble sagt (kø uten nett).
+ * avtale = jobben notatet er skrevet på (jobb 1406: Min dag / avtalen); sendes bare når den er satt (eldre server uten p_avtale).
+ */
+export async function lagreKundenotat({ id = crypto.randomUUID(), kunde, tekst, versjon = null, tid = null, avtale = null }) {
+  const p = { p_firma: F(), p_id: id, p_kunde: kunde, p_tekst: tekst, p_versjon: versjon, p_tid: tid };
+  if (!avtale) return rpc('lagre_kundenotat', p);
+  try { return await rpc('lagre_kundenotat', { ...p, p_avtale: avtale }); } catch (e) {
+    if (e?.kode !== 'PGRST202') throw e;
+    return rpc('lagre_kundenotat', p); // basen har ikke fått 0017 ennå: notatet lagres på kunden uten koblingen (aldri «ikke sendt»)
+  }
+}
 export const slettKundenotat = (id) => rpc('slett_kundenotat', { p_firma: F(), p_id: id });
 
 // ---------------------------------------------------------------- avtaler
@@ -299,6 +307,25 @@ export async function lagrePrisvare(gammel, felt, { id = null } = {}) {
 /** Firmaets vilkårstekst for tilbud (tom = ingen). Lederen retter den; «Send» kopierer den til tilbudet. */
 export const hentVilkar = () => rpc('vilkar', { p_firma: F() });
 export const lagreVilkar = (tekst) => rpc('lagre_vilkar', { p_firma: F(), p_tekst: tekst });
+/**
+ * Firmaets kontaktinfo (jobb 1408: telefon, epost, orgnr, adresse – alle valgfrie). Vises nederst på tilbudet, kundesiden og
+ * PDF-ene. Lederen retter den samme sted som vilkårene. Huskes for firmaet til den hentes på nytt (bare firmaets egne
+ * opplysninger, ingen kundedata). En eldre server uten funksjonen gir {} (ingenting vises).
+ */
+let kontaktNa = { firma: null, k: {} };
+export const firmaKontakt = () => (kontaktNa.firma === F() ? kontaktNa.k : {});
+export async function hentKontakt() {
+  const firma = F();
+  const k = await rpc('kontakt', { p_firma: firma }).catch((e) => { if (e?.status === 404) return {}; throw e; });
+  if (firma === F()) kontaktNa = { firma, k: k ?? {} };
+  return k ?? {};
+}
+export async function lagreKontakt(k) {
+  const firma = F();
+  const r = await rpc('lagre_kontakt', { p_firma: firma, p_kontakt: k });
+  if (firma === F()) kontaktNa = { firma, k: r ?? {} };
+  return r ?? {};
+}
 export const hentTilbudListe = () => rpc('tilbud_liste', { p_firma: F() });
 /** Godtatte tilbud som ikke er satt opp i kalenderen ennå. */
 export const hentGodtatte = () => rpc('godtatte_tilbud', { p_firma: F() });
