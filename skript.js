@@ -11,6 +11,6 @@
     const io = new IntersectionObserver((treff) => treff.forEach((t) => {
       if (t.isIntersecting || t.boundingClientRect.top < 0) { t.target.classList.remove('venter'); io.unobserve(t.target); }
     }), { rootMargin: '0px 0px -8% 0px' });
-    for (const e of $$('.vis, .merke')) if (e.getBoundingClientRect().top > innerHeight) { e.classList.add('venter'); io.observe(e); }
+    for (const e of $$('.vis')) if (e.getBoundingClientRect().top > innerHeight) { e.classList.add('venter'); io.observe(e); }
   }
 })();

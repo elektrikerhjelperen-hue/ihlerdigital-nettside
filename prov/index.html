@@ -14,13 +14,12 @@
 <meta property="og:locale" content="nb_NO">
 <meta property="og:image" content="https://ihlerdigital.no/og.jpg">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/fonter/bigshoulders.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonter/sourceserif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonter/schibsted.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/skript.js" defer></script>
 <link rel="stylesheet" href="/prov/prov.css">
 <script src="/prov/prov.js" defer></script>
-<script>(function(){var s=new URLSearchParams(location.search).get("stil");if(/^[123]$/.test(s)){document.documentElement.dataset.stil=s;document.write('<link rel="stylesheet" href="/stil/felles.css"><link rel="stylesheet" href="/stil/stil-'+s+'.css"><script src="/stil/stil.js" defer><\/script>')}})()</script>
 <noscript><style>.sim-js{display:none!important}</style></noscript>
 </head>
 <body class="hjem">
@@ -78,8 +77,8 @@
 </div></noscript>
 </section>
 <section class="p-scene f-mork sim-js" id="prov" aria-labelledby="h-scene">
-<div class="marg" aria-hidden="true"><b>01</b></div>
-<div class="f-hode"><p class="etikett merke"><b>01</b><span>Kontor og app</span></p><h2 id="h-scene"><span>Flytt en jobb på kontoret.</span> <span>Se den flytte seg i appen.</span></h2>
+
+<div class="f-hode"><p class="etikett">Kontor og app</p><h2 id="h-scene"><span>Flytt en jobb på kontoret.</span> <span>Se den flytte seg i appen.</span></h2>
 <p class="p-bred">Til venstre kalenderen på kontoret, til høyre den samme kalenderen på telefonen til den som er ute. Dra en jobb til en annen dag, eller trykk Start på telefonen.</p>
 <p class="p-smal">Bytt mellom kontoret og telefonen med knappene under. Trykk Start på telefonen, og se hva som skjer i kalenderen på kontoret.</p></div>
 <div class="sim-styr">
@@ -132,8 +131,8 @@
 <p class="p-merknad">Dette er en forenklet prøveutgave med oppdiktede data, ikke selve verktøyet. Ansatte og kunder er eksempler, og prisene er tatt bort.</p>
 </section>
 <section class="p-send sim-js" id="send" aria-labelledby="h-send">
-<div class="marg" aria-hidden="true"><b>02</b></div>
-<p class="etikett merke"><b>02</b><span>Send oss dette oppsettet</span></p>
+
+<p class="etikett">Send oss dette oppsettet</p>
 <h2 id="h-send">Vil dere ha det slik?</h2>
 <p class="f-kontakt-tekst">Knappen åpner e-postprogrammet deres med teksten under. Dere kan endre den, og ingenting sendes før dere selv trykker send.</p>
 <pre class="p-brev" id="p-brev" tabindex="0" aria-label="Teksten som legges i e-posten">Hei!
@@ -158,7 +157,7 @@ Hilsen
 </main>
 <footer class="fot">
 <div class="fot-inn">
-<img src="/bilder/merke/logo-mork.svg" alt="Ihler Digital" width="158" height="24" loading="lazy">
+<picture><source srcset="/bilder/merke/logo-mork.svg" media="(prefers-color-scheme: dark)"><img src="/bilder/merke/logo-lys.svg" alt="Ihler Digital" width="158" height="24" loading="lazy"></picture>
 <p class="etikett">Ål · Hallingdal · Org.nr&nbsp;935&nbsp;436&nbsp;389</p>
 <nav aria-label="Bunnmeny"><a href="/apper/">Alle apper og personvern</a><a href="mailto:support@ihlerdigital.no">support@ihlerdigital.no</a></nav>
 </div>

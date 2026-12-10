@@ -10,6 +10,9 @@ const les = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = les('index.html'), js = les('skript.js'), css = les('style.css');
 const tekst = html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
 const feil = [];
+// Jobb 1550: utseendet er «Fagmannens brev». Det gamle formspråket (versaler, smal skrift, skrivemaskinskrift, nummer i margen, hjørnemerker, rutenett, stilvelger) skal ikke komme tilbake.
+for (const [n, re, kilde] of [['Big Shoulders/Martian Mono', /Big Shoulders|Martian Mono|bigshoulders|martianmono/i, css + html], ['nummer i margen (.marg/.akse)', /class="(?:[^"]*\s)?(?:marg|akse|merke)(?:\s[^"]*)?"/, html], ['stilvelger (?stil=, data-stil)', /\?stil=|data-stil|\/stil\//, css + html + js], ['hjørnemerker eller rutenett (--rute)', /--rute|\.merke\{/, css], ['lysmast-stripe (body::before)', /body::before\{content/, css]]) if (re.test(kilde)) feil.push('gammelt utseende er tilbake: ' + n);
+if (!/Source Serif/.test(css) || !/Schibsted/.test(css)) feil.push('skriftene Source Serif og Schibsted mangler i stilarket');
 const skript = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 const ytre = skript.filter((x) => /\ssrc=/.test(x[1])), indre = skript.filter((x) => !/\ssrc=/.test(x[1]));
 // Jobb 1491: forsiden har også skriptet til prøveutgaven (den kompakte utgaven i del 02). Det prøves i test-prov.mjs.

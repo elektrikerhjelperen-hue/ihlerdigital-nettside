@@ -11,7 +11,16 @@ Skjermbilder og tekst fra Panic, Teenage Engineering, Playdate, Lux (Halide) og 
 
 Fellesnevner for de særegne: ett eget *system* hentet fra det de faktisk driver med, ikke en stil.
 
-## Retning: marg og merker (fra 9.12.2026, jobb 1471)
+## Utseende: «Fagmannens brev» (fra 10.12.2026, jobb 1548/1550)
+Kristian valgte forslag 3 (fasit: `~/Apper-filer/Grunnmur/ihler-digital-design/stilvalg/forslag-3.png`, `VALG.md`). Dette er nå Ihler Digitals utseende på nett; logoen (femlederen) er uendret.
+- **Skrift:** Source Serif 4 (vanlig vekt) i overskrifter, Schibsted Grotesk ellers. Ingen versaler, smal skrift eller skrivemaskinskrift.
+- **Farger:** hvitt ark, lys grågrønn flate, mørk grangrønn (`--merke`/`--gran`) som eneste farge. Lys og mørk følger enheten; kontrast minst 4,5:1.
+- **Stilarket:** `style.css` har strukturen først og utseendet nederst (overstyringer med `html:root`, som holder samme tyngde som de gamle velgerne). Undersidene (appsider, /apper/, personvern, 404) har samme topp, bunn, skrift og farger; ett grønt bånd i stedet for én farge per app.
+- **Kalenderen i verktøyet** er nesten uten farge: planlagt hvit, pågår mørk, til godkjenning ramme i firmafargen, ferdig grå med hake.
+- Borte: nummer i margen, hjørnemerker, rutenett, fargestripe øverst, stilvelger (`?stil=`). `test-forside.mjs` stopper dem hvis de kommer tilbake.
+- Det som står under «Retning: marg og merker» og eldre avsnitt om utseende er historikk; innhold, rekkefølge og prøveutgavens funksjon er som beskrevet.
+
+## Historikk – Retning: marg og merker (fra 9.12.2026, jobb 1471)
 Bygger på designpakken i `~/Apper-filer/Grunnmur/ihler-digital-design/` (README.md, tokens.json, logoer) og forsiden fra jobb 1381 og 1463. Innhold, typografi og oppsett er som i 1463. Ryggraden (fem ledere i venstre marg) er tatt bort: den ga for mye elektriker-preg. **Femlederen er logo og én liten detalj, ikke bærende motiv.**
 
 Den bærende ideen nå er hentet fra data og utvikling: **siden er satt opp som et ark i et tegneprogram.**

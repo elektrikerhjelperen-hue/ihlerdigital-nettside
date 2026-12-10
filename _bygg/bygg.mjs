@@ -40,7 +40,7 @@ const HODE = (o) => `<!doctype html>
 <meta property="og:locale" content="nb_NO">
 <meta property="og:image" content="https://ihlerdigital.no/og.jpg">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/fonter/bigshoulders.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonter/sourceserif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonter/schibsted.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">${o.stil ? `\n<style>${o.stil}</style>` : ''}
 <script src="/skript.js" defer></script>${o.ekstra ? '\n' + o.ekstra : ''}
@@ -56,7 +56,7 @@ const HODE = (o) => `<!doctype html>
 // Felles bunn (designpakken, jobb 1381). Argumentet er beholdt fra arbeidstegningen, men brukes ikke lenger.
 const FOT = () => `<footer class="fot">
 <div class="fot-inn">
-<img src="/bilder/merke/logo-mork.svg" alt="Ihler Digital" width="158" height="24" loading="lazy">
+<picture><source srcset="/bilder/merke/logo-mork.svg" media="(prefers-color-scheme: dark)"><img src="/bilder/merke/logo-lys.svg" alt="Ihler Digital" width="158" height="24" loading="lazy"></picture>
 <p class="etikett">Ål · Hallingdal · Org.nr&nbsp;${firma.orgnr.replace(/(\d{3})(?=\d)/g, '$1&nbsp;')}</p>
 <nav aria-label="Bunnmeny"><a href="/apper/">Alle apper og personvern</a><a href="mailto:${firma.epost}">${firma.epost}</a></nav>
 </div>
@@ -75,12 +75,11 @@ const ikon = (ap, s) => `<picture class="ikon"><source type="image/avif" srcset=
 const storeKnapper = (ap) => ap.store ? `<a class="knapp" href="${ap.store}">Hent i App Store</a>${ap.play ? `<a class="knapp" href="${ap.play}">Hent på Google Play</a>` : ''}` : `<span class="merkelapp">${ap.kommer ? 'Kommer' : 'Under arbeid'}</span>`;
 const navnH = (ap) => ap.deler.map((x) => `<span>${x}</span>`).join(' ');
 // Nummer i margen ved hver overskrift på undersidene (jobb 1471; før: avgrening fra ryggraden).
-const akse = (bokstav) => `<span class="akse" aria-hidden="true" data-nr="0${'ABCDE'.indexOf(bokstav) + 1}"></span>`;
+const akse = () => '';
 const abonnement = (ap) => ap.abonnement ? `<dl class="abo">${ap.abonnement.map(([n, t]) => `<div><dt>${n}</dt><dd>${t}</dd></div>`).join('')}</dl>` : '';
 
 // ---- Forsiden (designpakken, jobb 1381; løftet i jobb 1463; uten ledninger fra jobb 1471) ----
-// Ideen: marg og merker. Hver del har et merke (tynn linje med hjørnemerker, nummer og navn); på PC står nummeret
-// i margen og følger med ned. En kompakt utgave av prøveutgaven (prov.mjs) er midtpunktet. «vis» = fases rolig inn ved rulling.
+// Utseendet «Fagmannens brev» (jobb 1550). Hver del har en liten etikett over overskriften. En kompakt utgave av prøveutgaven (prov.mjs) er midtpunktet. «vis» = fases rolig inn ved rulling.
 const TILBUD = [
   ['A', 'Oversikt over jobbene', 'Kalender, kunder, jobber og dokumenter på ett sted. Alle ser hvem som skal hvor, og hva som er gjort.'],
   ['B', 'Tilbud og skjema', 'Deres tilbudsmal og skjemaer, med bilder og signatur. Kunden får en ryddig PDF.'],
@@ -113,8 +112,8 @@ const TRYGG = [
 ];
 const ehBilde = (i) => `<div class="ramme">${bilde('elektrikerhjelpen', EH.bilder[i][0], EH.bilder[i][1], '(min-width: 900px) 200px, 38vw', true)}</div>`;
 // Merket over en del: nummer og navn. Nummeret står også i margen på PC (.marg), der det følger med ned gjennom delen.
-const merke = (nr, navn) => `<p class="etikett merke"><b>${nr}</b><span>${navn}</span></p>`;
-const marg = (nr) => `<div class="marg" aria-hidden="true"><b>${nr}</b></div>`;
+const merke = (nr, navn) => `<p class="etikett">${navn}</p>`;
+const marg = () => '';
 
 const forside = HODE({ tittel: 'Ihler Digital – prosjekteringsverktøy for håndverksbedrifter', beskrivelse: 'Kalender, kunder, tilbud og skjema i én app og én nettside, satt opp med firmaets logo, skjemaer og måte å jobbe på. Ihler Digital, Ål i Hallingdal.', klasse: 'hjem', ekstra: PROV_HODE }) + `<main id="innhold" class="f ark" style="--ant:' / 06'">
 <section class="f-helt" aria-labelledby="h1">

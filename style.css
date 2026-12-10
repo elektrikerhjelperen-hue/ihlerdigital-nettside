@@ -1,27 +1,24 @@
-@font-face{font-family:"Big Shoulders";src:url(/fonter/bigshoulders.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Source Serif";src:url(/fonter/sourceserif.woff2) format("woff2");font-weight:200 900;font-display:swap}
 @font-face{font-family:"Schibsted";src:url(/fonter/schibsted.woff2) format("woff2");font-weight:400 900;font-display:swap}
 @font-face{font-family:"Schibsted";src:url(/fonter/schibsted-kursiv.woff2) format("woff2");font-weight:400 900;font-style:italic;font-display:swap}
-@font-face{font-family:"Martian Mono";src:url(/fonter/martianmono.woff2) format("woff2");font-weight:100 800;font-stretch:75% 112.5%;font-display:swap}
 
-/* Ihler Digital (designpakken, jobb 1381; løftet i jobb 1463; uten ledninger fra jobb 1471).
-   Ideen: marg og merker. Siden er satt opp som et ark i et tegneprogram: nummer i margen (01–06), en tynn linje
-   med hjørnemerker over hver del, svakt rutenett i hodet, og miniutgaven av verktøyet på et lerret midt på siden.
-   Femlederen finnes bare i logoen og som en tynn stripe helt øverst.
-   --x: venstre marg (logo og nummer), --inn: der innholdet starter, --hoyre: høyre marg. */
+/* Ihler Digital – utseendet «Fagmannens brev» (jobb 1548/1550): Source Serif 4 i overskrifter, Schibsted Grotesk ellers, hvitt ark,
+   lys grågrønn flate og mørk grangrønn som eneste farge. Lys og mørk følger enheten. Overstyringene nederst (html:root) er selve utseendet.
+   --x: venstre marg, --inn: der innholdet starter, --hoyre: høyre marg. */
 :root{
-  --papir:#e7e8e3;--flate:#f2f2ee;--blekk:var(--l1);--dempet:#4c5057;--strek:#14161a2e;--rute:#14161a0d;
+  --papir:#e7e8e3;--flate:#f2f2ee;--blekk:var(--l1);--dempet:#4c5057;--strek:#14161a2e;
   --merk:var(--merke);--ror:var(--n);--vent:#6b7075;--tre:var(--l2);
   --gul:#ffc800;--paa-gul:#14161a;
   --vent2:#5a5f64;--merke:#a8390b;--paa-merke:#fff;--l1:#14161a;--l2:#7a4a26;--l3:#8a9096;--n:#1c5fae;--pe-gronn:#1f8a4c;
-  --stor:"Big Shoulders",Impact,"Arial Narrow",sans-serif;
+  --stor:var(--serif);--serif:"Source Serif",Georgia,"Times New Roman",serif;
   --tekst:"Schibsted",system-ui,sans-serif;
-  --mono:"Martian Mono",ui-monospace,Menlo,monospace;
+  --mono:var(--tekst);
   --x:20px;--inn:20px;--hoyre:20px;--logo-h:24px;
   --luft:clamp(56px,9vw,112px);
   color-scheme:light dark;
 }
 @media (prefers-color-scheme:dark){:root{
-  --papir:#101214;--flate:#181b1e;--dempet:#a8acb0;--strek:#e9e9e22e;--rute:#e9e9e20b;
+  --papir:#101214;--flate:#181b1e;--dempet:#a8acb0;--strek:#e9e9e22e;
   --vent:#9aa0a6;
   --vent2:#9aa0a6;--merke:#ff8a4c;--paa-merke:#14161a;--l1:#e9e9e2;--l2:#d19a6a;--l3:#9aa0a6;--n:#6aa8f0;--pe-gronn:#3dbe74;
 }}
@@ -46,30 +43,11 @@ p{margin:0 0 1em}
 /* ---- Marg og merker ---- */
 .ark{position:relative;max-width:1280px;margin-inline:auto}
 /* Femlederen som liten detalj: én tynn stripe helt øverst, i logoens rekkefølge. */
-body::before{content:"";display:block;height:3px;background:
-  linear-gradient(90deg,var(--l1) 20%,var(--l2) 0 40%,var(--l3) 0 60%,var(--n) 0 80%,var(--gul) 0 90%,var(--pe-gronn) 0)}
 /* Merket over hver del: tynn linje med hjørnemerker, nummer og navn. På PC står nummeret i margen og følger med ned. */
-.merke{position:relative;display:flex;gap:.75em;padding-top:12px;
-  background:linear-gradient(currentColor 0 0) 0 0/1px 7px no-repeat,linear-gradient(currentColor 0 0) 100% 0/1px 7px no-repeat}
-.merke::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:currentColor;opacity:.45;transform-origin:0 50%;transition:transform .7s cubic-bezier(.3,.7,.2,1)}
-.merke b{font-weight:600;color:var(--merke)}
-.merke b::after{content:var(--ant,"");font-weight:500;color:var(--vent2)}
-.marg{display:none}
-@media (min-width:820px){
-  .merke b{display:none}
-  .marg{display:block;position:absolute;z-index:1;left:var(--x);top:var(--luft);bottom:var(--luft);width:calc(var(--inn) - var(--x));pointer-events:none}
-  .marg b{position:sticky;top:20px;display:block;padding-top:12px;font:600 .75rem/1rem var(--mono);letter-spacing:.04em;color:var(--merke);
-    background:linear-gradient(currentColor 0 0) 0 0/1px 7px no-repeat,linear-gradient(var(--strek) 0 0) 0 0/100% 1px no-repeat}
-  .marg b::after{content:var(--ant,"");font-weight:500;color:var(--vent2)}
-}
-/* Undersidene: nummer i margen ved hver overskrift (bare der det er marg). */
-.akse{display:none}
-@media (min-width:820px){.akse::before{content:attr(data-nr)}.akse{display:block;position:absolute;left:calc(var(--x) - var(--inn));top:.5em;font:600 .75rem/1rem var(--mono);font-stretch:normal;letter-spacing:.04em;color:var(--merk);text-transform:none}}
 /* Rolig innfasing ved rulling. Klassen «venter» settes bare av skript.js, og bare på det som ligger under skjermkanten. */
 @media (prefers-reduced-motion:no-preference){
   .vis{transition:opacity .6s ease-out,transform .6s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i,0)*60ms)}
   .vis.venter{opacity:0;transform:translateY(14px)}
-  .merke.venter::before{transform:scaleX(0)}
 }
 
 .etikett{margin:0;overflow-wrap:anywhere;font:500 .75rem/1rem var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--vent2)}
@@ -121,11 +99,7 @@ body::before{content:"";display:block;height:3px;background:
 /* Fargede bånd går helt ut til kantene, mens innholdet holder seg i arket */
 .f-skredder,.f-mork,.f-gul{background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(-1px -100vmax)}
 
-/* Hodet: svakt rutenett bak tittelen, som lerretet i et tegneprogram. Tones ut oppe og nede. */
 .f>.f-helt{isolation:isolate;padding-block:clamp(36px,7vw,96px) calc(var(--luft)*.6);display:flex;flex-direction:column;gap:clamp(20px,2.4vw,32px)}
-.f-helt::before{content:"";position:absolute;z-index:-1;inset:-40px calc(50% - 50vw) 0;pointer-events:none;
-  background:linear-gradient(var(--rute) 1px,#0000 0) 0 0/100% 24px,linear-gradient(90deg,var(--rute) 1px,#0000 0) calc((100vw - min(100vw,1280px))/2 + var(--inn)) 0/24px 100%;
-  -webkit-mask-image:linear-gradient(#0000,#000 18%,#000 62%,#0000);mask-image:linear-gradient(#0000,#000 18%,#000 62%,#0000)}
 .f-helt h1{font:800 15.5vw/.9 var(--stor);letter-spacing:.005em;text-transform:uppercase;text-wrap:wrap}
 .f-helt h1 span{display:block}
 @media (min-width:560px){.f-helt h1{font-size:min(11vw,9.75rem);text-wrap:balance}.f-helt h1 span{display:inline}}
@@ -199,7 +173,6 @@ body::before{content:"";display:block;height:3px;background:
 .f>.f-kontakt{display:flex;flex-direction:column;gap:16px;align-items:flex-start}
 .f-kontakt-tekst{max-width:34em;font-size:clamp(1.0625rem,1.5vw,1.3125rem)}
 @media (min-width:820px){.f .f-kontakt h2{font-size:min(8.6vw,7rem);line-height:.92}}
-.f-kontakt .merke{align-self:stretch}
 .f-klemme{margin-top:24px!important}
 .f-stor{padding:1rem 1rem;font-size:clamp(1rem,4.2vw,1.5rem)}
 @media (min-width:480px){.f-stor{padding:1.1rem 2rem}}
@@ -214,7 +187,6 @@ body::before{content:"";display:block;height:3px;background:
 /* Undersidene */
 .ark>*{position:relative}
 .baand-hode{position:relative;margin:0 0 14px;min-height:1.5rem;display:flex;align-items:center}
-.baand-hode>.akse{top:calc(50% - .5rem)}
 
 @keyframes tegn{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes inn{from{opacity:0}to{opacity:1}}
@@ -265,7 +237,6 @@ p,li,dd{text-wrap:pretty}
 
 /* B: Elektrikerhjelpen – det gule båndet */
 .kurs,.apphelt{position:relative;z-index:1;padding-block:clamp(48px,7vw,110px);background:var(--bg);color:var(--ink);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
-.apphelt .akse{color:var(--ink)}
 .el{--bg:var(--gul);--ink:#14161a;--blekk:#14161a;--dempet:#3d3a2c;--strek:#14161a40;--merk:#14161a}
 .ga{--bg:#cfccc4;--ink:#1a1a18;--blekk:#1a1a18;--dempet:#45443f;--strek:#1a1a1840}
 .hl{--bg:var(--flate);--ink:var(--blekk)}
@@ -293,7 +264,6 @@ p,li,dd{text-wrap:pretty}
 /* C: Prosjektmappa – stiplet, prosjektert */
 .prosjektert{padding-block:clamp(56px,9vw,128px)}
 .prosjektert-ramme{position:relative;border:2px dashed var(--blekk);padding:clamp(20px,4vw,56px);}
-.prosjektert .baand-hode>.akse{left:calc(var(--x) - var(--inn) - clamp(20px,4vw,56px) - 2px)}
 .revisjon{color:var(--merk);font-weight:700}
 .pm-kropp{display:grid;gap:32px;margin-top:clamp(16px,3vw,32px)}
 @media (min-width:1000px){.pm-kropp{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:56px}}
@@ -369,8 +339,230 @@ tbody th{font:800 clamp(1.25rem,2.4vw,1.75rem)/1.1 var(--stor);text-transform:up
   html{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
-@media print{body::before,.akse,.marg{display:none}.vis.venter{opacity:1;transform:none}.merke.venter::before{transform:none}}
+@media print{.vis.venter{opacity:1;transform:none}}
 
 /* Lenken fra den kompakte utgaven til hele prøveutgaven på /prov/ (jobb 1480) */
 .f .f-prov{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-block:24px clamp(28px,4vw,40px)}
 .f-prov span{color:var(--vent2);font-size:.9375rem;flex:1 1 14rem}
+
+/* ===== Utseendet «Fagmannens brev» (jobb 1548/1550) ===== */
+/* Felles: tar bort det som ga maskinpreget (versaler, skrivemaskinskrift, nummer i margen, hjørnemerker, rutenett, harde skygger). */
+
+html:root{--mono:var(--tekst);--stor:var(--tekst);--rund:6px;--luft:clamp(56px,8vw,104px)}
+@media (min-width:820px){html:root{--inn:48px}}
+html:root body *{text-transform:none!important;letter-spacing:normal;font-stretch:normal}
+html:root .p-init input{text-transform:uppercase!important}
+html:root .t-dagnavn::first-letter{text-transform:uppercase}
+html:root body{font-feature-settings:"tnum" 0}
+
+/* Overskrifter i vanlig setningsform */
+html:root .etikett{font:600 .9375rem/1.4 var(--tekst);color:var(--vent2)}
+html:root .f-helt h1,html:root .p-helt h1{font:700 clamp(2.375rem,5.6vw,4.25rem)/1.06 var(--tekst);text-wrap:balance;max-width:16em}
+html:root .f-helt h1 span,html:root .f h2 span{display:inline;animation:none}
+html:root .f h2,html:root .f .f-kontakt h2{font:700 clamp(1.75rem,3.2vw,2.625rem)/1.14 var(--tekst)}
+html:root .p-scene h2{font-size:clamp(1.5rem,2.4vw,2rem)}
+html:root .f h3{font:600 1.125rem/1.35 var(--tekst)}
+html:root .f-ingress{max-width:34em}
+html:root .f-helt-rad{flex-direction:column;align-items:flex-start;gap:24px}
+html:root .f-ingress{flex:none}
+html:root .knapp-merke,html:root .knapp-sort{border-radius:var(--rund)}
+html:root .f-lenke{text-decoration-thickness:1px}
+
+/* /prov/: firmanavnet i tittelen */
+html:root .p-helt h1{display:block}
+html:root .p-navn{padding:0;margin:0;background:none;color:var(--ft);box-shadow:inset 0 -.12em var(--tone)}
+
+/* 01: seks punkter uten bokstaver */
+html:root .f-kurs{border-top:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:28px 40px}
+html:root .f-kurs li{display:block;padding:0;border:0}
+html:root .f-kurs b{display:none}
+html:root .f .f-kurs h3{font:600 1.125rem/1.35 var(--tekst);margin-bottom:4px}
+html:root .f-kurs p{font-size:1rem;grid-column:auto}
+html:root .f-punkter li{padding-left:0}
+html:root .f-punkter li::before{display:none}
+
+/* 03: steg med vanlige tall */
+html:root .f-steg li{display:block;border-top:0;padding-top:0}
+html:root .f-nr{display:block;font:600 1rem/1.5 var(--tekst);color:var(--vent2);margin-bottom:6px}
+html:root .f .f-pris{font:400 1rem/1.5 var(--tekst)}
+
+/* 04 */
+html:root .f-trygg{border-top:1px solid var(--strek)}
+html:root .f-trygg dt{font:600 1rem/1.6 var(--tekst)}
+@media (min-width:560px){html:root .f-trygg div{grid-template-columns:11rem minmax(0,1fr)}}
+
+/* 05: telefonbildene uten hard skygge */
+html:root .f-bildefelt .ramme{box-shadow:0 18px 40px #0000002e}
+
+/* Skjemaene over verktøyet: vanlige felt, vanlige brytere */
+html:root .p-felt input{border:1px solid var(--kant,#8c9096);border-radius:var(--rund);background:var(--felt,var(--papir));font-weight:500}
+html:root .p-valg>div{border:1px solid var(--kant,#8c9096);border-radius:var(--rund);overflow:hidden;background:var(--felt,var(--papir))}
+html:root .p-farge>div{border:0;background:none;overflow:visible}
+html:root .p-radio{box-shadow:0 0 0 .5px var(--strek)}
+html:root .p-radio span{font-weight:500}
+html:root .p-prove i{border-radius:50%}
+html:root .deler>div{border:1px solid var(--strek);border-radius:var(--rund);overflow:hidden;background:var(--felt,var(--papir))}
+html:root .p-scene .p-kb>div{border-style:dashed}
+html:root .bryter span,html:root .p-scene .bryter span{font:500 .875rem/1.3 var(--tekst)}
+html:root .bryter i{width:36px;height:20px;border:0;border-radius:10px;background:#9a9ea4}
+html:root .bryter i::after{width:16px;height:16px;border-radius:50%;background:#fff}
+html:root .bryter input:checked+i,html:root .p-scene .bryter input:checked+i{background:var(--paa,var(--blekk))}
+html:root .bryter input:checked+i::after,html:root .p-scene .bryter input:checked+i::after{background:#fff}
+html:root .sim-rolle{font:500 .8125rem/1 var(--tekst)}
+html:root .sim-rolle div{border-radius:var(--rund);overflow:hidden;border-color:var(--kant,#8c9096)}
+html:root .sim-faner{border:1px solid var(--kant,#8c9096);border-radius:var(--rund);overflow:hidden}
+html:root .sim-status,html:root .sim-varsel:not([hidden]){border-left:0;background:none;padding-inline:0;color:var(--vent2)}
+html:root .sim-tekst b{font:600 .875rem/1.35 var(--tekst)}
+html:root .p-tilpass{border-radius:var(--rund);background:none}
+html:root .tp-faner button[aria-expanded=true]{border-bottom-color:var(--blekk)}
+html:root .tp-tabell thead th{font:600 .8125rem/1.2 var(--tekst)}
+html:root .prov select{border:1px solid var(--kant,#8c9096);border-radius:var(--rund)}
+html:root .p-brev{font:400 .9375rem/1.6 var(--tekst);background-image:none;border-radius:var(--rund)}
+
+/* Verktøyet: samme skrift som resten, ingen versaler eller skrivemaskinskrift */
+html:root .pc,html:root .tlf{border:1px solid var(--skjermkant,#0000002e);box-shadow:0 1px 2px #0000000f,0 16px 40px #0000001f}
+html:root .tlf{border-width:1px;outline:6px solid var(--tlfkant,#1b1d21);outline-offset:-1px;border-radius:34px}
+html:root .tlf:focus-visible{outline:6px solid var(--tlfkant,#1b1d21)}
+html:root .a-rolle{border:0;padding:0;font:500 .75rem/1 var(--tekst);opacity:.8}
+html:root .a-logo{font:700 .6875rem/1 var(--tekst)}
+html:root .a-merke{font:600 .6875rem/1 var(--tekst)}
+html:root .kort .a-merke{font-size:.625rem}
+html:root .kort small,html:root .tu-apne small{font:600 .6875rem/1.4 var(--tekst)}
+html:root .a-hode>p,html:root .a-under,html:root .j-type,html:root .ku-kort h5,html:root .t-kalhode>span{font:600 .75rem/1.2 var(--tekst)}
+html:root .t-dagnavn{font:600 .75rem/1.2 var(--tekst)}
+html:root .j-steg li{font:600 .6875rem/1 var(--tekst)}
+html:root .t-hei h3{font:700 1.375rem/1.15 var(--tekst)}
+html:root .pa-hva{font:700 1.125rem/1 var(--tekst)}
+html:root .ti-tall b{font:700 1.375rem/1 var(--tekst)}
+
+/* Bunn */
+html:root .fot .etikett{font:400 .9375rem/1.4 var(--tekst)}
+
+/* Det mørke båndet og det gule båndet nullstilles her; hvert forslag bestemmer selv hva de skal være. */
+html:root .f-mork{--bg:var(--papir);color:var(--l1);--blekk:inherit;--merke:inherit;--paa-merke:inherit;--vent2:inherit;--strek:inherit;--st:var(--vent2)}
+html:root .f-mork .etikett,html:root .f-mork li p,html:root .f-pris{color:var(--vent2)}
+html:root .f>.p-scene{--papir:var(--bg);--flate:inherit}
+html:root .f-gul{--bg:var(--flate);color:var(--l1);--blekk:inherit;--merke:inherit;--vent2:inherit;--strek:inherit}
+html:root .f-gul .etikett{color:var(--vent2)}
+html:root .f-gul .f-lenke{color:var(--l1)}
+
+/* Forslag 3 «Fagmannens brev» (jobb 1548): overskriftene i bokskrift (Source Serif 4, vanlig vekt), brødtekst i Schibsted Grotesk,
+   hvitt ark og én farge: mørk grangrønn. Siden leses som et ryddig brev eller en brosjyre fra et firma med en person bak,
+   ikke som en programvareside. Kalenderen er nesten uten farge: det som pågår er mørkt, resten er hvitt eller grått. */
+html:root{--tekst:"Schibsted",system-ui,sans-serif;--serif:"Source Serif",Georgia,"Times New Roman",serif;--papir:#fff;--flate:#f0f3f0;--l1:#18201b;
+  --dempet:#56605a;--vent2:#56605a;--strek:#18201b26;--merke:#1d5a41;--paa-merke:#fff;--rund:3px;--kant:#8e9791;--felt:#fff;--paa:#1d5a41;--gran:#1d5a41;--skjermkant:#18201b33}
+@media (prefers-color-scheme:dark){html:root{--papir:#101412;--flate:#181d1a;--l1:#e8ece8;--dempet:#a4aea7;--vent2:#a4aea7;--strek:#e8ece826;
+  --merke:#a5dcc0;--paa-merke:#0f1512;--kant:#56605a;--felt:#181d1a;--paa:#4f9c7a;--gran:#173b2c;--skjermkant:#e8ece833}}
+html:root .f-helt h1,html:root .p-helt h1{font:400 clamp(2.75rem,6.6vw,5.25rem)/1.03 var(--serif);letter-spacing:-.024em;max-width:13em}
+html:root .f h2,html:root .f .f-kontakt h2{font:400 clamp(2rem,3.8vw,3.125rem)/1.1 var(--serif);letter-spacing:-.012em}
+html:root .p-scene h2{font-size:clamp(1.625rem,2.6vw,2.25rem)}
+html:root .f-ingress{font-size:clamp(1.125rem,1.5vw,1.3125rem);line-height:1.5}
+html:root .etikett{color:var(--merke)}
+html:root .p-oppsett .etikett,html:root .deler .etikett,html:root .sim .etikett,html:root .fot .etikett{color:var(--vent2)}
+html:root .knapp-merke{font-weight:600}
+@media (prefers-color-scheme:dark){html:root .knapp-merke{background:#2a7354;color:#fff}html:root .knapp-merke:hover{background:#34896a;color:#fff}}
+html:root .knapp-merke:hover{background:var(--l1);color:var(--papir)}
+html:root .topp{border-bottom:1px solid var(--strek);max-width:none;padding-inline:max(var(--x),calc((100vw - 1280px)/2 + var(--x)))}
+html:root .topp nav{font-weight:500}
+html:root .f>.f-helt{padding-block:clamp(44px,8vw,120px) clamp(40px,6vw,88px)}
+
+/* 01: to spalter med tynn strek over hvert punkt, som i en trykksak */
+html:root .f-kurs{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:0 64px}
+html:root .f-kurs li{padding:18px 0 22px;border-top:1px solid var(--strek)}
+html:root .f .f-kurs h3{font:500 1.4375rem/1.25 var(--serif);margin-bottom:6px}
+html:root .f-kurs p,html:root .f-punkter p{color:var(--vent2)}
+html:root .f-skredder{--bg:var(--flate)}
+html:root .f>.p-scene{--bg:var(--flate)}
+
+/* 03: grønt bånd */
+html:root .f-mork:not(.p-scene){--bg:var(--gran);color:#fff;--blekk:#fff;--l1:#fff;--vent2:#cfe2d8;--merke:#fff;--paa-merke:#1d5a41;--strek:#ffffff40}
+html:root .f-mork:not(.p-scene) .etikett,html:root .f-mork:not(.p-scene) li p,html:root .f-mork:not(.p-scene) .f-pris{color:#cfe2d8}
+html:root .f-steg{gap:32px 40px}
+html:root .f-steg li{border-top:1px solid #ffffff59;padding-top:14px}
+html:root .f-nr{font:300 2.5rem/1 var(--serif);color:#fff;margin-bottom:10px}
+html:root .f-trygg dt{font:500 1.1875rem/1.4 var(--serif)}
+html:root .f-gul{--bg:var(--flate)}
+html:root .fot{background:var(--papir);color:var(--vent2);border-top:1px solid var(--strek)}
+html:root .fot a{color:var(--l1)}html:root .fot a:hover{color:var(--merke)}
+html:root .sim-rolle input:checked+span,html:root .p-radio input:checked+span,html:root .sim-faner button[aria-pressed=true]{background:var(--gran);color:#fff}
+html:root .tp-faner button[aria-expanded=true]{border-bottom-color:var(--merke)}
+
+/* Verktøyet: nesten uten farge. Pågår = mørk, til godkjenning = ramme i firmafargen, ferdig = grå med hake. */
+html:root .prov{--as:#f0f3f0;--ak:#fff;--al:#18201b26;--at:#18201b;--ad:#56605a;--ab:#18201b;--ferdig:#e6eae6}
+@media (prefers-color-scheme:dark){html:root .prov:not([data-tema=lys]){--as:#131715;--ak:#1c221e;--al:#ffffff26;--at:#e8ece8;--ad:#a4aea7;--ab:#060807;--ferdig:#252b27}}
+html:root .prov[data-tema=mork]{--as:#131715;--ak:#1c221e;--al:#ffffff26;--at:#e8ece8;--ad:#a4aea7;--ab:#060807;--ferdig:#252b27}
+html:root .pc{border-radius:6px}
+html:root .kort{border:1px solid var(--al);border-radius:3px;padding:5px 7px 6px;background:var(--ak)}
+html:root .kort small{color:var(--ad)}
+html:root .kort.s-gar{background:var(--at);border-color:var(--at);color:var(--ak);box-shadow:none}
+html:root .kort.s-gar small,html:root .kort.s-gar>span:not(.p-skjult){color:color-mix(in srgb,var(--ak) 78%,var(--at))}
+html:root .kort.s-levert{border:1.5px solid var(--ft)}
+html:root .kort.s-ok{background:var(--ferdig);border-color:#0000}
+html:root .kort .a-merke{background:none;padding:0;margin-top:2px}
+html:root .kort.s-gar .a-merke{color:var(--ak)}
+@media (hover:hover){html:root .kort:hover{background:var(--as)}html:root .kort.s-gar:hover{background:var(--at)}}
+html:root .k-hvem{border-left:0;font-weight:600}
+html:root .k-hvemvalg i,html:root .hv i{display:none}
+html:root .k-hvemvalg button{border-radius:3px}
+html:root .k-gitter,html:root .k-vent,html:root .seg,html:root .t-kol,html:root .j-boks{border-radius:3px}
+html:root .seg button,html:root .b-f,html:root .b-l,html:root .a-logo,html:root .a-meny button{border-radius:2px}
+html:root .k-vent{border:1px dashed var(--ad)}
+html:root .k-celle.idag{background:color-mix(in srgb,var(--at) 4%,var(--ak))}
+html:root .k-dager .idag{box-shadow:inset 0 -2px var(--at)}
+html:root .a-hode h3,html:root .t-kalhode h3,html:root .j-hode h3{font:500 1.375rem/1.2 var(--serif)}
+html:root .tu{border:1px solid var(--al);border-radius:4px}
+html:root .tu-apne small{color:var(--ad)}
+html:root .tu.s-gar{background:var(--at);border-color:var(--at);color:var(--ak)}
+html:root .tu.s-gar small,html:root .tu.s-gar .tu-apne>span{color:color-mix(in srgb,var(--ak) 78%,var(--at))}
+html:root .tu.s-levert{border:1.5px solid var(--ft)}
+html:root .tu.s-ok{background:var(--ferdig);border-color:#0000}
+html:root .tu .a-merke{background:none;padding:0}
+html:root .tu.s-gar .a-merke{color:var(--ak)}
+html:root .t-jobbhode{border-left-width:1px;border-radius:4px}
+html:root .t-del{border-radius:4px}
+html:root .ti{border-left-width:1px}
+
+/* Undersidene (appsider, /apper/, personvern, 404): samme skrift, farger, topp og bunn som forsiden.
+   Overskrifter i bokskrift, ingen versaler, ett grønt bånd i stedet for én farge per app. Innholdet er urørt. */
+html:root .kjempe{font:400 clamp(2.75rem,8vw,5.25rem)/1.04 var(--serif);letter-spacing:-.022em;margin-bottom:.3em}
+html:root .kjempe span{display:block}
+html:root .mellom{font:400 clamp(1.75rem,3.4vw,2.75rem)/1.12 var(--serif);letter-spacing:-.012em;margin-bottom:.4em}
+html:root .hvem h2{font:400 clamp(1.625rem,3vw,2.25rem)/1.15 var(--serif)}
+html:root .tekst h1{font:400 clamp(2.25rem,6vw,3.75rem)/1.06 var(--serif);letter-spacing:-.02em;margin-bottom:.4em}
+html:root .tekst h2{font:400 1.875rem/1.15 var(--serif);margin:1.4em 0 .4em}
+html:root .tekst h3{font:500 1.375rem/1.2 var(--serif);margin:1.2em 0 .3em}
+html:root .hva-liste{border-top:1px solid var(--strek)}
+html:root .hva-liste li{grid-template-columns:minmax(0,1fr);padding:16px 0}
+html:root .hva-liste li::before{display:none}
+html:root .hva-liste h3{font:500 clamp(1.25rem,2vw,1.5rem)/1.25 var(--serif)}
+html:root .abo{border-top:1px solid var(--strek)}
+html:root .abo dt{font:500 1.25rem/1.25 var(--serif)}
+html:root table{border-top:1px solid var(--strek)}
+html:root thead th{font:600 .8125rem/1.3 var(--tekst);color:var(--dempet)}
+html:root tbody th{font:500 clamp(1.1875rem,2vw,1.4375rem)/1.2 var(--serif)}
+html:root .sti,html:root .mono{font:400 .9375rem/1.5 var(--tekst);color:var(--dempet)}
+html:root .pris.mono{font-weight:600;color:var(--l1)}
+html:root .baand-hode{min-height:0;margin-bottom:10px}
+html:root .baand-hode .mono{font-weight:600;color:var(--merke)}
+html:root .revisjon{color:var(--merke);font-weight:600}
+html:root .knapp{font:600 1rem/1.5 var(--tekst);padding:12px 24px;border:0;border-radius:var(--rund);background:var(--merke);color:var(--paa-merke)}
+html:root .knapp:hover{background:var(--l1);color:var(--papir)}
+html:root .merkelapp{font:600 .875rem/1.4 var(--tekst);border:1px solid var(--kant);border-radius:var(--rund);padding:10px 14px}
+html:root .les{font-weight:600}
+@media (prefers-color-scheme:dark){html:root .knapp{background:#2a7354;color:#fff}html:root .knapp:hover{background:#34896a;color:#fff}}
+/* Ett bånd i stedet for én farge per app */
+html:root .el,html:root .ga,html:root .hl,html:root .tr,html:root .tl,html:root .bk{--bg:var(--flate);--ink:var(--l1);--blekk:var(--l1);--dempet:var(--vent2);--strek:var(--strek);--merk:var(--merke)}
+html:root .tl .knapp,html:root .tr .knapp{background:var(--merke);color:var(--paa-merke);border:0}
+html:root .tl .knapp:hover,html:root .tr .knapp:hover{background:var(--l1);color:var(--papir)}
+html:root .ga .kjempe span{background:none;padding:0;transform:none;box-shadow:none;display:inline}
+html:root .hjem .el .kjempe{font-size:clamp(2.75rem,8vw,5.25rem)}
+html:root .ramme{box-shadow:0 18px 40px #0000002e;background:#14181a}
+html:root .maalstrek{display:none}
+html:root .prosjektert-ramme{border:1px dashed var(--kant);border-radius:var(--rund)}
+html:root .pm-kropp figcaption,html:root .hva-tegning figcaption{font-size:.9375rem}
+html:root svg text{font-family:var(--tekst);font-weight:500;text-transform:none}
+html:root .underlenker nav,html:root .lenker{font-weight:500}
+html:root .p-helt::before,html:root .f-helt::before{display:none}
+html:root .p-navn{color:color-mix(in srgb,var(--ft) 70%,#000)}
+@media (prefers-color-scheme:dark){html:root .p-navn{color:color-mix(in srgb,var(--ft) 70%,#fff)}
+html:root .topp nav a.knapp-merke,html:root .topp nav a.knapp-merke:hover{color:#fff}}
