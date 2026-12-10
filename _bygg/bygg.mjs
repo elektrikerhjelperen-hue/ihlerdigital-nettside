@@ -7,8 +7,7 @@ import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import { firma, apper } from './data.mjs';
 import { TRINN, trinnSvg, SNITT } from './tegninger.mjs';
-import { MINI, MINI_CSS } from './mini.mjs';
-import { provSide, PROV_HODE } from './prov.mjs';
+import { provSide, provKompakt, PROV_HODE } from './prov.mjs';
 
 const ROT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const les = (p) => fs.readFileSync(path.join(ROT, p), 'utf8');
@@ -81,7 +80,7 @@ const abonnement = (ap) => ap.abonnement ? `<dl class="abo">${ap.abonnement.map(
 
 // ---- Forsiden (designpakken, jobb 1381; løftet i jobb 1463; uten ledninger fra jobb 1471) ----
 // Ideen: marg og merker. Hver del har et merke (tynn linje med hjørnemerker, nummer og navn); på PC står nummeret
-// i margen og følger med ned. Miniutgaven av verktøyet (mini.mjs) er midtpunktet. «vis» = fases rolig inn ved rulling.
+// i margen og følger med ned. En kompakt utgave av prøveutgaven (prov.mjs) er midtpunktet. «vis» = fases rolig inn ved rulling.
 const TILBUD = [
   ['A', 'Oversikt over jobbene', 'Kalender, kunder, jobber og dokumenter på ett sted. Alle ser hvem som skal hvor, og hva som er gjort.'],
   ['B', 'Tilbud og skjema', 'Deres tilbudsmal og skjemaer, med bilder og signatur. Kunden får en ryddig PDF.'],
@@ -90,7 +89,6 @@ const TILBUD = [
   ['E', 'Kobling til det dere har fra før', 'Slipp å føre ting to ganger. Vi kobler verktøyet til regnskapet, for eksempel Tripletex. Andre systemer ser vi på sammen.'],
   ['F', 'Telefon og PC', 'Samme innhold ute på jobb og inne på kontoret.'],
 ];
-// Klassen (p-…) styrer avkrysningen: punktet fylles når besøkeren har prøvd det i miniutgaven.
 const TILPASS = [
   ['utseende', 'Utseende', 'Logo, farger og navn. Det ser ut som deres eget verktøy.'],
   ['skjema', 'Skjemaer og maler', 'Sjekklister, tilbud og rapporter slik dere allerede skriver dem.'],
@@ -118,7 +116,7 @@ const ehBilde = (i) => `<div class="ramme">${bilde('elektrikerhjelpen', EH.bilde
 const merke = (nr, navn) => `<p class="etikett merke"><b>${nr}</b><span>${navn}</span></p>`;
 const marg = (nr) => `<div class="marg" aria-hidden="true"><b>${nr}</b></div>`;
 
-const forside = HODE({ tittel: 'Ihler Digital – prosjekteringsverktøy for håndverksbedrifter', beskrivelse: 'Kalender, kunder, tilbud og skjema i én app og én nettside, satt opp med firmaets logo, skjemaer og måte å jobbe på. Ihler Digital, Ål i Hallingdal.', klasse: 'hjem', stil: MINI_CSS }) + `<main id="innhold" class="f ark" style="--ant:' / 06'">
+const forside = HODE({ tittel: 'Ihler Digital – prosjekteringsverktøy for håndverksbedrifter', beskrivelse: 'Kalender, kunder, tilbud og skjema i én app og én nettside, satt opp med firmaets logo, skjemaer og måte å jobbe på. Ihler Digital, Ål i Hallingdal.', klasse: 'hjem', ekstra: PROV_HODE }) + `<main id="innhold" class="f ark" style="--ant:' / 06'">
 <section class="f-helt" aria-labelledby="h1">
 <p class="etikett">Prosjekteringsverktøy <span class="nb">· app og nettside</span></p>
 <h1 id="h1"><span>Verktøyet</span> <span>firmaet deres</span> <span>mangler</span></h1>
@@ -134,11 +132,10 @@ ${marg('01')}
 ${TILBUD.map(([b, t, x], i) => `<li class="vis" style="--i:${i % 3}"><b aria-hidden="true">${b}</b><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
 </ol>
 </section>
-<section class="f-skredder" id="skreddersydd" aria-labelledby="h-tilpass">
+<section class="f-skredder prov p-kompakt" id="skreddersydd" aria-labelledby="h-tilpass">
 ${marg('02')}
-<div class="f-hode">${merke('02', 'Skreddersydd')}<h2 id="h-tilpass"><span>Deres navn.</span> <span>Deres farger.</span> <span>Deres skjemaer.</span></h2><p>Alle starter med den samme startpakken. Så tilpasser vi den til firmaet. Prøv selv:</p></div>
-${MINI}
-<p class="f-prov"><a class="knapp-merke" href="/prov/">Prøv hele verktøyet</a><span>Kontor og telefon side om side, med deres firmanavn.</span></p>
+<div class="f-hode">${merke('02', 'Skreddersydd')}<h2 id="h-tilpass"><span>Deres navn.</span> <span>Deres farger.</span> <span>Deres skjemaer.</span></h2><p>Alle starter med den samme startpakken. Så tilpasser vi den til firmaet. Prøv selv: skriv firmanavnet, og flytt en jobb i kalenderen.</p></div>
+${provKompakt({ DEMO })}
 <ul class="f-punkter">
 ${TILPASS.map(([k, t, x]) => `<li class="p-${k}"><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
 </ul>
