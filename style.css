@@ -141,67 +141,10 @@ body::before{content:"";display:block;height:3px;background:
 .f-kurs b{font-size:3.5rem;grid-row:auto;transition:color .15s}.f-kurs li:hover b{color:var(--merke)}
 .f .f-kurs h3{font:800 2rem/1.05 var(--stor);text-transform:uppercase;letter-spacing:.01em}.f-kurs p{grid-column:3;font-size:1.0625rem}}
 
-/* 02: miniutgaven av verktøyet. Farger og tekster byttes med radioknapper og :has() (firmafargen --f og reglene for tekst lages av mini.mjs). */
-.f-skredder{--bg:var(--flate);
-  --fp:#fff;--ts:#e9ebee;--tk:#fff;--tt:#14161a;--td:#565b61;--tl:#14161a24;--tb:#14161a;--tbt:#fff}
-.f-skredder:has(#f-ror:checked){--ts:#e3eeed;--tb:#0a3338}
-.f-skredder:has(#f-tre:checked){--ts:#f0ecdf;--tk:#fffdf6;--tb:#22382a}
-.f-skredder:has(#f-luft:checked){--fp:#0c1318;--ts:#11151b;--tk:#1c222b;--tt:#e9edf2;--td:#a3aebb;--tl:#e9edf22b;--tb:#070a0e}
+/* 02: kompakt utgave av prøveutgaven (jobb 1491). Skjermene og oppsettet styles i /prov/prov.css. */
+.f-skredder{--bg:var(--flate)}
 .f fieldset{border:0;margin:0;padding:0;min-width:0}
 .f legend{padding:0;margin-bottom:8px}
-.vt-ikoner{position:absolute}
-.bytt>div,.rolle>div{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--blekk);border-radius:2px;background:var(--papir)}
-.bytt input,.rolle input{position:absolute;opacity:0;pointer-events:none}
-.bytt label,.rolle label{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:3.25rem;padding:8px 12px;cursor:pointer;line-height:1.2;box-shadow:0 0 0 .5px var(--strek);-webkit-tap-highlight-color:transparent;transition:background-color .15s,color .15s}
-.bytt label b{font-weight:600}
-.bytt label small{font:500 .6875rem/1.2 var(--mono);text-transform:uppercase;letter-spacing:.03em;color:var(--vent2)}
-.rolle label{min-height:2.75rem;font-weight:600;align-items:center}
-:is(.bytt,.rolle) input:checked+label{background:var(--blekk);color:var(--papir)}
-:is(.bytt,.rolle) input:checked+label small{color:inherit}
-:is(.bytt,.rolle) input:focus-visible+label{outline:3px solid var(--merke);outline-offset:2px;position:relative;z-index:1}
-@media (hover:hover){:is(.bytt,.rolle) input:not(:checked)+label:hover{background:var(--flate)}}
-/* Lerretet: miniutgaven ligger på et prikket felt med hjørnemerker og et navn øverst, som en tegneflate. */
-.vt-felt{position:relative;display:flex;flex-wrap:wrap;gap:16px 20px;align-items:flex-start;margin-block:16px clamp(32px,5vw,48px);padding:44px 14px 16px;border:1px solid var(--strek);
-  background:radial-gradient(circle,var(--strek) 1px,#0000 1.5px) 7px 7px/16px 16px var(--papir)}
-.vt-felt::before,.vt-felt::after{content:"";position:absolute;width:11px;height:11px;border:solid var(--blekk);pointer-events:none}
-.vt-felt::before{left:-1px;top:-1px;border-width:2px 0 0 2px}
-.vt-felt::after{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
-.f .vt-fane{position:absolute;left:14px;right:14px;top:14px;display:flex;gap:.75em;justify-content:space-between;white-space:nowrap}
-.vt-fane span:first-child{overflow:hidden;text-overflow:ellipsis;color:var(--blekk)}
-.vt-fane i{display:inline-block;width:.75em;height:.75em;margin-right:.6em;background:var(--f);transition:background-color .35s}
-.vt{flex:1 1 17.5rem;max-width:21.25rem;margin-inline:auto;height:29.5rem;display:flex;flex-direction:column;overflow:hidden;border:2px solid var(--blekk);border-radius:20px;background:var(--ts);color:var(--tt);font:400 .875rem/1.3 var(--tekst)}
-.vt,.vt *{transition:background-color .35s,color .35s,border-color .35s}
-.vt p{margin:0}
-.vt-topp{background:var(--tb);color:var(--tbt);display:flex;align-items:center;gap:10px;padding:10px 12px}
-.vt-logo{width:28px;height:28px;flex:none;border-radius:6px;background:var(--f);color:var(--fp);display:grid;place-items:center;font:700 .6875rem/1 var(--mono)}
-.vt-logo svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.vt-topp b{flex:1;font-size:.9375rem;min-width:0}
-.vt-rolle{font:500 .625rem/1 var(--mono);text-transform:uppercase;letter-spacing:.04em;border:1px solid #ffffff66;border-radius:2px;padding:5px 6px}
-.vt-kropp{flex:1;min-height:0;overflow:hidden;padding:12px;display:flex;flex-direction:column;gap:8px}
-.vt-dag{display:flex;justify-content:space-between;align-items:baseline}
-.vt-dag b{font:800 1.5rem/1 var(--stor);text-transform:uppercase;letter-spacing:.01em}
-.vt-dag span,.vt small{font:500 .625rem/1.4 var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--td)}
-.vt small{display:block}
-.vt-kort,.vt-flis{background:var(--tk);border:1px solid var(--tl);border-radius:8px}
-.vt-kort{padding:10px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center}
-.vt-tid{background:var(--f);color:var(--fp);font:600 .8125rem/1 var(--mono);padding:10px 8px;border-radius:4px}
-.vt-kort b{font-size:1rem}
-.vt-knapp{grid-column:1/-1;background:var(--f);color:var(--fp);text-align:center;font-weight:700;padding:9px;border-radius:6px}
-.vt-fliser{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.vt-flis{padding:7px 10px;display:flex;gap:8px;align-items:center;min-width:0;min-height:3.25rem}
-.vt-flis p{min-width:0}
-.vt-flis b{display:block;font-size:.8125rem;line-height:1.2;overflow-wrap:anywhere}
-.vt-i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.vt-flis .vt-i{color:var(--f)}
-.vt-meny{display:flex;background:var(--tk);border-top:1px solid var(--tl)}
-.vt-meny span{flex:1 1 0;min-width:0;display:grid;justify-items:center;gap:3px;padding:8px 0 9px;font:600 .625rem/1 var(--tekst);color:var(--td)}
-.vt-meny .vt-aktiv{color:var(--f)}
-.vt-tom{display:none;margin:auto;font:500 .75rem/1 var(--mono);color:var(--td);text-transform:uppercase}
-@media (prefers-reduced-motion:no-preference){
-  .vt-flis,.vt-kort,.vt-meny span{transition:background-color .35s,color .35s,border-color .35s,opacity .25s,transform .25s}
-  @starting-style{.vt-flis,.vt-kort{opacity:0;transform:scale(.92)}.vt-meny span{opacity:0;transform:translateY(8px)}}
-}
-.vt-styring{flex:1 1 10.5rem;display:flex;flex-direction:column;gap:16px;min-width:0}
 /* Av/på-brytere: rette kanter, knotten til høyre når delen er på. */
 .deler>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));border:2px solid var(--blekk);border-radius:2px;background:var(--papir)}
 .bryter{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:2.75rem;padding:6px 10px 6px 12px;cursor:pointer;box-shadow:0 0 0 .5px var(--strek);-webkit-tap-highlight-color:transparent}
@@ -214,39 +157,14 @@ body::before{content:"";display:block;height:3px;background:
 .bryter input:checked~span{color:var(--blekk)}
 .bryter input:focus-visible+i{outline:3px solid var(--merke);outline-offset:3px}
 /* Smale telefoner (jobb 1477): firmanavnet får hele fanen, og «Kalender» får plass på én linje i bryteren. */
-@media (max-width:399px){.f .vt-fane>span:last-child{display:none}.bryter{gap:6px;padding-left:8px}.bryter span{font-size:.6875rem;letter-spacing:0}}
+@media (max-width:399px){.bryter{gap:6px;padding-left:8px}.bryter span{font-size:.6875rem;letter-spacing:0}}
 @media (hover:hover){.bryter:hover{background:var(--flate)}}
-/* «Dette endrer seg»: det samme som vises i miniutgaven, skrevet ut i en liste. Følger valgene over. */
-.oppsett{flex:1 1 100%;min-width:0;margin:0 -14px -16px;padding:12px 14px 14px;border-top:1px solid var(--strek);background:var(--papir)}
-.vt-styring legend{background:var(--papir);box-shadow:0 0 0 4px var(--papir)}
-.oppsett dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 16px;font:500 .75rem/1.5 var(--mono);letter-spacing:.01em}
-.oppsett dl>div{display:contents}
-.oppsett dt{color:var(--vent2)}
-.oppsett .vt-merknad{margin-top:10px}
-.oppsett dd{overflow-wrap:anywhere}
-.oppsett dd i{display:inline-block;width:.7em;height:.7em;margin-right:.5em;background:var(--f);transition:background-color .35s}
-.d{display:inline-block;margin-right:.75em}
-.f .vt-merknad{font:400 .8125rem/1.4 var(--tekst);text-transform:none;letter-spacing:0}
 .nb{white-space:nowrap}
 .f-punkter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:20px 32px}
 .f-punkter li{position:relative;padding-left:28px}
 .f-punkter li::before{content:"";position:absolute;left:2px;top:.42em;width:11px;height:11px;box-shadow:inset 0 0 0 1.5px var(--vent2);border-radius:1px;transition:background-color .3s,box-shadow .3s}
 .f-punkter h3{font-size:1.0625rem;line-height:1.4}
 .f-punkter p{color:var(--vent2)}
-/* Punktet fylles når besøkeren har prøvd det i miniutgaven (v-… settes av skript.js så det blir stående) */
-.f-skredder:has(.bytt input:not(#f-std):checked) :is(.p-utseende,.p-skjema,.p-ord,.p-egen)::before,
-.f-skredder:has(#r-larling:checked) .p-rolle::before,
-.f-skredder:has(#m-ai:checked,#m-pos:checked,#m-kal:not(:checked),#m-kun:not(:checked),#m-til:not(:checked),#m-skj:not(:checked)) .p-deler::before,
-.v-utseende .p-utseende::before,.v-skjema .p-skjema::before,.v-ord .p-ord::before,.v-egen .p-egen::before,.v-rolle .p-rolle::before,.v-deler .p-deler::before{background:var(--merke);box-shadow:inset 0 0 0 1.5px var(--merke)}
-@media (min-width:1120px){
-  .f>.f-skredder{display:grid;grid-template-columns:minmax(0,1fr) min(33.75rem,52%);column-gap:56px;grid-template-areas:"hode felt" "bytt felt" "punkter felt";grid-template-rows:auto auto 1fr;align-items:start}
-  .f-skredder .f-hode{grid-area:hode}.bytt{grid-area:bytt}.f .f-punkter{grid-area:punkter;margin-top:40px}
-  .vt-felt{grid-area:felt;margin:8px 0 0}
-  .vt{flex:1 1 19rem}.vt-styring{flex:1 1 9.5rem}
-}
-
-/* Lerretet følger med ned mens man leser punktene, men bare når hele feltet får plass i vinduet. */
-@media (min-width:1120px) and (min-height:800px){.vt-felt{position:sticky;top:20px}}
 
 /* 03: mørkt bånd */
 .f-mork{--bg:#14161a;color:#e9e9e2;--blekk:#e9e9e2;--merke:#ff8a4c;--paa-merke:#14161a;--vent2:#9aa0a6;--strek:#e9e9e22e}
@@ -452,3 +370,7 @@ tbody th{font:800 clamp(1.25rem,2.4vw,1.75rem)/1.1 var(--stor);text-transform:up
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
 @media print{body::before,.akse,.marg{display:none}.vis.venter{opacity:1;transform:none}.merke.venter::before{transform:none}}
+
+/* Lenken fra den kompakte utgaven til hele prøveutgaven på /prov/ (jobb 1480) */
+.f .f-prov{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-block:24px clamp(28px,4vw,40px)}
+.f-prov span{color:var(--vent2);font-size:.9375rem;flex:1 1 14rem}
