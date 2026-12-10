@@ -460,7 +460,8 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
   function synlig(e) {
     const fl = e?.closest('.a-flate,.t-kropp'); if (!fl) return;
     const a = e.getBoundingClientRect(), b = fl.getBoundingClientRect();
-    if (a.bottom > b.bottom - 8) fl.scrollTop += a.bottom - b.bottom + 16; else if (a.top < b.top + 4) fl.scrollTop -= b.top - a.top + 12;
+    const fast = e.closest('.t-bunn,.k-valgt') ? 0 : ($('.t-bunn,.k-valgt', fl)?.offsetHeight || 0); // knappen som står fast nederst, skal ikke dekke målet
+    if (a.bottom > b.bottom - 8 - fast) fl.scrollTop += a.bottom - b.bottom + 16 + fast; else if (a.top < b.top + 4) fl.scrollTop -= b.top - a.top + 12;
   }
   async function synk(til, fra, malSel, melding, lapp) {
     si(melding);
@@ -613,7 +614,7 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
   // ---- Trykk og tastatur i de to skjermene -------------------------------------------
   let nettoppDratt = false;
   felt.addEventListener('click', (h) => {
-    let t = h.target.closest('button'); if (!t || nettoppDratt) return;
+    let t = h.target.closest('button'); if (!t || (nettoppDratt && h.detail)) return; // bare musetrykket som følger en dragning hoppes over, aldri tastaturet
     // Tok besøkeren over midt i avspillingen, er skjermen tegnet på nytt: finn den samme knappen igjen, så trykket virker.
     if (!t.isConnected) { t = t.dataset.k && $(`[data-k="${t.dataset.k}"]`, felt); if (!t) return; }
     const ds = t.dataset, r = t.getBoundingClientRect(), iTlf = tlf.contains(t);
@@ -828,8 +829,9 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
     const T = (sel) => $(sel, tlf);
     try {
       // Bildeteksten og begge skjermene skal være synlige mens dagen spilles av.
-      const topp = $('.sim-styr').getBoundingClientRect().top;
-      if (topp < 0 || topp > 40) { scrollTo({ top: scrollY + topp, behavior: rolig.matches ? 'auto' : 'smooth' }); await pause(700); }
+      // Linja med bildeteksten står fast øverst, og skjermene legges rett under den (Tilpass rulles ut av bildet så lenge).
+      const topp = scene.getBoundingClientRect().top - $('.sim-styr').offsetHeight - 8;
+      if (Math.abs(topp) > 40) { scrollTo({ top: scrollY + topp, behavior: rolig.matches ? 'auto' : 'smooth' }); await pause(700); }
       // 1. Kontoret flytter en jobb fra torsdag til i dag
       bildetekst(1, `Kontoret flytter ${o[4]} fra torsdag til i dag. Følg med på telefonen.`);
       await pause(900);

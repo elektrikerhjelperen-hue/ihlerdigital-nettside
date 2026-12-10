@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fast prøve for forsiden (jobb 1457, oppdatert i jobb 1463 da siden fikk eget skript).
-// - Bare ett skript: det lokale /skript.js (defer). Ingen innebygde skript, ingen onclick o.l., ingen javascript:-lenker.
+// - Bare lokale skript: /skript.js og /prov/prov.js (defer). Ingen innebygde skript, ingen onclick o.l., ingen javascript:-lenker.
 // - Ingenting lastes fra andre nettsteder (skript, stilark, skrifter, bilder, rammer), og skriptet henter ingenting og lagrer ingenting.
 // - Teksten står i HTML-en, så siden kan leses uten skript.
 // - mailto med emne «Demo», ingen plassholdere, ingen personnavn eller kundenavn, ingen «KI».
@@ -12,7 +12,8 @@ const tekst = html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<script[\s\
 const feil = [];
 const skript = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 const ytre = skript.filter((x) => /\ssrc=/.test(x[1])), indre = skript.filter((x) => !/\ssrc=/.test(x[1]));
-if (ytre.length !== 1 || !/\ssrc="\/skript\.js"/.test(ytre[0][1]) || !/\sdefer\b/.test(ytre[0][1]) || ytre[0][2].trim()) feil.push('forsiden skal ha nøyaktig ett skript utenfra: <script src="/skript.js" defer></script>');
+// Jobb 1491: forsiden har også skriptet til prøveutgaven (den kompakte utgaven i del 02). Det prøves i test-prov.mjs.
+if (ytre.length !== 2 || ytre.map((x) => x[1].match(/\ssrc="([^"]+)"/)?.[1]).join(' ') !== '/skript.js /prov/prov.js' || ytre.some((x) => !/\sdefer\b/.test(x[1]) || x[2].trim())) feil.push('forsiden skal ha nøyaktig to skript utenfra, begge med defer: /skript.js og /prov/prov.js');
 if (indre.length) feil.push('forsiden skal ikke ha innebygde skript');
 // Jobb 1471: ledningene (ryggraden) skal ikke tilbake.
 if (/class="(?:[^"]*\s)?(led|gren|tapp|sving)(?=[\s"])/.test(html) || /\.(led|gren|sving)\b/.test(css)) feil.push('ryggraden (ledningene) er tilbake på siden');
@@ -26,7 +27,7 @@ for (const t of html.matchAll(/<(?:script|img|source|link|iframe|video|audio|use
 for (const m of (css + html).matchAll(/url\(\s*['"]?((?:https?:)?\/\/[^)'"]+)/gi)) feil.push('stilark laster fra annet nettsted: ' + m[1]);
 if (/@import/i.test(css)) feil.push('style.css bruker @import');
 for (const [navn, re] of [['fetch', /\bfetch\s*\(/], ['XMLHttpRequest', /XMLHttpRequest/], ['sendBeacon', /sendBeacon/], ['WebSocket', /WebSocket|EventSource/], ['informasjonskapsler', /document\.cookie/], ['lagring', /localStorage|sessionStorage|indexedDB/], ['import', /\bimport\s*\(|^\s*import\s/m], ['eval', /\beval\s*\(|new Function/], ['adresse utenfra', /https?:\/\//]]) if (re.test(js)) feil.push('skript.js bruker ' + navn);
-for (const t of ['Verktøyet', 'Dette kan vi tilby', 'Skreddersydd', 'Slik går det til', 'Deres data er deres', 'Elektrikerhjelpen', 'Se det med deres egen logo', 'Pris får dere på e-post.']) if (!tekst.includes(t)) feil.push('teksten mangler i HTML-en (må kunne leses uten skript): ' + t);
+for (const t of ['Verktøyet', 'Dette kan vi tilby', 'Skreddersydd', 'Prøv hele verktøyet', 'forenklet prøveutgave med oppdiktede data', 'Slik går det til', 'Deres data er deres', 'Elektrikerhjelpen', 'Se det med deres egen logo', 'Pris får dere på e-post.']) if (!tekst.includes(t)) feil.push('teksten mangler i HTML-en (må kunne leses uten skript): ' + t);
 const demo = [...html.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>(?:(?!<\/a>)[\s\S])*?demo(?:(?!<\/a>)[\s\S])*?<\/a>/gi)].map((m) => m[1]);
 if (!/href="mailto:support@ihlerdigital\.no\?subject=Demo"/.test(html)) feil.push('mangler mailto-lenke med emne «Demo»');
 for (const h of demo) if (h !== 'mailto:support@ihlerdigital.no?subject=Demo') feil.push('«demo»-lenke som ikke er mailto med emne Demo: ' + h);
@@ -41,4 +42,4 @@ const menyNavn = [...meny.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((m) => m[1
 if (menyNavn.join(' · ') !== 'Tjenester · Slik jobber vi · Elektrikerhjelpen · Be om demo') feil.push('menyen skal være «Tjenester · Slik jobber vi · Elektrikerhjelpen · Be om demo» uten forkortelser, er: ' + menyNavn.join(' · '));
 if (/n-kort/.test(html + css)) feil.push('forkortede menynavn (n-kort) er tilbake');
 if (feil.length) { console.error(feil.length + ' FEIL på forsiden:\n- ' + feil.join('\n- ')); process.exit(1); }
-console.log('OK: forsiden har bare det lokale skriptet, laster ingenting utenfra, kan leses uten skript, og har mailto med emne Demo.');
+console.log('OK: forsiden har bare de to lokale skriptene, laster ingenting utenfra, kan leses uten skript, og har mailto med emne Demo.');
