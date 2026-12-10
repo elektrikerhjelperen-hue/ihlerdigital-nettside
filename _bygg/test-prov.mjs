@@ -422,6 +422,9 @@ if (chromium) {
       await a3.s.locator('[data-enhet-knapp=pc]').tap(); await a3.s.locator('#sim-pc [data-pc=tilbud]').first().tap(); await a3.s.locator('#sim-pc [data-tilbud]').first().tap();
       krev(await a3.s.evaluate(() => { const c = [...document.querySelectorAll('#sim-pc .pa-linjer tbody tr:first-child td')]; return c.length === 3 && c.every((x) => getComputedStyle(x).display === 'table-cell') && Math.abs(c[0].getBoundingClientRect().top - c[2].getBoundingClientRect().top) < 30; }), 'tilbudet på 320: linjene skal stå som rader med tre celler ved siden av hverandre');
       krev(await a3.s.evaluate(() => { const v = document.querySelector('#sim-pc').closest('#sim') || document.body; return v.scrollWidth <= v.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1; }), 'tilbudet på 320: ingen vannrett rulling');
+      await a3.s.locator('#tf-roller').tap();
+      krev(await a3.s.evaluate(() => { const h = [...document.querySelectorAll('#tp-roller .tp-tabell thead th')], c = document.querySelector('#tp-roller .tp-tabell td input'); return h.length === 3 && h.every((x) => x.getBoundingClientRect().width > 0) && Math.abs(h[1].getBoundingClientRect().left - c.closest('td').getBoundingClientRect().left) < 2; }), 'roller på 320: kolonnene skal ha overskrift (hvem avkrysningen gjelder)');
+      krev(await a3.s.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('#tp-roller select, #tp-roller input')].every((e) => e.getBoundingClientRect().right <= innerWidth)), 'roller på 320: ingenting skal stikke ut til høyre');
       await a3.kx.close();
     }
     for (const sti of ['/prov/', '/']) {
