@@ -63,3 +63,7 @@ html[data-stil="1"] .sim-rolle div,html[data-stil="1"] .p-valg>div,html[data-sti
 html[data-stil="1"] .sim-rolle input:checked+span,html[data-stil="1"] .p-radio input:checked+span{background:var(--merke);color:#fff}
 html[data-stil="1"] .sim-faner button[aria-pressed=true]{background:var(--merke);color:#fff}
 html[data-stil="1"] .tp-faner button[aria-expanded=true]{border-bottom-color:var(--merke)}
+/* Etter kritikerrunden: stegene uten panel og tallbokser */
+html[data-stil="1"] .f-steg{background:none;box-shadow:none;border-radius:0;padding:0}
+html[data-stil="1"] .f-steg li{border-top:1px solid var(--strek);padding-top:14px}
+html[data-stil="1"] .f-nr{width:auto;height:auto;background:none;color:var(--merke);font:800 1.125rem/1.4 var(--tekst);text-align:left;margin-bottom:4px}
