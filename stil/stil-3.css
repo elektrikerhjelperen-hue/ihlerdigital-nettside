@@ -1,0 +1,75 @@
+/* Forslag 3 «Fagmannens brev» (jobb 1548): overskriftene i bokskrift (Source Serif 4, vanlig vekt), brødtekst i Schibsted Grotesk,
+   hvitt ark og én farge: mørk grangrønn. Siden leses som et ryddig brev eller en brosjyre fra et firma med en person bak,
+   ikke som en programvareside. Kalenderen er nesten uten farge: det som pågår er mørkt, resten er hvitt eller grått. */
+html[data-stil="3"]{--tekst:"Schibsted",system-ui,sans-serif;--serif:"Source Serif",Georgia,"Times New Roman",serif;--papir:#fff;--flate:#f0f3f0;--l1:#18201b;
+  --dempet:#56605a;--vent2:#56605a;--strek:#18201b26;--merke:#1d5a41;--paa-merke:#fff;--rund:3px;--kant:#8e9791;--felt:#fff;--paa:#1d5a41;--gran:#1d5a41;--skjermkant:#18201b33}
+@media (prefers-color-scheme:dark){html[data-stil="3"]{--papir:#101412;--flate:#181d1a;--l1:#e8ece8;--dempet:#a4aea7;--vent2:#a4aea7;--strek:#e8ece826;
+  --merke:#a5dcc0;--paa-merke:#0f1512;--kant:#56605a;--felt:#181d1a;--paa:#4f9c7a;--gran:#173b2c;--skjermkant:#e8ece833}}
+html[data-stil="3"] .f-helt h1,html[data-stil="3"] .p-helt h1{font:400 clamp(2.75rem,6.6vw,5.25rem)/1.03 var(--serif);letter-spacing:-.024em;max-width:13em}
+html[data-stil="3"] .f h2,html[data-stil="3"] .f .f-kontakt h2{font:400 clamp(2rem,3.8vw,3.125rem)/1.1 var(--serif);letter-spacing:-.012em}
+html[data-stil="3"] .p-scene h2{font-size:clamp(1.625rem,2.6vw,2.25rem)}
+html[data-stil="3"] .f-ingress{font-size:clamp(1.125rem,1.5vw,1.3125rem);line-height:1.5}
+html[data-stil="3"] .etikett{color:var(--merke)}
+html[data-stil="3"] .p-oppsett .etikett,html[data-stil="3"] .deler .etikett,html[data-stil="3"] .sim .etikett,html[data-stil="3"] .fot .etikett{color:var(--vent2)}
+html[data-stil="3"] .knapp-merke{font-weight:600}
+@media (prefers-color-scheme:dark){html[data-stil="3"] .knapp-merke{background:#2a7354;color:#fff}html[data-stil="3"] .knapp-merke:hover{background:#34896a;color:#fff}}
+html[data-stil="3"] .knapp-merke:hover{background:var(--l1);color:var(--papir)}
+html[data-stil="3"] .topp{border-bottom:1px solid var(--strek);max-width:none;padding-inline:max(var(--x),calc((100vw - 1280px)/2 + var(--x)))}
+html[data-stil="3"] .topp nav{font-weight:500}
+html[data-stil="3"] .f>.f-helt{padding-block:clamp(44px,8vw,120px) clamp(40px,6vw,88px)}
+
+/* 01: to spalter med tynn strek over hvert punkt, som i en trykksak */
+html[data-stil="3"] .f-kurs{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:0 64px}
+html[data-stil="3"] .f-kurs li{padding:18px 0 22px;border-top:1px solid var(--strek)}
+html[data-stil="3"] .f .f-kurs h3{font:500 1.4375rem/1.25 var(--serif);margin-bottom:6px}
+html[data-stil="3"] .f-kurs p,html[data-stil="3"] .f-punkter p{color:var(--vent2)}
+html[data-stil="3"] .f-skredder{--bg:var(--flate)}
+html[data-stil="3"] .f>.p-scene{--bg:var(--flate)}
+
+/* 03: grønt bånd */
+html[data-stil="3"] .f-mork:not(.p-scene){--bg:var(--gran);color:#fff;--blekk:#fff;--l1:#fff;--vent2:#cfe2d8;--merke:#fff;--paa-merke:#1d5a41;--strek:#ffffff40}
+html[data-stil="3"] .f-mork:not(.p-scene) .etikett,html[data-stil="3"] .f-mork:not(.p-scene) li p,html[data-stil="3"] .f-mork:not(.p-scene) .f-pris{color:#cfe2d8}
+html[data-stil="3"] .f-steg{gap:32px 40px}
+html[data-stil="3"] .f-steg li{border-top:1px solid #ffffff59;padding-top:14px}
+html[data-stil="3"] .f-nr{font:300 2.5rem/1 var(--serif);color:#fff;margin-bottom:10px}
+html[data-stil="3"] .f-trygg dt{font:500 1.1875rem/1.4 var(--serif)}
+html[data-stil="3"] .f-gul{--bg:var(--flate)}
+html[data-stil="3"] .fot{background:var(--papir);color:var(--vent2);border-top:1px solid var(--strek)}
+html[data-stil="3"] .fot a{color:var(--l1)}html[data-stil="3"] .fot a:hover{color:var(--merke)}
+html[data-stil="3"] .sim-rolle input:checked+span,html[data-stil="3"] .p-radio input:checked+span,html[data-stil="3"] .sim-faner button[aria-pressed=true]{background:var(--gran);color:#fff}
+html[data-stil="3"] .tp-faner button[aria-expanded=true]{border-bottom-color:var(--merke)}
+
+/* Verktøyet: nesten uten farge. Pågår = mørk, til godkjenning = ramme i firmafargen, ferdig = grå med hake. */
+html[data-stil="3"] .prov{--as:#f0f3f0;--ak:#fff;--al:#18201b26;--at:#18201b;--ad:#56605a;--ab:#18201b;--ferdig:#e6eae6}
+@media (prefers-color-scheme:dark){html[data-stil="3"] .prov:not([data-tema=lys]){--as:#131715;--ak:#1c221e;--al:#ffffff26;--at:#e8ece8;--ad:#a4aea7;--ab:#060807;--ferdig:#252b27}}
+html[data-stil="3"] .prov[data-tema=mork]{--as:#131715;--ak:#1c221e;--al:#ffffff26;--at:#e8ece8;--ad:#a4aea7;--ab:#060807;--ferdig:#252b27}
+html[data-stil="3"] .pc{border-radius:6px}
+html[data-stil="3"] .kort{border:1px solid var(--al);border-radius:3px;padding:5px 7px 6px;background:var(--ak)}
+html[data-stil="3"] .kort small{color:var(--ad)}
+html[data-stil="3"] .kort.s-gar{background:var(--at);border-color:var(--at);color:var(--ak);box-shadow:none}
+html[data-stil="3"] .kort.s-gar small,html[data-stil="3"] .kort.s-gar>span:not(.p-skjult){color:color-mix(in srgb,var(--ak) 78%,var(--at))}
+html[data-stil="3"] .kort.s-levert{border:1.5px solid var(--ft)}
+html[data-stil="3"] .kort.s-ok{background:var(--ferdig);border-color:#0000}
+html[data-stil="3"] .kort .a-merke{background:none;padding:0;margin-top:2px}
+html[data-stil="3"] .kort.s-gar .a-merke{color:var(--ak)}
+@media (hover:hover){html[data-stil="3"] .kort:hover{background:var(--as)}html[data-stil="3"] .kort.s-gar:hover{background:var(--at)}}
+html[data-stil="3"] .k-hvem{border-left:0;font-weight:600}
+html[data-stil="3"] .k-hvemvalg i,html[data-stil="3"] .hv i{display:none}
+html[data-stil="3"] .k-hvemvalg button{border-radius:3px}
+html[data-stil="3"] .k-gitter,html[data-stil="3"] .k-vent,html[data-stil="3"] .seg,html[data-stil="3"] .t-kol,html[data-stil="3"] .j-boks{border-radius:3px}
+html[data-stil="3"] .seg button,html[data-stil="3"] .b-f,html[data-stil="3"] .b-l,html[data-stil="3"] .a-logo,html[data-stil="3"] .a-meny button{border-radius:2px}
+html[data-stil="3"] .k-vent{border:1px dashed var(--ad)}
+html[data-stil="3"] .k-celle.idag{background:color-mix(in srgb,var(--at) 4%,var(--ak))}
+html[data-stil="3"] .k-dager .idag{box-shadow:inset 0 -2px var(--at)}
+html[data-stil="3"] .a-hode h3,html[data-stil="3"] .t-kalhode h3,html[data-stil="3"] .j-hode h3{font:500 1.375rem/1.2 var(--serif)}
+html[data-stil="3"] .tu{border:1px solid var(--al);border-radius:4px}
+html[data-stil="3"] .tu-apne small{color:var(--ad)}
+html[data-stil="3"] .tu.s-gar{background:var(--at);border-color:var(--at);color:var(--ak)}
+html[data-stil="3"] .tu.s-gar small,html[data-stil="3"] .tu.s-gar .tu-apne>span{color:color-mix(in srgb,var(--ak) 78%,var(--at))}
+html[data-stil="3"] .tu.s-levert{border:1.5px solid var(--ft)}
+html[data-stil="3"] .tu.s-ok{background:var(--ferdig);border-color:#0000}
+html[data-stil="3"] .tu .a-merke{background:none;padding:0}
+html[data-stil="3"] .tu.s-gar .a-merke{color:var(--ak)}
+html[data-stil="3"] .t-jobbhode{border-left-width:1px;border-radius:4px}
+html[data-stil="3"] .t-del{border-radius:4px}
+html[data-stil="3"] .ti{border-left-width:1px}
