@@ -103,6 +103,10 @@ if (chromium) {
     const PC = '#sim-pc ', T = '#sim-tlf ';
     const forKall = kall.length;
     krev(kall.every((u) => u.startsWith(base)), 'siden henter noe utenfra: ' + kall.filter((u) => !u.startsWith(base)).join(', '));
+    // Tilpass er lukket fra start, så kalenderen kommer først. Et trykk åpner delene.
+    krev(await ant(s, '.tp-flate:not([hidden])') === 0 && await s.evaluate(() => document.querySelector('#sim-pc').getBoundingClientRect().top - document.querySelector('.p-tilpass').getBoundingClientRect().top < 90), 'Tilpass skal være lukket fra start, så skjermene står rett under');
+    await s.locator('#tf-deler').click();
+    krev(await s.locator('#tp-deler').isVisible() && await s.locator('#tf-deler').getAttribute('aria-expanded') === 'true', 'Tilpass: Deler åpner seg ikke');
     krev(await ant(s, PC + '.a-flate[data-vis=kal]') === 1 && await ant(s, T + '.t-kropp[data-vis=kal]') === 1, 'begge skjermene skal åpne i kalenderen');
     krev(await s.evaluate(() => { const a = document.querySelector('#sim-pc').getBoundingClientRect(), b = document.querySelector('#sim-tlf').getBoundingClientRect(); return a.width > 700 && b.left > a.right && Math.abs(a.top - b.top) < 60; }), 'kontoret og telefonen skal stå side om side på PC');
     // Firmanavn, initialer, fag
@@ -153,6 +157,13 @@ if (chromium) {
     krev(await s.evaluate(() => document.activeElement?.dataset.jobb === 'j5'), 'fokus mistes når jobben flyttes med tastatur');
     await s.keyboard.press('ArrowDown'); await s.keyboard.press('Escape');
     krev(await ant(s, PC + '.k-celle[data-h="0"][data-d="4"] [data-jobb=j5]') === 1 && (await tx(s, '#sim-status')).includes('angret') && await dagPaTlf(s, 'j5') === 'fredag', 'Esc angrer ikke flyttingen');
+    // Esc virker også når fokus står på en dag, og en jobb som ikke er planlagt, legges hos den første ansatte som vises.
+    await s.locator(PC + '[data-jobb=j5]').click(); await s.locator(PC + '[data-slipp="2,1"]').focus(); await s.keyboard.press('Escape');
+    krev(await ant(s, PC + '.k-valgt') === 0, 'Esc slipper ikke jobben når fokus står på en dag');
+    await s.locator(PC + '[data-kalhvem="1"]').click(); await s.locator(PC + '[data-jobb=j0]').focus(); await s.keyboard.press('Enter'); await s.keyboard.press('ArrowDown');
+    krev(await ant(s, PC + '.k-celle[data-h="1"][data-d="2"] [data-jobb=j0]') === 1, 'piltast legger ikke jobben hos den ansatte som vises');
+    await s.keyboard.press('Escape'); krev(await ant(s, PC + '.k-vent [data-jobb=j0]') === 1, 'Esc legger ikke jobben tilbake under Ikke planlagt');
+    await s.locator(PC + '[data-kalhvem=alle]').click();
     // Trykk to ganger på en jobb: første velger, andre åpner jobben. Resten nås fra jobben.
     await s.locator(PC + '[data-jobb=j5]').click(); await s.locator(PC + '[data-jobb=j5]').click();
     krev(await ant(s, PC + '.a-flate[data-vis="jobb-j5"]') === 1 && (await tx(s, PC + '.j-gitter')).includes('Barnehage'), 'andre trykk på en jobb åpner ikke jobben');
@@ -195,6 +206,10 @@ if (chromium) {
     krev((await tx(s, PC + '.a-topp')).toUpperCase().includes('TRIPLETEX') && (await tx(s, PC + '.j-gitter')).includes('Tripletex') && await ant(s, PC + '.a-flate[data-vis="jobb-ja"]') === 1, 'Tripletex er slått på, men vises ikke på kontoret');
     await s.locator(PC + '[data-gjor=godkjenn][data-id=ja]').click();
     krev(/Godkjent av kontoret · ordre i Tripletex/.test(await tx(s, T + '.t-levert.ok')) && await ant(s, PC + '.j-regn') === 1 && (await tx(s, PC + '.j-steg .na')).toUpperCase() === 'GODKJENT', 'godkjenning på kontoret vises ikke på telefonen, eller ordren går ikke til Tripletex');
+    // Slås Tripletex av igjen, skal ikke merket bli stående på jobben (kritiker, jobb 1491).
+    await s.locator('[data-del=regn]').uncheck({ force: true });
+    krev(await ant(s, PC + '.j-regn') === 0 && !/Tripletex/.test(await tx(s, T + '.t-levert.ok')) && await ant(s, PC + '.a-kob') === 0, 'Tripletex er slått av, men står fortsatt på jobben');
+    await s.locator('[data-del=regn]').check({ force: true });
     // Kundekortet: jobber, dokumenter, bilder og notat. Søk.
     await s.locator(PC + '[data-k=til-kunde]').click();
     { const k = await tx(s, PC + '.ku-kort');
@@ -234,7 +249,7 @@ if (chromium) {
     krev(/Lukket av leder/.test(await tx(s, T + '.t-avvik')) && await ant(s, PC + '[data-pc=avvik] .a-tall') === 0, 'avviket som ble lukket på kontoret, vises ikke som lukket på telefonen');
     await s.locator('[data-del=oversikt]').check({ force: true });
     krev(await ant(s, PC + '.ov-dager li') === 5 && (await tx(s, PC + '.ti-tall li')).replace(/\s+/g, ' ').startsWith('18 '), 'oversikten teller ikke jobbene i kalenderen: ' + (await tx(s, PC + '.ti-tall li')).replace(/\s+/g, ' '));
-    await s.locator('#tf-deler').click(); await s.locator('[data-del=post]').check({ force: true });
+    await s.locator('[data-del=post]').check({ force: true });
     krev((await tx(s, PC + '[data-pc=post]')).toUpperCase().includes('KAN BYGGES') && (await tx(s, PC + '.a-flate')).includes('Finnes ikke ennå'), 'en del som ikke finnes, er ikke merket «Kan bygges»');
     await s.locator(PC + '[data-k=post-0]').click();
     krev(await ant(s, PC + '.k-vent .kort') === 3 && (await tx(s, PC + '.k-vent')).includes('Befaring'), 'forespørselen ble ikke til en befaring i kalenderen');
@@ -245,7 +260,8 @@ if (chromium) {
 
     // Skjemafelt: legg til og ta bort, og se skjemaet endre seg på begge skjermene.
     await s.locator('#tf-skjema').click();
-    krev(await s.locator('#tp-skjema').isVisible() && !(await s.locator('#tp-deler').isVisible()), 'fanene i Tilpass bytter ikke flate');
+    krev(await s.locator('#tp-skjema').isVisible() && !(await s.locator('#tp-deler').isVisible()), 'knappene i Tilpass bytter ikke flate');
+    await s.locator('#tf-skjema').click(); krev(await ant(s, '.tp-flate:not([hidden])') === 0, 'trykk på den åpne knappen i Tilpass lukker ikke flaten'); await s.locator('#tf-skjema').click();
     await s.locator('[data-feltvalg=maal]').check({ force: true });
     krev((await tx(s, PC + '.sk-mal')).includes('Prøvetrykk (bar)') && await ant(s, T + '[data-felt$=",maal"]') === 1, 'måleverdien ble ikke lagt til i skjemaet på kontoret og telefonen');
     await s.locator(T + '[data-gjor=start]').click(); await s.locator(T + '[data-felt$=",maal"]').pressSequentially('6');
@@ -341,6 +357,10 @@ if (chromium) {
     for (const w of [390, 320]) {
       const m = await ny(w);
       krev(await m.s.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `vannrett rulling på ${w}`);
+      // Den faste linja øverst skal ikke ta mer enn en fjerdedel av skjermen når man har rullet ned til skjermene.
+      await m.s.evaluate(() => document.querySelector('#sim').scrollIntoView()); await m.s.waitForTimeout(200);
+      krev(await m.s.evaluate(() => { const r = document.querySelector('.sim-styr').getBoundingClientRect(); return r.bottom < innerHeight * 0.25 && document.querySelector('.sim-faner').getBoundingClientRect().top >= 0; }), `${w}: den faste linja øverst tar for mye plass`);
+      krev(await m.s.evaluate(() => document.querySelector('#sim-status').getBoundingClientRect().width < 3), `${w}: meldingen skal bare stå ett sted på smal skjerm`);
       krev(await m.s.locator('#sim-tlf').isVisible() && !(await m.s.locator('#sim-pc').isVisible()) && await ant(m.s, '#sim-tlf .t-kropp[data-vis=kal]') === 1, `${w}: telefonen skal vises først, med kalenderen, og kontoret bak veksleren`);
       await m.s.locator('#sim-tlf [data-gjor=start]').first().tap();
       krev(await ant(m.s, '[data-enhet-knapp=pc].ny') === 1, `${w}: fanen Kontoret varsler ikke at noe har skjedd`);

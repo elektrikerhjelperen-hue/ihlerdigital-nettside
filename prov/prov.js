@@ -175,7 +175,7 @@ ${j.skjema === 'levert' && leder ? `<div class="j-rad"><button type="button" cla
 ${S.deler.vare ? `<section class="j-boks"><h4>Materialliste</h4>${varer.length ? `<ul class="j-varer">${varer.map(([v, n]) => `<li><span>${F.varer[v][0]}</span><i>${n} ${F.varer[v][1]}</i></li>`).join('')}</ul>` : '<p class="a-tomt">Ingenting ført ennå. Føres på telefonen.</p>'}${S.deler.regn ? `<p class="a-liten">${j.regn ? 'Linjene ligger på ordren i Tripletex.' : 'Linjene går på ordren i Tripletex når skjemaet er godkjent.'}</p>` : ''}</section>` : ''}
 ${!S.deler.skjema && S.deler.bilder && j.bilder ? `<section class="j-boks"><h4>Bilder</h4><div class="sv-bilder">${Array.from({ length: j.bilder }, (_, n) => foto(n + j.t)).join('')}</div></section>` : ''}
 ${j.notat ? `<section class="j-boks" data-flip="pc-notat-${j.id}"><h4>Notat</h4><p>${esc(j.notat)}</p><p class="a-liten">Snakket inn av ${folk(S)[j.h]}</p></section>` : ''}
-${j.regn ? `<section class="j-boks j-regn"><h4>${ikon('lenke')}Tripletex</h4><p>Ordren er sendt til Tripletex med ${KUNDER[j.k][0].toLowerCase()} som kunde${varer.length ? ` og ${varer.length} ${varer.length === 1 ? 'linje' : 'linjer'} fra materiallista` : ''}.</p></section>` : ''}</div>`;
+${j.regn && S.deler.regn ? `<section class="j-boks j-regn"><h4>${ikon('lenke')}Tripletex</h4><p>Ordren er sendt til Tripletex med ${KUNDER[j.k][0].toLowerCase()} som kunde${varer.length ? ` og ${varer.length} ${varer.length === 1 ? 'linje' : 'linjer'} fra materiallista` : ''}.</p></section>` : ''}</div>`;
   }
   function pcTavle(S) {
     const o = ordFor(S);
@@ -217,7 +217,7 @@ ${bilder.length ? `<h5>Bilder</h5><div class="sv-bilder">${bilder.slice(0, 6).jo
   }
   function pcSkjema(S) {
     const F = FAG[S.fag], f = folk(S), o = ordFor(S);
-    const rad = (j) => `<li class="sk" data-flip="pc-sk-${j.id}"><button type="button" class="ti-apne" data-apnejobb="${j.id}" data-k="sk-${j.id}"><b>${tittel(S, j)}</b><span>${kunde(j.k)} · ${DAGNAVN[j.d]} · ${f[j.h]}</span></button>${j.skjema === 'levert' ? `<button type="button" class="b-f" data-gjor="godkjenn" data-id="${j.id}" data-k="godkjenn-${j.id}">Godkjenn</button>` : `<i class="a-merke m-ok">${j.regn ? 'Godkjent · ordre i Tripletex' : 'Godkjent'}</i>`}</li>`;
+    const rad = (j) => `<li class="sk" data-flip="pc-sk-${j.id}"><button type="button" class="ti-apne" data-apnejobb="${j.id}" data-k="sk-${j.id}"><b>${tittel(S, j)}</b><span>${kunde(j.k)} · ${DAGNAVN[j.d]} · ${f[j.h]}</span></button>${j.skjema === 'levert' ? `<button type="button" class="b-f" data-gjor="godkjenn" data-id="${j.id}" data-k="godkjenn-${j.id}">Godkjenn</button>` : `<i class="a-merke m-ok">${j.regn && S.deler.regn ? 'Godkjent · ordre i Tripletex' : 'Godkjent'}</i>`}</li>`;
     const til = levert(S), ok = S.jobber.filter((j) => j.skjema === 'godkjent').sort(etter).slice(-4).reverse();
     const mal = [...F.punkter.map((p) => [p, 'OK eller avvik']), ...FELT.filter(([id]) => harFelt(S, id)).map(([id, n]) => [id === 'maal' ? F.maal : n, { maal: 'Tall', timer: 'Tall', bilde: 'Bilde fra kamera', merk: 'Tekst', sign: 'Signatur på skjermen' }[id]])];
     return `<div class="a-hode"><h3>Skjema</h3><p>${til.length} til godkjenning</p></div><div class="skjema-to"><div>
@@ -306,7 +306,7 @@ ${j.status === 'plan' && min_ ? `<p class="a-liten">Start ${o[1]} for å fylle u
     const varer = S.deler.vare && kan(S, r, 'vare') ? `<section class="t-del"><h4>Materialliste <span>${Object.keys(j.varer).length}</span></h4>${Object.keys(j.varer).length ? `<ul class="t-varer">${Object.entries(j.varer).map(([v, n]) => `<li><span>${F.varer[v][0]}</span>${kanFylle ? `<button type="button" data-vare="${j.id},${v},-1" data-k="vm-${v}" aria-label="Færre ${F.varer[v][0]}">−</button>` : ''}<b>${n} ${F.varer[v][1]}</b>${kanFylle ? `<button type="button" data-vare="${j.id},${v},1" data-k="vp-${v}" aria-label="Flere ${F.varer[v][0]}">+</button>` : ''}</li>`).join('')}</ul>` : las || !min_ ? '<p class="a-liten">Ingenting ført.</p>' : ''}${kanFylle ? `<p class="t-chips">${F.varer.map((v, i) => (i in j.varer ? '' : `<button type="button" class="b-l" data-vare="${j.id},${i},1" data-k="vare-${i}">+ ${v[0]}</button>`)).join('')}</p>` : ''}</section>` : '';
     const notat = `<section class="t-del"><h4>Notat</h4>${j.notat || skriver ? `<p class="t-notat" data-skriver>${esc(skriver ? S.skriver.tekst.slice(0, S.skriver.n) : j.notat)}</p><p class="a-liten">Eksempel. I verktøyet står det dere selv sier.</p>${S.deler.ai && j.notat ? `<p class="t-kb"><span><b>AI-utkast</b>${UTKAST[1][1]}</span><i class="a-merke kb">Kan bygges</i></p>` : ''}` : min_ && !las ? `<button type="button" class="b-l bred" data-gjor="notat" data-id="${j.id}" data-k="notat">${ikon('mik')}Snakk inn notat</button>` : '<p class="a-liten">Ingen notat.</p>'}</section>`;
     const p = prim(S, j, true);
-    const bunn = p || (las ? `<p class="t-levert${j.skjema === 'godkjent' ? ' ok' : ''}" data-flip="t-${j.id}">${ikon('hake')}${j.skjema === 'godkjent' ? 'Godkjent av kontoret' + (j.regn ? ' · ordre i Tripletex' : '') : j.skjema === 'levert' ? 'Levert. Venter på godkjenning.' : 'Ferdig'}</p>` : j.status === 'plan' && min_ ? `<p class="a-liten">${o[0]} er planlagt ${DAGNAVN[j.d]}.</p>` : '');
+    const bunn = p || (las ? `<p class="t-levert${j.skjema === 'godkjent' ? ' ok' : ''}" data-flip="t-${j.id}">${ikon('hake')}${j.skjema === 'godkjent' ? 'Godkjent av kontoret' + (j.regn && S.deler.regn ? ' · ordre i Tripletex' : '') : j.skjema === 'levert' ? 'Levert. Venter på godkjenning.' : 'Ferdig'}</p>` : j.status === 'plan' && min_ ? `<p class="a-liten">${o[0]} er planlagt ${DAGNAVN[j.d]}.</p>` : '');
     const fra = S.tlfFra || 'kal';
     return `<button type="button" class="t-tilbake" data-tlf="${fra}" data-k="tilbake">‹ ${{ kal: 'Kalender', dag: 'Min dag', kun: kordFor(S)[2], skj: 'Skjema' }[fra]}</button><div class="t-jobbhode h${j.h}"><p class="tj-tid"><b>${DAGER[j.d]} ${tidsrom(j)}</b>${merke(j)}</p><h3>${tittel(S, j)}</h3><p class="tj-kunde">${ikon(TYPER[type(j)][1])}${typeNavn(S, j)}${min_ ? '' : ' · ' + folk(S)[j.h]}</p><p class="tj-kunde">${ikon('sted')}${kunde(j.k)}</p>
 <div class="tj-rad"><button type="button" class="b-l" data-info="I verktøyet åpner Naviger kartet med adressen til ${kordFor(S)[1]}." data-k="nav">${ikon('pil')}Naviger</button><button type="button" class="b-l" data-info="I verktøyet ringer telefonen ${kordFor(S)[1]} direkte." data-k="ring">${ikon('ring')}Ring</button></div></div>${skjema}${varer}${notat}${bunn ? `<div class="t-bunn">${bunn}</div>` : ''}`;
@@ -369,6 +369,7 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
   const S = nyTilstand();
   const jobb = (id) => finn(S, id);
   const lag = $('.prov');
+  const styr = $('.sim-styr', lag), fanerad = $('.sim-faner', lag);
   let tur = 0, spiller = false, fantes = new Set();
   const ventere = new Set(); // ventinger som går nå, så de kan avbrytes samlet
 
@@ -410,6 +411,8 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
       if (Math.abs(dx) + Math.abs(dy) > 3 && Math.abs(dx) + Math.abs(dy) < 900) e.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.3,.7,.2,1)' });
     }
     scene.dataset.enhet = S.enhet;
+    // Smal skjerm: bare veksleren og siste melding står fast øverst. Knappen over rulles ut av bildet.
+    if (styr && fanerad) styr.style.setProperty('--opp', Math.min(0, 8 - fanerad.offsetTop) + 'px');
     $$('[data-enhet-knapp]').forEach((b) => { const pa = b.dataset.enhetKnapp === S.enhet; b.setAttribute('aria-pressed', pa); b.classList.toggle('ny', S.nyPa === b.dataset.enhetKnapp && !pa); });
   }
   const sett = (sel, f) => $$(sel, lag).forEach(f);
@@ -524,11 +527,12 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
     const andre = S.jobber.filter((x) => x !== j && x.h === h && x.d === dag), len = varighet(j);
     const kolliderer = (t) => andre.some((x) => t < min(x.tid) + varighet(x) && min(x.tid) < t + len);
     let t = j.tid ? min(j.tid) : 480;
-    if (kolliderer(t)) { t = 480; while (kolliderer(t) && t < 900) t += 30; }
+    if (kolliderer(t)) { t = 420; while (kolliderer(t) && t < 960) t += 30; }
+    const fullt = kolliderer(t) ? ' Dagen er full, så den overlapper med en annen. I verktøyet får dere varsel om dobbeltbooking.' : '';
     Object.assign(j, { h, d: dag, tid: kl(t) });
     S.valgt = behold ? id : '';
     const hvor = `${f[h]}, ${DAGNAVN[dag]} ${j.tid}`;
-    return tilTelefon(j, fra, [`${tittel(S, j)} er lagt på ${hvor}. Telefonen viser det med en gang.`, sa ? `${tittel(S, j)} er flyttet til ${hvor}, og er borte fra denne telefonen.` : `${tittel(S, j)} er lagt på ${hvor}. ${f[h]} får ${o[1]} på sin telefon.`], tittel(S, j));
+    return tilTelefon(j, fra, [`${tittel(S, j)} er lagt på ${hvor}. Telefonen viser det med en gang.`, sa ? `${tittel(S, j)} er flyttet til ${hvor}, og er borte fra denne telefonen.` : `${tittel(S, j)} er lagt på ${hvor}. ${f[h]} får ${o[1]} på sin telefon.`].map((x) => x + fullt), tittel(S, j));
   }
   function start(id, fra) {
     const j = jobb(id); if (!j || j.status !== 'plan') return;
@@ -680,18 +684,20 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
   });
   // Piltaster flytter den valgte jobben i kalenderen. Esc angrer.
   pc.addEventListener('keydown', (h) => {
+    if (h.key === 'Escape' && S.valgt) {
+      const v = jobb(S.valgt), fra = S.valgtFra, flyttet = v && fra && (fra.h !== v.h || fra.d !== v.d);
+      if (flyttet) Object.assign(v, fra);
+      const id = S.valgt; S.valgt = ''; S.valgtFra = null; tegn(); $(`[data-k="kort-${id}"]`, pc)?.focus({ preventScroll: true });
+      return si(flyttet ? 'Flyttingen er angret.' : 'Sluppet.');
+    }
     const k = h.target.closest?.('.kort[data-flytt]'); if (!k) return;
     const j = jobb(k.dataset.jobb), pil = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[h.key];
-    if (h.key === 'Escape' && S.valgt) {
-      const fra = S.valgtFra, flyttet = fra && (fra.h !== j.h || fra.d !== j.d);
-      if (flyttet) Object.assign(j, fra);
-      S.valgt = ''; S.valgtFra = null; tegn(); return si(flyttet ? 'Flyttingen er angret.' : 'Sluppet.');
-    }
     if (!pil || S.valgt !== j.id) return;
     h.preventDefault();
     const finnes = (hh, dd) => { const c = $(`.k-celle[data-h="${hh}"][data-d="${dd}"]`, pc); return c && c.offsetParent; };
-    let nh = j.h === null ? 0 : j.h + pil[0], nd = j.d === null ? IDAG : j.d + pil[1];
-    if (!finnes(nh, nd)) { nh = j.h ?? 0; nd = j.d ?? IDAG; if (j.h !== null || !finnes(nh, nd)) return; }
+    const forste = +($('.k-celle', pc)?.dataset.h ?? 0); // første ansatte som vises (filteret kan skjule de andre)
+    let nh = j.h === null ? forste : j.h + pil[0], nd = j.d === null ? IDAG : j.d + pil[1];
+    if (!finnes(nh, nd)) return;
     flytt(j.id, nh, nd, null, true);
   });
   // Dra med mus. På berøringsskjerm trykker man på jobben og så på dagen, så siden kan rulles som vanlig.
@@ -781,13 +787,12 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
     if (h.isTrusted) stopp();
     alt();
   });
-  // Fanene i «Tilpass»: én flate vises om gangen. Piltaster bytter fane.
-  const faner = $$('[role=tab]', lag);
-  const visFane = (f, fokus) => faner.forEach((x) => { const pa = x === f; x.setAttribute('aria-selected', pa); x.tabIndex = pa ? 0 : -1; $('#' + x.getAttribute('aria-controls')).hidden = !pa; if (pa && fokus) x.focus(); });
-  faner.forEach((f, i) => {
-    f.addEventListener('click', () => visFane(f));
-    f.addEventListener('keydown', (h) => { const n = { ArrowRight: 1, ArrowLeft: -1 }[h.key]; if (n) { h.preventDefault(); visFane(faner[(i + n + faner.length) % faner.length], true); } });
-  });
+  // Knappene i «Tilpass»: én flate er åpen om gangen, og alle er lukket fra start. Trykk på den åpne lukker den.
+  const faner = $$('.tp-faner button', lag);
+  faner.forEach((f) => f.addEventListener('click', () => {
+    const apne = f.getAttribute('aria-expanded') !== 'true';
+    faner.forEach((x) => { const pa = x === f && apne; x.setAttribute('aria-expanded', pa); $('#' + x.getAttribute('aria-controls')).hidden = !pa; });
+  }));
 
   // ---- «Vis meg en arbeidsdag»: spiller av de samme handlingene rolig. Første trykk eller tast tar over. ----
   const peker = d.createElement('div'); peker.className = 'sim-peker'; peker.setAttribute('aria-hidden', 'true'); peker.hidden = true; lag.append(peker);
@@ -820,8 +825,10 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
   }
   async function spill() {
     const mi = ++tur; spiller = true;
+    const endret = S.pcRolle !== 'leder' || S.tlfRolle !== 'montor' || !S.deler.skjema;
     S.pcRolle = 'leder'; S.tlfRolle = 'montor'; S.deler.skjema = true;
     nullstill(); Object.assign(S, { pc: 'kal', tlf: 'kal', tlfHvem: 'mine', enhet: 'pc' }); alt();
+    si('Arbeidsdagen starter fra begynnelsen av uka' + (endret ? `, med leder på kontoret, ${folk(S)[0].toLowerCase()} på telefonen og skjema slått på.` : '.'));
     spillKnapp.querySelector('span').textContent = 'Stopp'; spillKnapp.classList.add('spiller'); felt.classList.add('spiller');
     const F = FAG[S.fag], o = ordFor(S), f = folk(S)[0].toLowerCase(), id = 'ja';
     const sjekk = () => { if (mi !== tur) throw new Error('stopp'); };

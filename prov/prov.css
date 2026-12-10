@@ -82,6 +82,7 @@
 .sim-tlf{flex:none;width:300px;margin:0}
 .sim figcaption{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;margin-top:10px;color:var(--st)}
 .sim-rolle{border:0;margin:0;padding:0;min-width:0;font:500 .6875rem/1 var(--mono);text-transform:uppercase;letter-spacing:.03em}
+.sim-rolle legend{font:600 .875rem/2rem var(--tekst);text-transform:none;letter-spacing:0;color:var(--blekk)}
 .sim-rolle legend{float:left;padding:0;margin:0 8px 0 0;line-height:2rem}
 .sim-rolle div{display:inline-flex;border:1px solid var(--st);border-radius:2px}
 .sim-rolle label{position:relative;cursor:pointer}
@@ -96,7 +97,8 @@
 @media (max-width:899px){
   .p-bred{display:none!important}.p-smal{display:block}
   .sim-faner{flex:1 1 100%;display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--blekk);border-radius:2px;background:var(--bg)}
-  .sim-styr{gap:8px 12px}.sim-tekstfelt{flex-basis:9rem}.sim-tekst{font-size:.875rem;min-height:2.6em}
+  .sim-styr{gap:8px 12px;top:var(--opp,0)}.spiller .sim-styr{top:0}
+  .sim-status{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}.sim-tekstfelt{flex-basis:9rem}.sim-tekst{font-size:.875rem;min-height:2.6em}
   #sim-spill{padding:10px 14px 10px 10px}
   .spiller #sim-nytt,.sim-tekstfelt:has(.start){display:none}
   #sim-nytt{margin-left:auto}
@@ -113,12 +115,14 @@
 
 /* ---- «Tilpass»: fanene over skjermene ---- */
 .p-tilpass{margin-bottom:16px;border:1px solid var(--strek);background:var(--sb)}
-.tp-topp{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;padding:4px 12px 0;border-bottom:1px solid var(--strek)}
+.tp-topp{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;padding:2px 12px 0}
 .tp-faner{display:flex;flex-wrap:wrap;gap:0 4px}
-.tp-faner button{min-height:2.75rem;padding:6px 12px;border:0;border-bottom:3px solid #0000;background:none;color:var(--st);font:600 .9375rem var(--tekst);cursor:pointer}
-.tp-faner button[aria-selected=true]{color:var(--blekk);border-bottom-color:var(--merke)}
+.tp-faner button{min-height:2.75rem;padding:6px 10px;color:var(--blekk);border:0;border-bottom:3px solid #0000;background:none;color:var(--st);font:600 .9375rem var(--tekst);cursor:pointer}
+.tp-faner button[aria-expanded=true]{color:var(--blekk);border-bottom-color:var(--merke)}
+.tp-faner button::after{content:"";display:inline-block;margin:0 0 3px 9px;padding:3px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.tp-faner button[aria-expanded=true]::after{transform:rotate(-135deg);margin-bottom:-2px}
 .tp-faner button:focus-visible{outline:3px solid var(--merke);outline-offset:-3px}
-.tp-flate{display:grid;gap:14px 28px;padding:14px 12px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+.tp-flate{border-top:1px solid var(--strek);display:grid;gap:14px 28px;padding:14px 12px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
 .tp-flate[hidden]{display:none}
 .tp-flate fieldset{border:0;margin:0;padding:0;min-width:0}
 .tp-flate legend{padding:0;margin-bottom:6px;color:var(--st)}
@@ -155,6 +159,7 @@
 .pc{height:700px;border-radius:10px;container:pc/inline-size}
 .tlf{height:650px;border-radius:30px;border-width:3px}
 .prov .pc p,.prov .tlf p{margin:0}
+.prov i{font-style:normal} /* alle <i> her er merker og pynt: kursivskriften skal ikke hentes */
 .pc h3,.pc h4,.pc h5,.tlf h3,.tlf h4{margin:0;text-wrap:wrap}
 .pc ul,.pc ol,.tlf ul{list-style:none;margin:0;padding:0}
 .a-topp{flex:none;display:flex;align-items:center;gap:10px;padding:7px 12px;background:var(--ab);color:var(--abt)}
@@ -340,7 +345,7 @@
 .ku-rader.dok .i{width:16px;height:16px;color:var(--ad)}
 .ku-notater{display:grid;gap:6px}
 .ku-notater li{padding:7px 10px;border-radius:6px;background:var(--as)}
-@media (hover:hover){.ku-rader button:hover,.ku-liste button:hover,.ti-apne:hover{background:var(--tone)}}
+@media (hover:hover){.ku-rader button:hover,button.ti-apne:hover{background:var(--tone)}.ku-liste button:not([aria-current]):hover{background:var(--as)}}
 .ti-tall{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-bottom:10px!important}
 .ti-tall li{display:grid;justify-items:center;gap:2px;padding:10px 6px;border:1px solid var(--al);border-radius:8px;background:var(--ak)}
 .ti-tall b{font:800 1.5rem/1 var(--stor)}

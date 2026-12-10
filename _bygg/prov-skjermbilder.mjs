@@ -52,21 +52,21 @@ for (const w of [1440, 390, 320]) for (const modus of ['lys', 'mork']) {
   await trykk(pc('[data-pc=tilbud]')); await trykk(pc('[data-tilbud=t1]')); await bilde('12-tilbud', 'Tilbud med linjer, uten pristall');
   await trykk(pc('[data-pc=tavle]')); await bilde('13-tavle', 'Tavle med kolonner');
   if (!smal) {
-    await s.locator('#tf-skjema').click(); await s.locator('[data-feltvalg=maal]').check({ force: true }); await s.locator('[data-feltvalg=merk]').check({ force: true });
+    await s.locator('#tf-skjema').click(); await s.locator('[data-feltvalg=maal]').check({ force: true }); await s.locator('[data-feltvalg=merk]').check({ force: true }); await til('.p-tilpass');
     await bilde('14-skjemafelt', 'To felt er lagt til i skjemaet: malen på kontoret og skjemaet på telefonen har endret seg');
-    await s.locator('#tf-roller').click(); await s.locator('input[name=pcrolle][value=larling]').check({ force: true }); await s.locator('input[name=tlfrolle][value=leder]').check({ force: true });
+    await s.locator('#tf-roller').click(); await s.locator('input[name=pcrolle][value=larling]').check({ force: true }); await s.locator('input[name=tlfrolle][value=leder]').check({ force: true }); await til('.p-tilpass');
     await bilde('15-roller', 'Roller: kontoret sett som lærling, telefonen til lederen med hele firmaets kalender');
     await s.locator('input[name=pcrolle][value=leder]').check({ force: true }); await s.locator('input[name=tlfrolle][value=montor]').check({ force: true });
     await s.locator('#tf-deler').click();
     for (const d of ['regn', 'bil', 'avvik']) await s.locator(`[data-del=${d}]`).check({ force: true });
-    await t('[data-k=meld]').click(); await t('[data-k=avvik-1]').click(); await t('[data-gjor=bil]').click();
+    await t('[data-k=meld]').click(); await t('[data-k=avvik-1]').click(); await t('[data-gjor=bil]').click(); await til('.p-tilpass');
     await bilde('16-avvik-bil', 'Avvik meldt fra telefonen står på kontoret. Telefonen i bil-modus.');
-    await t('.bil-knapp.ut').click(); await s.locator('[data-del=oversikt]').check({ force: true }); await bilde('17-oversikt', 'Oversikt: tall regnet ut fra kalenderen');
-    await s.locator('[data-del=post]').check({ force: true }); await s.locator('[data-del=ai]').check({ force: true }); await bilde('18-kan-bygges', 'Deler som ikke finnes ennå, merket «Kan bygges»');
-    await s.locator('#tf-ord').click(); await s.locator('input[name=tema][value=' + (modus === 'lys' ? 'mork' : 'lys') + ']').check({ force: true }); await s.locator('input[name=kord][value=oppdragsgiver]').check({ force: true }); await pc('[data-pc=kal]').click();
+    await t('.bil-knapp.ut').click(); await s.locator('[data-del=oversikt]').check({ force: true }); await til('.p-tilpass'); await bilde('17-oversikt', 'Oversikt: tall regnet ut fra kalenderen');
+    await s.locator('[data-del=post]').check({ force: true }); await s.locator('[data-del=ai]').check({ force: true }); await til('.p-tilpass'); await bilde('18-kan-bygges', 'Deler som ikke finnes ennå, merket «Kan bygges»');
+    await s.locator('#tf-ord').click(); await s.locator('input[name=tema][value=' + (modus === 'lys' ? 'mork' : 'lys') + ']').check({ force: true }); await s.locator('input[name=kord][value=oppdragsgiver]').check({ force: true }); await pc('[data-pc=kal]').click(); await til('.p-tilpass');
     await bilde('19-utseende-ord', 'Utseende og ord: verktøyet i motsatt utseende av siden, og «oppdragsgiver» i stedet for «kunde»');
   } else {
-    await til('.p-tilpass'); await bilde('14-tilpass', 'Tilpass på smal skjerm: delene');
+    await s.locator('#tf-deler').tap(); await til('.p-tilpass'); await bilde('14-tilpass', 'Tilpass på smal skjerm: delene');
     await s.locator('#tf-roller').tap(); await bilde('15-roller', 'Tilpass på smal skjerm: roller');
   }
   await til('#send'); await bilde('20-send', 'E-postteksten som vises før den sendes');

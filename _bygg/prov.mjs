@@ -79,21 +79,22 @@ ${nytt ? '<button type="button" class="sim-lenke" id="sim-nytt">Start på nytt</
 const rollevalg = (navn, tekst, valgt) => `<fieldset class="sim-rolle"><legend>${tekst}</legend><div>${P.ROLLER.map((r) => `<label><input type="radio" name="${navn}" value="${r}"${r === valgt ? ' checked' : ''}><span>${rolleNavn[r]}</span></label>`).join('')}</div></fieldset>`;
 const skjermer = () => `<div class="sim" id="sim" data-enhet="tlf">
 <div class="sim-brett">
-<figure class="sim-pc"><div class="pc" id="sim-pc" tabindex="-1" role="group" aria-label="Kontoret på PC">${P.pc}</div><figcaption><span class="etikett">Kontoret · PC</span>${rollevalg('pcrolle', 'Ser som', 'leder')}</figcaption></figure>
-<figure class="sim-tlf"><div class="tlf" id="sim-tlf" tabindex="-1" role="group" aria-label="Telefonen ute">${P.tlf}</div><figcaption><span class="etikett">Telefonen</span>${rollevalg('tlfrolle', 'Tilhører', 'montor')}</figcaption></figure>
+<figure class="sim-pc"><div class="pc" id="sim-pc" tabindex="-1" role="group" aria-label="Kontoret på PC">${P.pc}</div><figcaption><span class="etikett">Kontoret · PC</span>${rollevalg('pcrolle', 'Hvem ser på?', 'leder')}</figcaption></figure>
+<figure class="sim-tlf"><div class="tlf" id="sim-tlf" tabindex="-1" role="group" aria-label="Telefonen ute">${P.tlf}</div><figcaption><span class="etikett">Telefonen</span>${rollevalg('tlfrolle', 'Hvem sin telefon?', 'montor')}</figcaption></figure>
 </div>
 </div>
 <p id="sim-status" class="sim-status" role="status">Ingenting er gjort ennå. Flytt en jobb i kalenderen, eller trykk Start på telefonen.</p>`;
 const delerFelt = () => `<fieldset class="deler"><legend class="etikett">Finnes i dag</legend><div>${P.DELER.map(bryter('data-del')).join('')}</div><p class="p-liten">Alltid med: ${P.FAST.join(', ').toLowerCase()}.</p></fieldset>`;
 
-// «Tilpass»: fire faner med alt som kan endres utover navn, fag og farge.
-const fane = (id, navn, pa) => `<button type="button" role="tab" id="tf-${id}" aria-controls="tp-${id}" aria-selected="${!!pa}"${pa ? '' : ' tabindex="-1"'}>${navn}</button>`;
-const flate = (id, inn, pa) => `<div class="tp-flate" role="tabpanel" id="tp-${id}" aria-labelledby="tf-${id}"${pa ? '' : ' hidden'}>${inn}</div>`;
+// «Tilpass»: fire knapper som åpner hver sin flate med alt som kan endres utover navn, fag og farge.
+// Alle er lukket fra start, så kalenderen er det første man ser (jobb 1491, etter Kristian-agenten).
+const fane = (id, navn) => `<button type="button" id="tf-${id}" aria-controls="tp-${id}" aria-expanded="false">${navn}</button>`;
+const flate = (id, inn) => `<div class="tp-flate" role="group" id="tp-${id}" aria-labelledby="tf-${id}" hidden>${inn}</div>`;
 const startvalg = (r, valg) => `<select data-start="${r}" aria-label="Startside for ${r === 'leder' ? 'leder' : r === 'montor' ? 'fagarbeider' : 'lærling'}">${valg.map((v) => `<option value="${v}"${S0.start[r] === v ? ' selected' : ''}>${P.START[v]}</option>`).join('')}</select>`;
 const tilpass = () => `<div class="p-tilpass" id="tilpass">
-<div class="tp-topp"><p class="etikett" id="tp-navn">Tilpass</p><div class="tp-faner" role="tablist" aria-labelledby="tp-navn">${fane('deler', 'Deler', 1)}${fane('ord', 'Utseende og ord')}${fane('skjema', 'Skjema')}${fane('roller', 'Roller')}</div></div>
+<div class="tp-topp"><p class="etikett" id="tp-navn">Tilpass</p><div class="tp-faner" role="group" aria-labelledby="tp-navn">${fane('deler', 'Deler')}${fane('ord', 'Utseende og ord')}${fane('skjema', 'Skjema')}${fane('roller', 'Roller')}</div></div>
 ${flate('deler', `${delerFelt()}
-<fieldset class="deler p-kb"><legend class="etikett">Kan bygges</legend><div>${P.BYGGES.map(bryter('data-del')).join('')}</div><p class="p-liten">Finnes ikke ennå. Vi bygger det hvis dere trenger det.</p></fieldset>`, 1)}
+<fieldset class="deler p-kb"><legend class="etikett">Kan bygges</legend><div>${P.BYGGES.map(bryter('data-del')).join('')}</div><p class="p-liten">Finnes ikke ennå. Vi bygger det hvis dere trenger det.</p></fieldset>`)}
 ${flate('ord', `<div class="p-felt p-init"><label for="p-init" class="etikett">Bokstaver i logoen</label><input id="p-init" type="text" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DF"></div>
 <fieldset class="p-valg"><legend class="etikett">Verktøyet er</legend><div>${P.TEMA.map(([id, n]) => radio('tema', id, n, id === 'auto')).join('')}</div></fieldset>
 <fieldset class="p-valg p-ord"><legend class="etikett">Hva kaller dere arbeidet?</legend><div>${Object.entries(P.ORD).map(([id, o]) => radio('ord', id, o[0], id === std.ord)).join('')}</div></fieldset>
