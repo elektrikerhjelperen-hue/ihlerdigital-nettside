@@ -405,6 +405,25 @@ if (chromium) {
       await f.kx.close();
     }
     // ===== Uten skript: statisk utgave på begge sidene. =====
+    // Funn fra kodesjekken og gjennomsynet (jobb 1491): fag fra adressen, skjema slått av, tilbud som montør, tabeller på smal skjerm.
+    {
+      const a1 = await ny(1440, {}, '/prov/#n=X&f=constructor');
+      krev(!a1.konsoll.length && (await ant(a1.s, '#sim-pc [data-jobb]')) > 5, 'ukjent fag i adressen (#f=constructor) skal ikke stoppe siden: ' + a1.konsoll.join(' | '));
+      await a1.kx.close();
+      const a2 = await ny(1440);
+      await a2.s.evaluate(() => { document.querySelector('#tilpass input[data-del=skjema]').click(); document.querySelector('input[name=tlfrolle][value=leder]').click(); });
+      await a2.s.locator('#sim-pc [data-pc=tavle]').first().click();
+      krev(!(await ant(a2.s, '#sim [data-gjor=godkjenn]')) && !/til godkjenning/i.test(await tx(a2.s, '#sim')), 'skjema slått av: ingenting skal stå «Til godkjenning», og ingen «Godkjenn»-knapp skal vises');
+      krev((await ant(a2.s, '#sim-pc .a-flate [data-jobb], #sim-pc .a-flate [data-apnejobb]')) > 0, 'skjema slått av: tavla skal fortsatt ha kort');
+      await a2.s.evaluate(() => { document.querySelector('#tilpass input[data-del=skjema]').click(); document.querySelector('#tilpass input[data-tilgang="montor,tilbud"], #tilpass input[data-tilgang="tilbud,montor"]')?.click(); });
+      krev(/til godkjenning/i.test(await tx(a2.s, '#sim')), 'skjema slått på igjen: det som ventet på godkjenning skal vises igjen');
+      await a2.kx.close();
+      const a3 = await ny(320);
+      await a3.s.locator('[data-enhet-knapp=pc]').tap(); await a3.s.locator('#sim-pc [data-pc=tilbud]').first().tap(); await a3.s.locator('#sim-pc [data-tilbud]').first().tap();
+      krev(await a3.s.evaluate(() => { const c = [...document.querySelectorAll('#sim-pc .pa-linjer tbody tr:first-child td')]; return c.length === 3 && c.every((x) => getComputedStyle(x).display === 'table-cell') && Math.abs(c[0].getBoundingClientRect().top - c[2].getBoundingClientRect().top) < 30; }), 'tilbudet på 320: linjene skal stå som rader med tre celler ved siden av hverandre');
+      krev(await a3.s.evaluate(() => { const v = document.querySelector('#sim-pc').closest('#sim') || document.body; return v.scrollWidth <= v.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1; }), 'tilbudet på 320: ingen vannrett rulling');
+      await a3.kx.close();
+    }
     for (const sti of ['/prov/', '/']) {
       const u2 = await ny(390, { javaScriptEnabled: false }, sti);
       krev(!(await u2.s.locator('#sim').isVisible()) && await u2.s.locator('.p-statisk a.knapp-merke').isVisible(), `uten skript (${sti}): prøveutgaven skal være skjult og «Be om demo» synlig`);

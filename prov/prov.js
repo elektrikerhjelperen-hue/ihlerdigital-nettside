@@ -119,10 +119,11 @@
   const fargeAv = (S) => (S.farge === 'egen' ? ['egen', 'Egen farge', S.egen || '#2c5d9e'] : FARGER.find((x) => x[0] === S.farge));
   const harFelt = (S, id) => S.deler.skjema && S.felt[id] && (id !== 'bilde' || S.deler.bilder);
   // plan · gar · levert (ferdig, skjema venter på godkjenning) · ok (ferdig og godkjent, eller ferdig uten skjema)
-  const tilstand = (j) => (j.status === 'ferdig' ? (j.skjema === 'levert' ? 'levert' : 'ok') : j.status);
-  const merkelapp = (j) => (j.skjema === 'godkjent' ? 'Godkjent' : j.skjema === 'levert' ? 'Til godkjenning' : STATUS[j.status]);
-  const levert = (S) => S.jobber.filter((j) => j.skjema === 'levert');
-  const merke = (j) => `<i class="a-merke m-${tilstand(j)}">${merkelapp(j)}</i>`;
+  const venter = (S, j) => S.deler.skjema && j.skjema === 'levert';
+  const tilstand = (S, j) => (j.status === 'ferdig' ? (venter(S, j) ? 'levert' : 'ok') : j.status);
+  const merkelapp = (S, j) => (S.deler.skjema && j.skjema === 'godkjent' ? 'Godkjent' : venter(S, j) ? 'Til godkjenning' : STATUS[j.status]);
+  const levert = (S) => S.jobber.filter((j) => venter(S, j));
+  const merke = (S, j) => `<i class="a-merke m-${tilstand(S, j)}">${merkelapp(S, j)}</i>`;
   const hvem = (S, h) => `<span class="hv h${h}"><i></i>${folk(S)[h]}</span>`;
   const topp = (S, rolle) => `<span class="a-logo" aria-hidden="true">${esc(initialer(S))}</span><b class="a-firma">${esc(firmanavn(S))}</b>`;
   const linjer = (S, t) => (t.tale ? FAG[S.fag].tilbud : [[FAG[S.fag].jobber[t.t % 12], 1, 'stk'], [FAG[S.fag].varer[0][0], 8, FAG[S.fag].varer[0][1]], [FAG[S.fag].varer[2][0], 2, FAG[S.fag].varer[2][1]]]);
@@ -131,10 +132,10 @@
 
   // ---- Kontoret (PC) ----------------------------------------------------------------
   function kort(S, j, sted) {
-    const flyttes = S.pcRolle === 'leder' && j.status === 'plan' && sted !== 'tavle', v = S.valgt === j.id, st = tilstand(j);
+    const flyttes = S.pcRolle === 'leder' && j.status === 'plan' && sted !== 'tavle', v = S.valgt === j.id, st = tilstand(S, j);
     const under = sted === 'tavle' ? (j.h === null ? kunde(j.k) : `${DAGER[j.d]} · ${folk(S)[j.h]}`) : j.h === null ? kunde(j.k) : KUNDER[j.k][0] + ' · ' + KUNDER[j.k][1];
     const les = j.h === null ? 'Ikke planlagt' : `${folk(S)[j.h]}, ${DAGNAVN[j.d]}`;
-    return `<button type="button" class="kort h${j.h ?? 'x'} s-${st}${v ? ' valgt' : ''}" data-jobb="${j.id}"${flyttes ? ` data-flytt aria-pressed="${v}"` : ''} data-k="kort-${j.id}" data-flip="pc-${j.id}"><small>${ikon(st === 'ok' ? 'hake' : TYPER[type(j)][1])}${j.h === null ? typeNavn(S, j) : tidsrom(j)}</small><b>${tittel(S, j)}</b><span>${under}</span>${st === 'gar' || st === 'levert' || (st === 'ok' && sted === 'tavle') ? merke(j) : ''}${st === 'ok' ? `<span class="p-skjult">. ${merkelapp(j)}</span>` : ''}<span class="p-skjult">. ${les}. ${flyttes ? (v ? 'Valgt. Flytt med piltastene, eller trykk igjen for å åpne.' : 'Trykk for å velge.') : 'Trykk for å åpne.'}</span></button>`;
+    return `<button type="button" class="kort h${j.h ?? 'x'} s-${st}${v ? ' valgt' : ''}" data-jobb="${j.id}"${flyttes ? ` data-flytt aria-pressed="${v}"` : ''} data-k="kort-${j.id}" data-flip="pc-${j.id}"><small>${ikon(st === 'ok' ? 'hake' : TYPER[type(j)][1])}${j.h === null ? typeNavn(S, j) : tidsrom(j)}</small><b>${tittel(S, j)}</b><span>${under}</span>${st === 'gar' || st === 'levert' || (st === 'ok' && sted === 'tavle') ? merke(S, j) : ''}${st === 'ok' ? `<span class="p-skjult">. ${merkelapp(S, j)}</span>` : ''}<span class="p-skjult">. ${les}. ${flyttes ? (v ? 'Valgt. Flytt med piltastene, eller trykk igjen for å åpne.' : 'Trykk for å velge.') : 'Trykk for å åpne.'}</span></button>`;
   }
   function pcKalender(S) {
     const o = ordFor(S), f = folk(S), r = S.pcRolle, leder = r === 'leder', hele = kan(S, r, 'hele');
@@ -162,7 +163,7 @@ ${harFelt(S, 'bilde') ? `<div class="sv-bilder" data-flip="pc-bilder-${j.id}">${
 ${harFelt(S, 'sign') ? `<div class="sv-sign">${j.sign ? SIGN : ''}<span>${j.sign ? 'Signert av kunden på telefonen' : 'Ikke signert ennå'}</span></div>` : ''}`;
   }
   function pcJobb(S, j) {
-    const F = FAG[S.fag], o = ordFor(S), K = kordFor(S), leder = S.pcRolle === 'leder', st = tilstand(j);
+    const F = FAG[S.fag], o = ordFor(S), K = kordFor(S), leder = S.pcRolle === 'leder', st = tilstand(S, j);
     const tilbake = `<button type="button" class="a-tilbake" data-pc="${S.pcFra}" data-k="tilbake">‹ ${{ kal: 'Kalender', tavle: 'Tavle', kun: K[2], skj: 'Skjema' }[S.pcFra] || 'Kalender'}</button>`;
     if (S.pcPdf) return `<button type="button" class="a-tilbake" data-gjor="pdf" data-k="tilbake">‹ ${tittel(S, j)}</button>${papir(S, F.skjema, `<p class="pa-til"><b>${tittel(S, j)}</b><span>${kunde(j.k)}, 0000 Eksempelby · ${DAGNAVN[j.d]} · ${folk(S)[j.h]}</span></p>${skjemaVis(S, j)}${j.notat ? `<p class="pa-notat"><b>Notat</b> ${esc(j.notat)}</p>` : ''}`)}<p class="a-note">Slik blir PDF-en kunden får, med deres logo og firmaopplysninger.</p>`;
     const trinn = ['Planlagt', 'Pågår', S.deler.skjema ? 'Til godkjenning' : 'Ferdig', ...(S.deler.skjema ? ['Godkjent'] : [])], na = { plan: 0, gar: 1, levert: 2, ok: trinn.length - 1 }[st];
@@ -170,7 +171,7 @@ ${harFelt(S, 'sign') ? `<div class="sv-sign">${j.sign ? SIGN : ''}<span>${j.sign
     return `${tilbake}<div class="j-hode"><div><p class="j-type">${ikon(TYPER[type(j)][1])}${typeNavn(S, j)}</p><h3>${tittel(S, j)}</h3></div><ol class="j-steg" data-flip="pc-steg-${j.id}">${trinn.map((t, i) => `<li class="${i < na ? 'for' : i === na ? 'na' : ''}"${i === na ? ' aria-current="step"' : ''}>${t}</li>`).join('')}</ol></div>
 <div class="j-gitter"><section class="j-boks"><h4>Når og hvem</h4><dl><div><dt>Dag</dt><dd>${j.h === null ? 'Ikke planlagt' : DAGNAVN[j.d] + (j.d === IDAG ? ' (i dag)' : '')}</dd></div>${j.h === null ? '' : `<div><dt>Tid</dt><dd>${tidsrom(j)}</dd></div><div><dt>Ansatt</dt><dd>${hvem(S, j.h)}</dd></div>`}<div><dt>${K[0]}</dt><dd>${kan(S, S.pcRolle, 'kunder') ? `<button type="button" class="lenke" data-kunde="${j.k}" data-k="til-kunde">${KUNDER[j.k][0]}</button>` : KUNDER[j.k][0]}</dd></div><div><dt>Adresse</dt><dd>${KUNDER[j.k][1]}, 0000 Eksempelby</dd></div></dl>
 ${leder && j.status === 'plan' ? `<button type="button" class="b-l" data-gjor="flyttjobb" data-id="${j.id}" data-k="flyttjobb">Flytt i kalenderen</button>` : ''}</section>
-${S.deler.skjema ? `<section class="j-boks j-skjema"><h4>${F.skjema} ${j.skjema ? merke(j) : ''}</h4>${j.status === 'plan' ? `<p class="a-tomt">Fylles ut på telefonen når ${o[1]} er startet.</p>` : skjemaVis(S, j)}
+${S.deler.skjema ? `<section class="j-boks j-skjema"><h4>${F.skjema} ${j.skjema ? merke(S, j) : ''}</h4>${j.status === 'plan' ? `<p class="a-tomt">Fylles ut på telefonen når ${o[1]} er startet.</p>` : skjemaVis(S, j)}
 ${j.skjema === 'levert' && leder ? `<div class="j-rad"><button type="button" class="b-f" data-gjor="godkjenn" data-id="${j.id}" data-k="godkjenn-${j.id}">Godkjenn</button>${S.deler.regn ? '<span class="a-liten">Blir ordre i Tripletex når skjemaet er godkjent.</span>' : ''}</div>` : ''}${j.skjema && S.deler.bilder ? `<button type="button" class="b-l" data-gjor="pdf" data-k="pdf">${ikon('til')}Vis PDF</button>` : ''}</section>` : ''}
 ${S.deler.vare ? `<section class="j-boks"><h4>Materialliste</h4>${varer.length ? `<ul class="j-varer">${varer.map(([v, n]) => `<li><span>${F.varer[v][0]}</span><i>${n} ${F.varer[v][1]}</i></li>`).join('')}</ul>` : '<p class="a-tomt">Ingenting ført ennå. Føres på telefonen.</p>'}${S.deler.regn ? `<p class="a-liten">${j.regn ? 'Linjene ligger på ordren i Tripletex.' : 'Linjene går på ordren i Tripletex når skjemaet er godkjent.'}</p>` : ''}</section>` : ''}
 ${!S.deler.skjema && S.deler.bilder && j.bilder ? `<section class="j-boks"><h4>Bilder</h4><div class="sv-bilder">${Array.from({ length: j.bilder }, (_, n) => foto(n + j.t)).join('')}</div></section>` : ''}
@@ -181,7 +182,7 @@ ${j.regn && S.deler.regn ? `<section class="j-boks j-regn"><h4>${ikon('lenke')}T
     const o = ordFor(S);
     const kol = [...(S.pcRolle === 'leder' ? [['vent', 'Ikke planlagt']] : []), ['plan', 'Planlagt'], ['gar', 'Pågår'], ...(S.deler.skjema ? [['levert', 'Til godkjenning']] : []), ['ok', 'Ferdig']];
     return `<div class="a-hode"><h3>Tavle</h3><p>Denne uka</p></div><div class="tavle" style="--kol:${kol.length}">${kol.map(([s, navn]) => {
-      const alle = S.jobber.filter((j) => (j.h === null ? 'vent' : tilstand(j)) === s).sort(etter), vis = s === 'ok' ? alle.slice(-4) : alle;
+      const alle = S.jobber.filter((j) => (j.h === null ? 'vent' : tilstand(S, j)) === s).sort(etter), vis = s === 'ok' ? alle.slice(-4) : alle;
       return `<div class="t-kol"><p class="t-kolnavn">${navn} <span>${alle.length}</span></p>${vis.map((j) => kort(S, j, 'tavle')).join('') || `<p class="a-tomt">Ingen ${o[2]}</p>`}${alle.length > vis.length ? `<p class="a-tomt">og ${alle.length - vis.length} til tidligere i uka</p>` : ''}</div>`;
     }).join('')}</div>`;
   }
@@ -193,7 +194,7 @@ ${j.regn && S.deler.regn ? `<section class="j-boks j-regn"><h4>${ikon('lenke')}T
     const bilder = S.deler.bilder ? js.flatMap((j) => Array.from({ length: j.bilder }, (_, n) => foto(n + j.t))) : [];
     return `<div class="a-hode"><h3>${K[2]}</h3><label class="sok">${ikon('sok')}<input type="search" data-sok data-k="sok" value="${esc(S.sok)}" placeholder="Søk navn eller adresse" aria-label="Søk i ${K[2].toLowerCase()}" autocomplete="off"></label></div><div class="kunder"><ul class="ku-liste">${treff.map((i) => `<li><button type="button" data-kunde="${i}" data-k="kunde-${i}"${i === k ? ' aria-current="true"' : ''}><b>${KUNDER[i][0]}</b><span>${KUNDER[i][1]}</span></button></li>`).join('') || '<li class="a-tomt">Ingen treff</li>'}</ul>
 <div class="ku-kort" data-flip="pc-kunde"><div class="ku-topp"><div><h4>${KUNDER[k][0]}</h4><p>${KUNDER[k][1]}, 0000 Eksempelby</p></div><p class="ku-tlf">${ikon('ring')}000 00 10${k}</p>${S.deler.regn ? `<i class="a-merke m-ok">${ikon('lenke')}I Tripletex</i>` : ''}</div>
-<h5>${o[0] === 'Oppdrag' ? 'Oppdrag' : o[2][0].toUpperCase() + o[2].slice(1)}</h5>${js.length ? `<ul class="ku-rader">${js.map((j) => `<li><button type="button" data-apnejobb="${j.id}" data-k="kj-${j.id}"><b>${tittel(S, j)}</b><span>${j.h === null ? 'Ikke planlagt' : `${DAGNAVN[j.d]} ${j.tid} · ${f[j.h]}`}</span>${merke(j)}</button></li>`).join('')}</ul>` : `<p class="a-tomt">Ingen ${o[2]} denne uka</p>`}
+<h5>${o[0] === 'Oppdrag' ? 'Oppdrag' : o[2][0].toUpperCase() + o[2].slice(1)}</h5>${js.length ? `<ul class="ku-rader">${js.map((j) => `<li><button type="button" data-apnejobb="${j.id}" data-k="kj-${j.id}"><b>${tittel(S, j)}</b><span>${j.h === null ? 'Ikke planlagt' : `${DAGNAVN[j.d]} ${j.tid} · ${f[j.h]}`}</span>${merke(S, j)}</button></li>`).join('')}</ul>` : `<p class="a-tomt">Ingen ${o[2]} denne uka</p>`}
 ${tilbud.length || pdf.length ? `<h5>Dokumenter</h5><ul class="ku-rader dok">${tilbud.map((t) => `<li><button type="button" data-tilbud="${t.id}" data-k="kt-${t.id}">${ikon('til')}<b>Tilbud: ${linjer(S, t)[0][0]}</b><i class="a-merke${t.status === 'godtatt' ? ' m-ok' : ''}">${{ utkast: 'Utkast', sendt: 'Sendt', godtatt: 'Godtatt' }[t.status]}</i></button></li>`).join('')}${pdf.map((j) => `<li><button type="button" data-pdf="${j.id}" data-k="kp-${j.id}">${ikon('til')}<b>${FAG[S.fag].skjema}: ${tittel(S, j)}</b><i class="a-merke">PDF</i></button></li>`).join('')}</ul>` : ''}
 ${bilder.length ? `<h5>Bilder</h5><div class="sv-bilder">${bilder.slice(0, 6).join('')}</div>` : ''}
 <h5>Notater</h5>${notater.length ? `<ul class="ku-notater">${notater.map((j) => `<li data-flip="pc-notat-${j.id}"><b>${esc(j.notat)}</b><span>Snakket inn av ${f[j.h]} · ${tittel(S, j)}</span></li>`).join('')}</ul>` : '<p class="a-tomt">Ingen notater ennå. Snakk inn et notat på telefonen.</p>'}</div></div>`;
@@ -202,7 +203,7 @@ ${bilder.length ? `<h5>Bilder</h5><div class="sv-bilder">${bilder.slice(0, 6).jo
     const K = kordFor(S), apen = S.tilbud.find((t) => t.id === S.pcTilbud);
     const navn = { utkast: 'Utkast', sendt: 'Sendt', godtatt: 'Godtatt' };
     const knapp = (t) => (t.status === 'sendt' ? `<button type="button" class="b-l" data-gjor="godta" data-id="${t.id}" data-k="ti-${t.id}">${K[0]} godtar</button>`
-      : t.status === 'godtatt' && !t.satt ? `<button type="button" class="b-f" data-gjor="sett" data-id="${t.id}" data-k="ti-${t.id}">Sett i kalenderen</button>`
+      : t.status === 'godtatt' && !t.satt && S.pcRolle === 'leder' ? `<button type="button" class="b-f" data-gjor="sett" data-id="${t.id}" data-k="ti-${t.id}">Sett i kalenderen</button>`
       : t.status === 'utkast' ? `<button type="button" class="b-l" data-gjor="sendtilbud" data-id="${t.id}" data-k="ti-${t.id}">Send til ${K[1]}</button>` : '');
     const lapp = (t) => `<i class="a-merke${t.status === 'godtatt' ? ' m-ok' : ''}">${t.status === 'godtatt' && t.satt ? 'Godtatt · i kalenderen' : navn[t.status]}</i>`;
     if (apen) {
@@ -267,14 +268,14 @@ ${ok.length ? `<h4 class="a-under">Sist godkjent</h4><ul class="sk-liste">${ok.m
   const tlfSer = (S, j) => j.h !== null && (j.h === eier(S.tlfRolle) || (kan(S, S.tlfRolle, 'hele') && S.tlfHvem === 'alle'));
   const prim = (S, j, bred) => {
     const o = ordFor(S), k = bred ? ' bred' : '';
-    if (j.h !== eier(S.tlfRolle)) return j.skjema === 'levert' && S.tlfRolle === 'leder' ? `<button type="button" class="b-f${k}" data-gjor="godkjenn" data-id="${j.id}" data-k="prim-${j.id}">Godkjenn</button>` : '';
+    if (j.h !== eier(S.tlfRolle)) return venter(S, j) && S.tlfRolle === 'leder' ? `<button type="button" class="b-f${k}" data-gjor="godkjenn" data-id="${j.id}" data-k="prim-${j.id}">Godkjenn</button>` : '';
     return j.status === 'plan' ? (j.d === IDAG ? `<button type="button" class="b-f${k}" data-gjor="start" data-id="${j.id}" data-k="prim-${j.id}">Start ${o[1]}</button>` : '')
       : j.status === 'gar' ? `<button type="button" class="b-f${k}" data-gjor="ferdig" data-id="${j.id}" data-k="prim-${j.id}">Fullfør ${o[1]}</button>` : '';
   };
   function tlfRad(S, j, stor) {
-    const alle = S.tlfHvem === 'alle' && kan(S, S.tlfRolle, 'hele'), p = stor || j.d === IDAG ? prim(S, j) : '', st = tilstand(j);
-    if (!stor && j.d < IDAG && st === 'ok') return `<article class="tu liten h${j.h} s-ok" data-flip="t-${j.id}"><button type="button" class="tu-apne" data-apne="${j.id}" data-k="apne-${j.id}"><small>${j.tid}</small><b>${tittel(S, j)}</b>${alle ? hvem(S, j.h) : ''}<i class="a-merke m-ok">${ikon('hake')}<span class="p-skjult">${merkelapp(j)}</span></i></button></article>`;
-    return `<article class="tu h${j.h} s-${st}${stor ? ' stor' : ''}" data-flip="t-${j.id}"><button type="button" class="tu-apne" data-apne="${j.id}" data-k="apne-${j.id}"><small>${ikon(TYPER[type(j)][1])}${tidsrom(j)}${stor ? ' · ' + typeNavn(S, j) : ''}</small><b>${tittel(S, j)}</b><span>${stor ? ikon('sted') : ''}${kunde(j.k)}</span>${alle ? hvem(S, j.h) : ''}${st !== 'plan' ? merke(j) : ''}</button>${p}</article>`;
+    const alle = S.tlfHvem === 'alle' && kan(S, S.tlfRolle, 'hele'), p = stor || j.d === IDAG ? prim(S, j) : '', st = tilstand(S, j);
+    if (!stor && j.d < IDAG && st === 'ok') return `<article class="tu liten h${j.h} s-ok" data-flip="t-${j.id}"><button type="button" class="tu-apne" data-apne="${j.id}" data-k="apne-${j.id}"><small>${j.tid}</small><b>${tittel(S, j)}</b>${alle ? hvem(S, j.h) : ''}<i class="a-merke m-ok">${ikon('hake')}<span class="p-skjult">${merkelapp(S, j)}</span></i></button></article>`;
+    return `<article class="tu h${j.h} s-${st}${stor ? ' stor' : ''}" data-flip="t-${j.id}"><button type="button" class="tu-apne" data-apne="${j.id}" data-k="apne-${j.id}"><small>${ikon(TYPER[type(j)][1])}${tidsrom(j)}${stor ? ' · ' + typeNavn(S, j) : ''}</small><b>${tittel(S, j)}</b><span>${stor ? ikon('sted') : ''}${kunde(j.k)}</span>${alle ? hvem(S, j.h) : ''}${st !== 'plan' ? merke(S, j) : ''}</button>${p}</article>`;
   }
   function tlfKal(S) {
     const o = ordFor(S), r = S.tlfRolle, hele = kan(S, r, 'hele'), alle = hele && S.tlfHvem === 'alle';
@@ -308,7 +309,7 @@ ${j.status === 'plan' && min_ ? `<p class="a-liten">Start ${o[1]} for å fylle u
     const p = prim(S, j, true);
     const bunn = p || (las ? `<p class="t-levert${j.skjema === 'godkjent' ? ' ok' : ''}" data-flip="t-${j.id}">${ikon('hake')}${j.skjema === 'godkjent' ? 'Godkjent av kontoret' + (j.regn && S.deler.regn ? ' · ordre i Tripletex' : '') : j.skjema === 'levert' ? 'Levert. Venter på godkjenning.' : 'Ferdig'}</p>` : j.status === 'plan' && min_ ? `<p class="a-liten">${o[0]} er planlagt ${DAGNAVN[j.d]}.</p>` : '');
     const fra = S.tlfFra || 'kal';
-    return `<button type="button" class="t-tilbake" data-tlf="${fra}" data-k="tilbake">‹ ${{ kal: 'Kalender', dag: 'Min dag', kun: kordFor(S)[2], skj: 'Skjema' }[fra]}</button><div class="t-jobbhode h${j.h}"><p class="tj-tid"><b>${DAGER[j.d]} ${tidsrom(j)}</b>${merke(j)}</p><h3>${tittel(S, j)}</h3><p class="tj-kunde">${ikon(TYPER[type(j)][1])}${typeNavn(S, j)}${min_ ? '' : ' · ' + folk(S)[j.h]}</p><p class="tj-kunde">${ikon('sted')}${kunde(j.k)}</p>
+    return `<button type="button" class="t-tilbake" data-tlf="${fra}" data-k="tilbake">‹ ${{ kal: 'Kalender', dag: 'Min dag', kun: kordFor(S)[2], skj: 'Skjema' }[fra]}</button><div class="t-jobbhode h${j.h}"><p class="tj-tid"><b>${DAGER[j.d]} ${tidsrom(j)}</b>${merke(S, j)}</p><h3>${tittel(S, j)}</h3><p class="tj-kunde">${ikon(TYPER[type(j)][1])}${typeNavn(S, j)}${min_ ? '' : ' · ' + folk(S)[j.h]}</p><p class="tj-kunde">${ikon('sted')}${kunde(j.k)}</p>
 <div class="tj-rad"><button type="button" class="b-l" data-info="I verktøyet åpner Naviger kartet med adressen til ${kordFor(S)[1]}." data-k="nav">${ikon('pil')}Naviger</button><button type="button" class="b-l" data-info="I verktøyet ringer telefonen ${kordFor(S)[1]} direkte." data-k="ring">${ikon('ring')}Ring</button></div></div>${skjema}${varer}${notat}${bunn ? `<div class="t-bunn">${bunn}</div>` : ''}`;
   }
   function tlfKunder(S) {
@@ -316,13 +317,13 @@ ${j.status === 'plan' && min_ ? `<p class="a-liten">Start ${o[1]} for å fylle u
     if (k < 0) return `<div class="t-kalhode"><h3>${K[2]}</h3></div>${KUNDER.map((x, i) => `<button type="button" class="tu-kunde" data-tlfkunde="${i}" data-k="tk-${i}"><b>${x[0]}</b><span>${x[1]}</span></button>`).join('')}`;
     const js = S.jobber.filter((j) => j.k === k && j.h !== null).sort(etter), notater = js.filter((j) => j.notat);
     return `<button type="button" class="t-tilbake" data-tlfkunde="-1" data-k="tilbake">‹ ${K[2]}</button><div class="t-jobbhode"><h3>${KUNDER[k][0]}</h3><p class="tj-kunde">${ikon('sted')}${KUNDER[k][1]}, 0000 Eksempelby</p><p class="tj-kunde">${ikon('ring')}000 00 10${k}</p></div>
-<section class="t-del"><h4>${o[2][0].toUpperCase() + o[2].slice(1)}</h4>${js.map((j) => `<p class="t-linje"><b>${tittel(S, j)}</b><span>${DAGNAVN[j.d]} ${j.tid} · ${folk(S)[j.h]}</span>${merke(j)}</p>`).join('') || `<p class="a-liten">Ingen ${o[2]} denne uka.</p>`}</section>
+<section class="t-del"><h4>${o[2][0].toUpperCase() + o[2].slice(1)}</h4>${js.map((j) => `<p class="t-linje"><b>${tittel(S, j)}</b><span>${DAGNAVN[j.d]} ${j.tid} · ${folk(S)[j.h]}</span>${merke(S, j)}</p>`).join('') || `<p class="a-liten">Ingen ${o[2]} denne uka.</p>`}</section>
 <section class="t-del"><h4>Notater</h4>${notater.map((j) => `<p class="t-notat">${esc(j.notat)}</p>`).join('') || '<p class="a-liten">Ingen notater ennå.</p>'}</section>`;
   }
   function tlfSkjema(S) {
     const F = FAG[S.fag], r = S.tlfRolle, leder = r === 'leder';
     const js = S.jobber.filter((j) => j.skjema && (leder || j.h === eier(r))).sort((a, b) => (a.skjema === 'levert' ? 0 : 1) - (b.skjema === 'levert' ? 0 : 1) || etter(b, a)).slice(0, 6);
-    return `<div class="t-kalhode"><h3>Skjema</h3><span>${leder ? levert(S).length + ' til godkjenning' : F.skjema}</span></div>${js.map((j) => `<article class="tu h${j.h} s-${tilstand(j)}" data-flip="t-${j.id}"><button type="button" class="tu-apne" data-apne="${j.id}" data-k="skj-${j.id}"><small>${DAGNAVN[j.d]} ${j.tid}${leder ? ' · ' + folk(S)[j.h] : ''}</small><b>${tittel(S, j)}</b><span>${j.skjema === 'godkjent' ? 'Godkjent av kontoret' : 'Levert. Venter på godkjenning.'}</span></button>${leder && j.skjema === 'levert' ? `<button type="button" class="b-f" data-gjor="godkjenn" data-id="${j.id}" data-k="prim-${j.id}">Godkjenn</button>` : ''}</article>`).join('') || '<p class="a-tomt stor">Ingen skjema levert ennå.</p>'}`;
+    return `<div class="t-kalhode"><h3>Skjema</h3><span>${leder ? levert(S).length + ' til godkjenning' : F.skjema}</span></div>${js.map((j) => `<article class="tu h${j.h} s-${tilstand(S, j)}" data-flip="t-${j.id}"><button type="button" class="tu-apne" data-apne="${j.id}" data-k="skj-${j.id}"><small>${DAGNAVN[j.d]} ${j.tid}${leder ? ' · ' + folk(S)[j.h] : ''}</small><b>${tittel(S, j)}</b><span>${j.skjema === 'godkjent' ? 'Godkjent av kontoret' : 'Levert. Venter på godkjenning.'}</span></button>${leder && j.skjema === 'levert' ? `<button type="button" class="b-f" data-gjor="godkjenn" data-id="${j.id}" data-k="prim-${j.id}">Godkjenn</button>` : ''}</article>`).join('') || '<p class="a-tomt stor">Ingen skjema levert ennå.</p>'}`;
   }
   function tlfBil(S) {
     const e = eier(S.tlfRolle), j = S.jobber.filter((x) => x.h === e && x.d === IDAG && x.status !== 'ferdig').sort(etter)[0], K = kordFor(S);
@@ -594,7 +595,7 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
       if (!heil) return;
       S.diktat = null;
       const t = { id: 't' + S.nr++, t: 0, k: 5, status: 'utkast', tale: true };
-      S.tilbud.unshift(t); S.pcTilbud = t.id;
+      S.tilbud.unshift(t); S.pc = 'tilbud'; S.pcTilbud = t.id;
       tegn(); land($('.papir', pc)); si('Tilbudet er satt opp som utkast med linjer fra prislista. Dere ser over før det sendes.');
     });
   }
@@ -624,8 +625,8 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
     const ds = t.dataset, r = t.getBoundingClientRect(), iTlf = tlf.contains(t);
     if (ds.enhetKnapp) return visEnhet(ds.enhetKnapp);
     if (ds.info) return si(ds.info);
-    if (ds.pc) { Object.assign(S, { pc: ds.pc, valgt: '', pcTilbud: '', pcPdf: false }); tegn(); return $('.a-flate', pc).scrollTop = 0; }
-    if (ds.tlf) { Object.assign(S, { tlf: ds.tlf, apen: '', ark: '', tlfKunde: -1 }); return tegn(); }
+    if (ds.pc) { Object.assign(S, { pc: ds.pc, valgt: '', pcTilbud: '', pcPdf: false }); tegn(); si(''); return $('.a-flate', pc).scrollTop = 0; }
+    if (ds.tlf) { Object.assign(S, { tlf: ds.tlf, apen: '', ark: '', tlfKunde: -1 }); si(''); return tegn(); }
     if (ds.kalvis) { S.kalVis = ds.kalvis; return tegn(); }
     if (ds.kaldag) { S.kalDag = Math.max(0, Math.min(4, S.kalDag + +ds.kaldag)); return tegn(); }
     if (ds.kalhvem) { S.kalHvem = ds.kalhvem; S.valgt = ''; return tegn(); }
@@ -679,7 +680,7 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
   // Felt i skjemaet og søk: det som skrives, blir i minnet på siden.
   scene.addEventListener('input', (h) => {
     const t = h.target;
-    if (t.dataset.felt) { const [id, f] = t.dataset.felt.split(','); jobb(id)[f] = t.value.slice(0, 40); if (S.pc === 'jobb' && S.pcJobb === id) pc.innerHTML = tegnPc(S); }
+    if (t.dataset.felt) { const [id, f] = t.dataset.felt.split(','); jobb(id)[f] = t.value.slice(0, 40); if (S.pc === 'jobb' && S.pcJobb === id) { const y = $('.a-flate', pc)?.scrollTop || 0; pc.innerHTML = tegnPc(S); const fl = $('.a-flate', pc); if (fl) fl.scrollTop = y; } }
     else if ('sok' in t.dataset) { S.sok = t.value.slice(0, 30); tegn(); }
   });
   // Piltaster flytter den valgte jobben i kalenderen. Esc angrer.
@@ -895,7 +896,7 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
   if (location.hash.length > 3 && $('#p-firma') && !$('#prov-lenke')) {
     const p = new URLSearchParams(location.hash.slice(1)), n = (p.get('n') || '').slice(0, 40), c = p.get('c') || '';
     if (n) { S.navn = n; $('#p-firma').value = n; }
-    if (FAG[p.get('f')]) { S.fag = p.get('f'); S.farge = FAG[S.fag].farge; }
+    if (Object.hasOwn(FAG, p.get('f') || '')) { S.fag = p.get('f'); S.farge = FAG[S.fag].farge; }
     if (FARGER.some((x) => x[0] === c)) { S.farge = c; S.rortFarge = true; } else if (/^#[0-9a-f]{6}$/i.test(c)) { S.farge = 'egen'; S.egen = c; S.rortFarge = true; }
   }
   d.documentElement.classList.add('prov-klar');

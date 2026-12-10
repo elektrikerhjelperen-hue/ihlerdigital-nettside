@@ -313,6 +313,8 @@
 .pa-linjer td:nth-child(n+2),.pa-linjer th:nth-child(n+2){text-align:right;white-space:nowrap;padding-right:0;padding-left:8px}
 .pa-linjer .pris{font:500 .6875rem/1.4 var(--mono);color:#565a61}
 .pa-linjer tfoot td{font-weight:700;border-bottom:2px solid #14161a}
+/* Fellesstilen stabler tabeller på smal skjerm. Tilbudsarket skal fortsatt være en tabell. */
+@media (max-width:560px){.pa-linjer{display:table}.pa-linjer thead{display:table-header-group}.pa-linjer tbody{display:table-row-group}.pa-linjer tfoot{display:table-footer-group}.pa-linjer tr{display:table-row;padding:0;border:0}.pa-linjer th,.pa-linjer td{display:table-cell}.pa-linjer th{padding:6px 0 6px 8px;border-bottom:1px solid #14161a}.pa-linjer th:first-child{padding:6px 8px 6px 0}.pa-linjer td{padding:7px 0 7px 8px;border-bottom:1px solid #14161a24}.pa-linjer td:first-child{padding:7px 8px 7px 0}.pa-linjer tfoot td{border-bottom:2px solid #14161a}}
 .pa-notat{font-size:.75rem;color:#565a61}
 .pa-notat b{font:600 .625rem/1 var(--mono);text-transform:uppercase;margin-right:6px}
 /* Tavle, kunder, tilbud, skjema, avvik, oversikt */

@@ -67,7 +67,7 @@ for (const w of [1440, 390, 320]) for (const modus of ['lys', 'mork']) {
     await bilde('19-utseende-ord', 'Utseende og ord: verktøyet i motsatt utseende av siden, og «oppdragsgiver» i stedet for «kunde»');
   } else {
     await s.locator('#tf-deler').tap(); await til('.p-tilpass'); await bilde('14-tilpass', 'Tilpass på smal skjerm: delene');
-    await s.locator('#tf-roller').tap(); await bilde('15-roller', 'Tilpass på smal skjerm: roller');
+    await s.locator('#tf-roller').tap(); await til('.p-tilpass'); await bilde('15-roller', 'Tilpass på smal skjerm: roller');
   }
   await til('#send'); await bilde('20-send', 'E-postteksten som vises før den sendes');
   // Forsiden: den kompakte utgaven
@@ -91,5 +91,5 @@ for (const f of fs.readdirSync(path.join(ut, 'skjermbilder')).filter((x) => x.en
   const r = spawnSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '70', '-Z', '1100', path.join(ut, 'skjermbilder', f), '--out', path.join(ut, 'lesbar', f.replace('.png', '.jpg'))], { stdio: 'ignore' });
   if (r.status !== 0) throw new Error('sips feilet for ' + f);
 }
-fs.writeFileSync(path.join(ut, 'INDEKS.md'), `# Prøveutgaven – skjermbilder (jobb 1491)\n\nAlle bilder finnes i lys og mørk utgave (\`-lys\` / \`-mork\`). Fullstørrelse i \`skjermbilder/\`, nedskalert i \`lesbar/\`.\nFilmer: \`prov-pc.mp4\` og \`prov-telefon.mp4\`. All tekst på siden: \`TEKST.md\`.\n\n| Bilde | Bredde | Hva det viser |\n|---|---|---|\n${indeks.map(([f, h, w]) => `| ${f}.png | ${w} | ${h} |`).join('\n')}\n`);
+fs.writeFileSync(path.join(ut, 'INDEKS.md'), `# Prøveutgaven – skjermbilder (jobb 1491)\n\nAlle bilder finnes i lys og mørk utgave (\`-lys\` / \`-mork\`). Fullstørrelse i \`skjermbilder/\`, nedskalert (.jpg) i \`lesbar/\`.\nFilmer: \`prov-pc.mp4\` og \`prov-telefon.mp4\`. All tekst på siden: \`TEKST.md\`.\n\n| Bilde | Bredde | Hva det viser |\n|---|---|---|\n${indeks.map(([f, h, w]) => `| ${f}.png | ${w} | ${h} |`).join('\n')}\n`);
 console.log(`${indeks.length * 2 - 1} bilder i ${ut}/skjermbilder`);
