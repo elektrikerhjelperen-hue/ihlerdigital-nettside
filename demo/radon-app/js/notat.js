@@ -157,7 +157,7 @@ function lagBoks(kunde, { avtale = null, utsett = false } = {}) {
   const skriv = el('button', { type: 'button', klasse: 'knapp lys', id: id('skriv-notat'), 'data-skriv-notat': '' }, ikon('blyant'), el('span', { tekst: 'Skriv' }));
   const lagre = el('button', { type: 'button', klasse: 'knapp gul', id: id('notat-lagre'), 'data-notat-lagre': '', tekst: 'Lagre' });
   const avbryt = el('button', { type: 'button', klasse: 'knapp lys', id: id('notat-avbryt'), 'data-notat-avbryt': '', tekst: 'Avbryt' });
-  const igjen = el('button', { type: 'button', klasse: 'knapp lys', id: id('notat-igjen') }, ikon('mikrofon'), el('span', { tekst: 'Snakk mer' }));
+  const igjen = el('button', { type: 'button', klasse: 'knapp lys', id: id('notat-igjen') }, ikon('mikrofon'), el('span', { tekst: 'Legg til mer' }));
   const sjekkTekst = el('p', { klasse: 'sjekktale', id: id('notat-sjekk'), tekst: 'Sjekk at dette stemmer' });
   // Lagre over feltet (jobb 1406): synlig også med skjermtastaturet oppe, som «Send» i Meld avvik.
   const panel = el('div', { klasse: 'notatpanel', id: id('notat-panel'), hidden: true, 'data-vakt': true, 'data-vakt-navn': 'Notat' },
@@ -232,12 +232,14 @@ function lagBoks(kunde, { avtale = null, utsett = false } = {}) {
       h.type ? el('span', { klasse: 'chip', 'data-notat-type': '', tekst: h.type }) : '',
       n.venter ? el('span', { klasse: 'chip', tekst: n.avvist ? 'ikke sendt' : 'venter på nett' }) : ''),
     el('p', { klasse: 'notattekst', tekst: n.tekst }),
+    // «Venter på nett» skal ikke bare være en liten brikke (jobb 1500): en tydelig linje, så ingen tror notatet er lagret.
+    n.venter && !n.avvist ? el('p', { klasse: 'sjekktale venterlinje', role: 'status', tekst: 'Ikke lagret ennå – venter på nett og sendes av seg selv. Ikke lukk siden.' }) : '',
     n.venter && n.avvist ? el('p', { klasse: 'feiltekst', tekst: `Kunne ikke sendes: ${n.avvist}` }) : '',
     n.venter && n.avvist ? el('div', { klasse: 'notathandling' }, el('button', { type: 'button', klasse: 'knapp lys liten', 'data-forkast': n.id, tekst: 'Forkast', onclick: () => forkastVentende(n.id) })) : '',
     n.kan_endre && !n.venter ? el('div', { klasse: 'notathandling' },
       el('button', { type: 'button', klasse: 'knapp lys liten', 'data-rett': n.id, tekst: 'Rett', onclick: () => { apne(n); felt.focus(); } }),
       el('button', {
-        type: 'button', klasse: 'knapp lys liten', 'data-slett': n.id, tekst: 'Slett',
+        type: 'button', klasse: 'knapp lys liten slett-knapp', 'data-slett': n.id, tekst: 'Slett',
         onclick: async () => {
           if (!await bekreft('Slette notatet?', n.tekst.length > 80 ? `${n.tekst.slice(0, 80)} …` : n.tekst, 'Slett', 'Avbryt', { fare: true })) return;
           try { await slettKundenotat(n.id); if (redigerer?.id === n.id) lukk(); melding('Notatet er slettet.'); await oppdater(); } catch (e) { melding(feiltekst(e), { feil: true }); }

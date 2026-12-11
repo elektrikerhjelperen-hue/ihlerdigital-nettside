@@ -6,6 +6,7 @@ import { S, firmaKontakt, hentKontakt, hentTilbudListe, kanSkrive, erPlanlegger,
 import { apneAvtale } from './avtaledialog.js';
 import { nyttTilbud, apneTilbud } from './tilbudskjema.js';
 import { arkData, pdfKnapp } from './tilbudvis.js';
+import { SLAG } from './sjekklogikk.js';
 import { kr, status as tilbudStatus, STATUS as TILBUDSTATUS, datoNorsk } from './tilbudlogikk.js';
 import { bildeBoks } from './bilder.js';
 import { sjekklisteBoks } from './sjekkliste.js';
@@ -70,7 +71,7 @@ async function fyllListe() {
     el('div', { klasse: 'arkivtall' },
       k.telefon ? el('span', { klasse: 'muted', tekst: k.telefon }) : '',
       k.antall_bilder ? el('span', { klasse: 'chip', title: 'Bilder', 'data-antall-bilder': k.antall_bilder }, ikon('kamera'), String(k.antall_bilder)) : '',
-      k.antall_kontroller ? el('span', { klasse: 'chip ok', title: 'Sluttkontroller', 'data-antall-kontroller': k.antall_kontroller }, ikon('sjekk'), String(k.antall_kontroller)) : '')))
+      k.antall_kontroller ? el('span', { klasse: 'chip ok', title: SLAG.sluttkontroll.navn, 'data-antall-kontroller': k.antall_kontroller }, ikon('sjekk'), String(k.antall_kontroller)) : '')))
     : [el('p', { klasse: 'muted', tekst: T.sok || T.ferdige ? 'Ingen treff.' : 'Ingen kunder ennå.' })]));
 }
 

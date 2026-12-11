@@ -29,3 +29,19 @@ export const kreverSluttkontroll = (t) => TYPER[t]?.sjekkliste === 'sluttkontrol
 export const typeIkon = (t) => TYPER[t]?.ikon ?? 'kalender';
 /** Navnet, også for en type som ikke finnes lenger. */
 export const typeNavn = (t) => TYPER[t]?.navn ?? t ?? '';
+
+// Ordet for den som utfører avtalene (B6): kommer fra firmaoppsettet, ikke fra koden. Akkurat én synlig rolle som ikke
+// er leder, ser kalenderen og endrer sjekklisten → rollens navn («Rørlegger», «Montør»); ellers «Ansatt».
+/** Rollens navn med stor forbokstav, eller «Ansatt». roller = firmaets roller fra oppsettet. */
+export function utforerOrd(roller = []) {
+  const treff = (roller ?? []).filter((r) => r && !r.skjult && !r.leder && r.rettigheter?.kalender === 'se' && r.rettigheter?.sjekkliste === 'endre');
+  const navn = treff.length === 1 ? String(treff[0].navn ?? '').trim() : '';
+  return navn ? navn[0].toUpperCase() + navn.slice(1) : 'Ansatt';
+}
+let ORD = 'Ansatt';
+/** Kalles når firmaet velges (data.js), sammen med settTyper. */
+export const settRoller = (roller) => { ORD = utforerOrd(roller); };
+/** «Montør» / «Rørlegger» / «Ansatt» – til tekster brukeren ser. */
+export const utforerNavn = () => ORD;
+/** Det samme med liten forbokstav, midt i en setning («Velg rørlegger.»). */
+export const utforerSmaa = () => ORD[0].toLowerCase() + ORD.slice(1);

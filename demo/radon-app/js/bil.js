@@ -1,23 +1,25 @@
 // Bil-modus (mobil): 3–4 kjempestore knapper for et kort blikk når bilen står.
 // Neste jobb (Naviger), Ring kunde, Nytt tilbud (tale), Ny henvendelse (tale), Meld avvik (tale). Ett trykk per handling,
 // tale i stedet for skriving, lyd/vibrasjon når noe er registrert, og stor bekreftelse før noe sendes.
-// Valget huskes på enheten (ri-bil i localStorage = bare et flagg, ingen kundedata).
+// Valget huskes på enheten (<lager>-bil i localStorage = bare et flagg, ingen kundedata).
 import { el, vis as melding, feiltekst, erIos, erMac, erAndroid, ikon } from './ui.js';
 import { S, hentAvtaler, hentKunder, lagreKunde, hentKunde, lagreTilbud, sendTilbud, kanTilbud, kanSe, kanSkrive, meldAvvik } from './data.js';
 import { dagStart, pluss, klokke, fullAdresse, kartLenke, TYPER } from './tid.js';
-import { kr, tolkTale, isoIdag, plussDager } from './tilbudlogikk.js';
+import { kr, tolkTale, isoIdag, plussDager, tilbudDager, tilbudTekstForslag } from './tilbudlogikk.js';
 import { lastVarer, prisliste, kundeLenke, nyttTilbud } from './tilbudskjema.js';
 import { lagreNytt } from './notat.js';
 import { nesteJobb, finnKunde, smsLenke, smsTekst, henvendelseNotat, tilbudOpplesning, sjekkTelefon } from './billogikk.js';
 import { adresseForslag, varmAdresser, kunderSomLigner, kundehintPa } from './taleretting.js';
 import { hintTekst } from './adresselogikk.js';
 
-const NOKKEL = 'ri-bil';
+const NOKKEL = `${FIRMA.lager}-bil`;
 export const erPa = () => { try { return localStorage.getItem(NOKKEL) === '1'; } catch { return false; } };
 export function settPa(pa) { try { if (pa) localStorage.setItem(NOKKEL, '1'); else localStorage.removeItem(NOKKEL); } catch { /* */ } }
 
 import { stillhetsvakt } from './talestopp.js';
 import { leggTilLag } from './tilbake.js';
+import { FIRMA } from './firma.js';
+import { tilbudFirma } from './demo.js';
 const SR = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null;
 const B = { rot: null, steg: 'hjem', jobb: null, notatKunde: null, nokkel: '', vanlig: null, gang: 0 };
 /** Er brukeren fortsatt på samme sted som da et kall startet? (Avbryt/Vanlig visning/utlogging øker B.gang.) */
@@ -282,7 +284,7 @@ function oppsummer(kunde, tolket, linjer, tale, forsok) {
     storKnapp({ klasse: 'gul', id: 'bil-send', onclick: () => bekreftSend(kunde, tolket, linjer, sum, navn, tale, forsok) }, 'send', 'Lag lenke og send'),
     // Ett feil ord (gatenavn, etternavn, et siffer): rett det med tastaturet i det vanlige skjemaet (M4).
     storKnapp({ id: 'bil-rett', onclick: () => rett(kunde, tolket, linjer, tale, forsok) }, 'blyant', 'Rett', 'Skriv om det som er feil'),
-    storKnapp({ id: 'bil-igjen', onclick: () => lytt('tilbud') }, 'mikrofon', 'Si det på nytt'),
+    storKnapp({ id: 'bil-igjen', onclick: () => lytt('tilbud') }, 'mikrofon', 'Si alt på nytt', 'Starter helt på nytt'),
     el('button', { type: 'button', klasse: 'bilvanlig', tekst: 'Avbryt', onclick: tilHjem }));
   lesOpp(tilbudOpplesning(navn, linjer.map((l) => ({ navn: l.vare.navn, antall: l.antall })), sum));
 }
@@ -327,7 +329,7 @@ async function send(knapp, forsok, tolket, linjer, navn) {
   const g = B.gang;
   try {
     forsok.k ??= (await lagreKunde(null, kundefelt(tolket), { id: forsok.kid })).rad;
-    forsok.t ??= await lagreTilbud(null, { kunde_id: forsok.k.id, linjer: linjer.map((l) => ({ vare_id: l.vare_id, antall: l.antall })), notat: '', gyldig_til: plussDager(isoIdag(), 30) }, 0, { id: forsok.tid });
+    forsok.t ??= await lagreTilbud(null, { kunde_id: forsok.k.id, linjer: linjer.map((l) => ({ vare_id: l.vare_id, antall: l.antall })), notat: tilbudTekstForslag(tilbudFirma()), gyldig_til: plussDager(isoIdag(), tilbudDager(tilbudFirma())) }, 0, { id: forsok.tid });
     const sendt = await sendTilbud(forsok.t);
     if (gjeldende(g)) sendtSkjerm(sendt, forsok.k, navn);
   } catch (e) { knapp.disabled = false; lyd(false); melding(feiltekst(e), { feil: true }); }
@@ -388,7 +390,7 @@ function henvendelse(kunde, tolket, tale, adr = {}, forsok = { kunde, lagret: fa
     el('p', { klasse: 'bilunder', tekst: kunde?.telefon || tolket.telefon || '' }),
     el('p', { klasse: 'bilsitat', id: 'bil-sitat', tekst: tale }),
     storKnapp({ klasse: 'gul', id: 'bil-lagre', onclick: (ev) => lagreHenvendelse(ev.currentTarget, forsok, tolket, tale, navn) }, 'hake', 'Lagre'),
-    storKnapp({ id: 'bil-igjen', onclick: () => lytt('henvendelse') }, 'mikrofon', 'Si det på nytt'),
+    storKnapp({ id: 'bil-igjen', onclick: () => lytt('henvendelse') }, 'mikrofon', 'Si alt på nytt', 'Starter helt på nytt'),
     el('button', { type: 'button', klasse: 'bilvanlig', tekst: 'Avbryt', onclick: tilHjem }));
   lesOpp(`Henvendelse fra ${navn}.`);
 }
@@ -429,7 +431,7 @@ async function lagreHenvendelse(knapp, forsok, tolket, tale, navn) {
 
 // ---------------------------------------------------------------- notat (jobb 1285)
 
-/** Notatet slik det ble sagt: stor tekst, «Lagre» (ett trykk), «Si det på nytt». Lagres på kunden til neste jobb. */
+/** Notatet slik det ble sagt: stor tekst, «Lagre» (ett trykk), «Si alt på nytt». Lagres på kunden til neste jobb. */
 function visNotat(tale) {
   B.steg = 'notat';
   const kunde = B.notatKunde;
@@ -441,7 +443,7 @@ function visNotat(tale) {
     el('h1', { klasse: 'biltittel', id: 'bil-kunde', tekst: kunde.navn }),
     el('p', { klasse: 'bilsitat', id: 'bil-sitat', tekst: tale }),
     storKnapp({ klasse: 'gul', id: 'bil-notat-lagre', onclick: (ev) => lagreNotat(ev.currentTarget, forsok, kunde, tale) }, 'hake', 'Lagre notat'),
-    storKnapp({ id: 'bil-igjen', onclick: () => lytt('notat') }, 'mikrofon', 'Si det på nytt'),
+    storKnapp({ id: 'bil-igjen', onclick: () => lytt('notat') }, 'mikrofon', 'Si alt på nytt', 'Starter helt på nytt'),
     el('button', { type: 'button', klasse: 'bilvanlig', id: 'bil-avbryt', tekst: 'Avbryt', onclick: tilHjem }));
   lesOpp('Notat. Trykk Lagre.');
 }
@@ -464,7 +466,7 @@ async function lagreNotat(knapp, forsok, kunde, tale) {
 
 // ---------------------------------------------------------------- avvik
 
-/** Avviket slik det ble sagt: stor tekst, «Send» (ett trykk), «Si det på nytt». Uten kunde (kan legges til av admin). */
+/** Avviket slik det ble sagt: stor tekst, «Send» (ett trykk), «Si alt på nytt». Uten kunde (kan legges til av admin). */
 function visAvvik(tale) {
   B.steg = 'avvik';
   const forsok = { id: crypto.randomUUID(), meldt: false };
@@ -473,7 +475,7 @@ function visAvvik(tale) {
     el('p', { klasse: 'bilover', tekst: 'Sjekk at dette stemmer' }),
     el('p', { klasse: 'bilsitat', id: 'bil-sitat', tekst: tale }),
     storKnapp({ klasse: 'gul', id: 'bil-avvik-send', onclick: (ev) => sendAvvik(ev.currentTarget, forsok, tale) }, 'send', 'Send'),
-    storKnapp({ id: 'bil-igjen', onclick: () => lytt('avvik') }, 'mikrofon', 'Si det på nytt'),
+    storKnapp({ id: 'bil-igjen', onclick: () => lytt('avvik') }, 'mikrofon', 'Si alt på nytt', 'Starter helt på nytt'),
     el('button', { type: 'button', klasse: 'bilvanlig', tekst: 'Avbryt', onclick: tilHjem }));
   lesOpp('Avvik. Trykk Send.');
 }

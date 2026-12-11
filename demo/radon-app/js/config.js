@@ -1,4 +1,4 @@
-// BARE TESTBASEN prosjektmappa-test (aqrhxkmywxbwmqhcybng), skjemaet radon. Bare oppdiktede data.
+// BARE TESTBASEN prosjektmappa-test (aqrhxkmywxbwmqhcybng), kjerneskjemaet grunnmur (jobb 1366). Bare oppdiktede data.
 // ri-…@example.com logger inn med fast kode 123456.
 export const SERVER = Object.freeze({
   navn: 'test',

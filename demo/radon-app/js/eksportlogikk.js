@@ -2,6 +2,7 @@
 // Ingen DOM, ingen nett – testet i test/eksport.test.mjs.
 import { TYPER } from './tid.js';
 import { FIRMA } from './firma.js';
+import { utforerNavn } from './typer.js';
 
 const p2 = (n) => String(n).padStart(2, '0');
 
@@ -99,7 +100,7 @@ export const ARK = {
   avtaler: [
     { navn: 'Id', verdi: (r) => r.id }, { navn: 'Kunde-id', verdi: (r) => r.kunde_id }, { navn: 'Kunde', verdi: (r) => r.kunde },
     { navn: 'Type', verdi: (r) => typeNavn(r.type) }, { navn: 'Start', verdi: (r) => tidCsv(r.start) }, { navn: 'Slutt', verdi: (r) => tidCsv(r.slutt) },
-    { navn: 'Montør', verdi: (r) => r.montor }, { navn: 'Notat', verdi: (r) => r.notat }, { navn: 'Ferdig', verdi: (r) => tidCsv(r.ferdig) },
+    { get navn() { return utforerNavn(); }, verdi: (r) => r.montor }, { navn: 'Notat', verdi: (r) => r.notat }, { navn: 'Ferdig', verdi: (r) => tidCsv(r.ferdig) },
     { navn: 'Opprettet', verdi: (r) => tidCsv(r.opprettet) }, { navn: 'Endret', verdi: (r) => tidCsv(r.endret) }, { navn: 'Slettet', verdi: (r) => tidCsv(r.slettet) },
   ],
   tilbud: [

@@ -4,7 +4,8 @@
 import { $, el, vis as melding, feiltekst, bekreft, debounce, ikon, erIos } from './ui.js';
 import { SERVER } from './config.js';
 import { S, hentKunder, lagreKunde, hentPrisliste, hentVilkar, hentKontakt, firmaKontakt, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud } from './data.js';
-import { kr, tolkTale, isoIdag, plussDager, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, prisEndringer } from './tilbudlogikk.js';
+import { tilbudFirma } from './demo.js';
+import { kr, tolkTale, isoIdag, plussDager, tilbudDager, tilbudTekstForslag, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, prisEndringer } from './tilbudlogikk.js';
 import { smsLenke, smsTekst, sjekkTelefon, epostLenke, epostEmne, epostTekst } from './billogikk.js';
 import { fullAdresse } from './tid.js';
 import { tilbudArk, arkData, pdfKnapp } from './tilbudvis.js';
@@ -278,8 +279,8 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     tegnVarer();
   }
 
-  const gyldig = el('input', { id: 't-gyldig', type: 'date', verdi: t?.gyldig_til ?? plussDager(isoIdag(), 30), min: isoIdag(), max: plussDager(isoIdag(), 365) }); // høyst ett år fram, som serveren (B4)
-  const merknad = el('textarea', { id: 't-merknad', rows: 2, maxlength: 2000, verdi: t?.notat ?? '' });
+  const gyldig = el('input', { id: 't-gyldig', type: 'date', verdi: t?.gyldig_til ?? plussDager(isoIdag(), tilbudDager(tilbudFirma())), min: isoIdag(), max: plussDager(isoIdag(), 365) }); // høyst ett år fram, som serveren (B4)
+  const merknad = el('textarea', { id: 't-merknad', rows: 2, maxlength: 2000, verdi: t ? (t.notat ?? '') : tilbudTekstForslag(tilbudFirma()) }); // nytt tilbud: firmaets forslag til merknad
 
   // ---- lagre (utkast) og gå til forhåndsvisning
   const beholdPris = new Set(); // «Behold gammel pris» er svart for disse (vare:ny pris)
@@ -294,7 +295,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     }
     const l = linjer();
     if (!l.length) throw new Error('Velg en pakke eller et tillegg.');
-    const alle = { kunde_id: valgt.id, linjer: l, notat: merknad.value.trim(), gyldig_til: gyldig.value || plussDager(isoIdag(), 30) };
+    const alle = { kunde_id: valgt.id, linjer: l, notat: merknad.value.trim(), gyldig_til: gyldig.value || plussDager(isoIdag(), tilbudDager(tilbudFirma())) };
     if (!t) return lagreTilbud(null, alle, 0, { id: nyTilbudId });
     // Bare det som er endret.
     const endret = {};
@@ -365,7 +366,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
       for (const [k, verdi] of Object.entries(utfylt.tolket ?? {})) if (kf[k] && verdi) { kf[k].value = verdi; kf[k].dataset.auto = '1'; }
       sjekkTlf();
       visKjent();
-      visAdresse(tekst);
+      visAdresse(utfylt.tale ?? '');
     }
     sjekk.hidden = !tale.value.trim();
   }

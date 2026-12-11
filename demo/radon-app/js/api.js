@@ -8,8 +8,10 @@ import { oktMs, utloptGrunn as utloptGrunnFor } from './oktlogikk.js';
 // Fast import (ikke import() når det trengs): en side som er lastet, henter aldri flere moduler, så den aldri får en fil fra en
 // nyere versjon (jobb 1405).
 import { lastOppIDeler } from './tus.js';
+import { BASE_GAMMEL } from './baselogikk.js';
 
-const OKT_NOKKEL = 'ri-okt';
+// Lagernøkler har firmaets forstavelse (FIRMA.lager), så to firma på samme domene ikke deler innlogging (B7).
+const OKT_NOKKEL = `${FIRMA.lager}-okt`;
 export const MAKS_OKT_MS = oktMs(FIRMA.oktTimer);
 
 let okt = null; // { access_token, refresh_token, expires_at (s), start (ms), bruker, epost }
@@ -57,7 +59,7 @@ export function utloptGrunn(naa = Date.now()) { return utloptGrunnFor(okt, naa, 
 /** Den som er logget inn nå (start, konto-id, e-post) – uten tokens. Null uten økt. */
 export function oktInfo() { return okt ? { start: okt.start, bruker: okt.bruker, epost: okt.epost } : null; }
 
-async function raa(metode, sti, { kropp, token } = {}) {
+async function raa(metode, sti, { kropp, token, stille202 = false } = {}) {
   let r;
   try {
     r = await fetch(SERVER.url + sti, {
@@ -82,7 +84,7 @@ async function raa(metode, sti, { kropp, token } = {}) {
     const d = data && typeof data === 'object' ? data : {};
     let detaljer = d.details ?? null;
     if (typeof detaljer === 'string') { try { detaljer = JSON.parse(detaljer); } catch { /* tekst */ } }
-    if (d.code === 'PGRST202') for (const fn of utdatertLyttere) { try { fn(); } catch { /* */ } }
+    if (d.code === 'PGRST202' && !stille202) for (const fn of utdatertLyttere) { try { fn(); } catch { /* */ } }
     throw new ApiFeil(r.status, d.code ?? d.error_code ?? d.error ?? null,
       d.message ?? d.msg ?? d.error_description ?? `Serveren svarte ${r.status}`, detaljer);
   }
@@ -209,22 +211,38 @@ export function brukLagretOkt() {
 
 // ---------------------------------------------------------------- data
 
-async function kall(metode, sti, kropp) {
+async function kall(metode, sti, kropp, { stille202 = false } = {}) {
   let token = await gyldigToken();
   const gen = generasjon;
   try {
-    return await raa(metode, sti, { kropp, token });
+    return await raa(metode, sti, { kropp, token, stille202 });
   } catch (e) {
     if (e.status !== 401) throw e;
     try { await forny(); } catch (f) { if (fornyingNektet(f) && gen === generasjon) utlogget(); throw f; }
     if (!okt) throw new ApiFeil(401, 'ingen_okt', 'Ikke innlogget');
     token = okt.access_token;
-    try { return await raa(metode, sti, { kropp, token }); } catch (g) { if (g.status === 401 && gen === generasjon) utlogget(); throw g; }
+    try { return await raa(metode, sti, { kropp, token, stille202 }); } catch (g) { if (g.status === 401 && gen === generasjon) utlogget(); throw g; }
   }
 }
 
+// Basen er eldre enn nettsiden krever (jobb 1351): ingenting sendes til serveren (bare oppsettet og versjonen leses), så
+// et lagreforsøk stoppes her med en rolig melding i stedet for å treffe en base som ikke har det nettsiden venter.
+let baseSperre = false;
+const LOV_UNDER_SPERRE = new Set(['mitt_oppsett', 'base_versjon']);
+const sperret = () => new ApiFeil(503, 'base_gammel', BASE_GAMMEL);
+/** Settes av data.js etter versjonssjekken. */
+export function sperrBase(ja) { baseSperre = !!ja; }
+export const baseErSperret = () => baseSperre;
+
 /** Firmaets serverfunksjon: rpc('kunder') kaller FIRMA.rpc + 'kunder'. */
-export const rpc = (navn, param = {}) => kall('POST', `/rest/v1/rpc/${FIRMA.rpc}${navn}`, param);
+export const rpc = (navn, param = {}) => {
+  if (baseSperre && !LOV_UNDER_SPERRE.has(navn)) return Promise.reject(sperret());
+  return kall('POST', `/rest/v1/rpc/${FIRMA.rpc}${navn}`, param);
+};
+/** Siste migrering i basen (null/PGRST202 på en base eldre enn 0021 – da uten «Appen er utdatert»-linja). */
+export const baseVersjon = () => kall('POST', `/rest/v1/rpc/${FIRMA.rpc}base_versjon`, {}, { stille202: true });
+/** Startpakke-demoen (jobb 1374): finnes ikke funksjonen (firma med eget skjema, eldre base), er det bare ingen demo – ingen «Appen er utdatert». */
+export const demoStatus = (firma) => kall('POST', `/rest/v1/rpc/${FIRMA.rpc}demo`, { p_firma: firma }, { stille202: true });
 /** Uten innlogging (bare offentlige funksjoner, f.eks. <rpc>utseende). */
 export const rpcUtenInnlogging = (navn, param = {}) => raa('POST', `/rest/v1/rpc/${FIRMA.rpc}${navn}`, { kropp: param });
 
@@ -234,6 +252,7 @@ const BOTTE = FIRMA.botte;
 const filSti = (sti) => sti.split('/').map(encodeURIComponent).join('/');
 
 async function filKall(metode, sti, kropp) {
+  if (baseSperre && metode !== 'GET') throw sperret();
   const send = async (token) => {
     let r;
     try {
@@ -283,12 +302,14 @@ export async function hentFil(sti) { return (await filKall('GET', sti)).blob(); 
 
 /** Stort bilde (over 5 MB) i deler (TUS): tåler brudd og fortsetter der det stoppet. Gir { finnes } når fila alt lå der. */
 export async function lastOppIDelerTil(sti, bytes, type, vedFramdrift) {
+  if (baseSperre) throw sperret();
   return lastOppIDeler({ url: SERVER.url, apikey: SERVER.key, token: await gyldigToken(), botte: BOTTE, sti, bytes, type, vedFramdrift });
 }
 
 /** POST til firmaets serverfunksjon (Edge Function), f.eks. funksjon('grunnmur-tripletex', 'send', {…}). */
 export async function funksjon(navn, sti, kropp) {
   if (!/^[a-z0-9-]+$/.test(navn) || !/^[a-z]+$/.test(sti)) throw new ApiFeil(400, 'ugyldig', 'Ugyldig kall');
+  if (baseSperre) throw sperret();
   const token = await gyldigToken();
   let r;
   try {

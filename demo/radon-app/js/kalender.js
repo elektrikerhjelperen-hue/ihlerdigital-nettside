@@ -2,7 +2,7 @@
 // Viser bare dem jeg har innsyn i (serveren stenger resten med RLS). Godtatte tilbud foreslås øverst («Sett opp»).
 import { oppdaterGodtatt } from './godtatt.js';
 import { el, vis as melding, feiltekst, ikon, gjor } from './ui.js';
-import { typeIkon } from './typer.js';
+import { typeIkon, utforerNavn } from './typer.js';
 import { TYPER, TYPE_REKKE, dagStart, pluss, ukeStart, ukeTittel, dagTittel, datoKort, klokke, minutter, vedMin, avrund, plasser, sammeDag, isoDag, fraIsoDag, fraMin, DAG, MND } from './tid.js';
 import { erPlanlegger, kanPlanlegge, kanTilbud, personer as synlige, medlem, visningsnavn, hentAvtaler, farge, hentGodtatte } from './data.js';
 import { apneAvtale, lagreMedSjekk, settOppTilbud } from './avtaledialog.js';
@@ -94,7 +94,7 @@ function byggRamme() {
         el('button', { type: 'button', 'data-v': 'dag', tekst: 'Dag', onclick: () => byttVisning('dag') }),
         el('button', { type: 'button', 'data-v': 'uke', tekst: 'Uke', onclick: () => byttVisning('uke') })),
       skriv ? el('button', { type: 'button', klasse: 'knapp gul', id: 'ny-avtale', tekst: '+ Ny avtale', onclick: () => nyAvtale({}) }) : ''),
-    el('div', { klasse: 'mfilter', id: 'kal-filter', role: 'group', 'aria-label': 'Montør' }),
+    el('div', { klasse: 'mfilter', id: 'kal-filter', role: 'group', 'aria-label': utforerNavn() }),
     el('div', { klasse: 'kalboks', id: 'kal-boks' }));
   kobleDra(K.rot.querySelector('#kal-boks'));
 }

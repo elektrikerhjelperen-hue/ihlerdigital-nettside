@@ -1,14 +1,16 @@
 // Appen: innlogging, firma, meny og visningene. Ren JavaScript, ingen rammeverk.
 import { SERVER } from './config.js';
 import { FIRMA } from './firma.js';
-import { hentOkt, oktInfo, utloptGrunn, sendKode, bekreftKode, loggUtServer, vedUtlogget, ApiFeil, rpcUtenInnlogging, vedUtdatert, vedInnloggetAnnenFane, brukLagretOkt, forrigeBruker } from './api.js';
+import { rpc, hentOkt, oktInfo, utloptGrunn, sendKode, bekreftKode, erTestEpost, loggUtServer, vedUtlogget, ApiFeil, rpcUtenInnlogging, vedUtdatert, vedInnloggetAnnenFane, brukLagretOkt, forrigeBruker } from './api.js';
 import * as oppdatering from './oppdatering.js';
+import { BASE_GAMMEL } from './baselogikk.js';
 import { skjemaer as ulagredeSkjema } from './ulagret.js';
 import { varsel as oktVarsel, sammeBruker, LAAS_MAKS_MS } from './oktlogikk.js';
 import { brukTema, merke } from './tema.js';
+import { demoRoller, knappTekst, DEMO_KODE, DEMO_FEIL } from './demoinnlogging.js';
 import { regnskapDialog, visTilbakemelding } from './regnskap.js';
 import { claudeDialog, visForesporsel, claudePa, antallVenter, vedEndring as claudeVedEndring } from './claude.js';
-import { S, hentRegnskap, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanSkrive, kanTilbud, erLeder, erMontor, visningsnavn, medlem, settKonfliktVelger, rolleNavn } from './data.js';
+import { S, hentMaler, hentRegnskap, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanSkrive, kanTilbud, erLeder, erMontor, visningsnavn, medlem, settKonfliktVelger, rolleNavn } from './data.js';
 import { $, el, ikon, vis, feiltekst, gjor, bekreft, velgKonflikt } from './ui.js';
 import { oppdaterGodtatt, tegnGodtatt, nullstillGodtatt } from './godtatt.js';
 import * as kalender from './kalender.js';
@@ -18,6 +20,7 @@ import * as ansatte from './ansatte.js';
 import * as tilbud from './tilbud.js';
 import * as bil from './bil.js';
 import { startTilbake } from './tilbake.js';
+import * as demo from './demo.js';
 import * as maler from './maler.js';
 import * as oversikt from './oversikt.js';
 import * as avvik from './avvik.js';
@@ -50,6 +53,7 @@ let pollTimer = null;
 let oppsettTimer = null;
 
 // ---------------------------------------------------------------- tema
+const TEMA_NOKKEL = `${FIRMA.lager}-tema`;
 
 function settTema(t) {
   const mork = t === 'mork' || (t !== 'lys' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -58,7 +62,7 @@ function settTema(t) {
 }
 function byttTema() {
   const ny = document.documentElement.dataset.tema === 'mork' ? 'lys' : 'mork';
-  try { localStorage.setItem('ri-tema', ny); } catch { /* */ }
+  try { localStorage.setItem(TEMA_NOKKEL, ny); } catch { /* */ }
   settTema(ny);
 }
 
@@ -71,8 +75,12 @@ async function visStandardtema() {
     try { standardtema = await rpcUtenInnlogging('utseende'); } catch { standardtema = undefined; }
   }
   if ($('innlogging').hidden) return; // logget inn i mellomtiden: firmaets tema gjelder
-  const navn = brukTema(standardtema);
-  $('merke-inn').replaceChildren(...merke(standardtema));
+  // Uten standardtema i installasjonen (den delte testbasen): firmaets eget tema fra firma.json (bygget inn i js/firma.js).
+  // I demoen på testbasen deles <rpc>utseende av flere firma (ett tema i basen): firmaets eget tema fra bygget gjelder da først, så
+  // innloggingen viser dette firmaets logo og farge (jobb 1395).
+  const t = (demoRoller(FIRMA, SERVER).length ? FIRMA.tema ?? standardtema : standardtema ?? FIRMA.tema) ?? null;
+  const navn = brukTema(t);
+  $('merke-inn').replaceChildren(...merke(t));
   document.title = navn ?? FIRMA.navn;
 }
 function visInnlogging(melding = '') {
@@ -86,7 +94,31 @@ function visInnlogging(melding = '') {
   $('skjema-epost').hidden = false;
   $('skjema-kode').hidden = true;
   $('inn-feil').hidden = true;
+  visDemoknapper();
   $('epost').focus();
+}
+
+/** Demoen på testbasen (jobb 1395): én knapp per rolle under e-postfeltet. Utenfor demoen lages ingenting (ikke i DOM-en). */
+function visDemoknapper() {
+  $('demo-roller')?.remove();
+  const roller = demoRoller(FIRMA, SERVER);
+  if (!roller.length) return;
+  const boks = el('div', { id: 'demo-roller', klasse: 'demo-roller' }, el('p', { klasse: 'demo-ledetekst', tekst: 'Prøv demoen uten å skrive noe:' }),
+    ...roller.map((r) => el('button', { type: 'button', klasse: 'knapp lys', 'data-demo-epost': r.epost, tekst: knappTekst(r.navn), onclick: (ev) => loggInnSom(r.epost, ev.currentTarget) })));
+  $('inn-feil').after(boks); // under feilmeldingen: «trykk på en av knappene under» stemmer
+}
+async function loggInnSom(epost, knapp) {
+  const alle = [...document.querySelectorAll('#demo-roller button, #skjema-epost [type=submit]')];
+  for (const b of alle) b.disabled = true;
+  $('inn-feil').hidden = true;
+  try {
+    innEpost = epost;
+    await sendKode(epost);
+    if (laast) laast.verifiserer = true;
+    await bekreftKode(epost, DEMO_KODE);
+    if (laast) { await igjenInnlogget(); return; }
+    await start();
+  } catch (e) { innFeil(e); } finally { if (laast) laast.verifiserer = false; for (const b of alle) b.disabled = false; }
 }
 
 function innFeil(e) {
@@ -102,8 +134,10 @@ function kobleInnlogging() {
     $('inn-feil').hidden = true;
     try {
       innEpost = $('epost').value.trim().toLowerCase();
+      if (demoRoller(FIRMA, SERVER).length && !erTestEpost(innEpost)) throw new Error(DEMO_FEIL); // ekte adresse i demoen (jobb 1395)
       await sendKode(innEpost);
       $('skjema-epost').hidden = true;
+      $('demo-roller')?.remove();
       $('skjema-kode').hidden = false;
       $('kode').value = '';
       $('kode').focus();
@@ -131,7 +165,7 @@ async function slippUsendte(hva) {
   const n = antallUsendte();
   const lagringer = antallLagringer() + antallNotater();
   const skjema = ulagredeSkjema(); // skrevet i et skjema, ikke lagret (jobb 1405)
-  const naa = hva === 'Logge ut' ? 'Logger du ut nå' : 'Bytter du firma nå';
+  const naa = hva === 'Logge ut' ? 'Logger du ut nå' : hva === 'Slette kontoen' ? 'Sletter du kontoen nå' : 'Bytter du firma nå';
   if (skjema.length && !n && !lagringer) {
     return bekreft(`Noe er ikke lagret. ${hva} likevel?`, `${naa}, går det du har skrevet i ${skjema.map((s) => `«${s}»`).join(' og ')} tapt.`, hva, 'Avbryt', { fare: true });
   }
@@ -148,6 +182,17 @@ async function slippUsendte(hva) {
 }
 /** Logg ut-knappene: spør først hvis noe ikke er sendt. */
 async function loggUtKnapp() { if (await slippUsendte('Logge ut')) await loggUt('', { valgt: true }); }
+
+/** «Slett kontoen min» (Apple 5.1.1(v)): samme serverfunksjon for alle firma (<forstavelse>slett_min_konto). Eier av et firma stoppes av serveren (PT409).
+ * «Kontoen finnes ikke» = allerede slettet (svaret kan ha gått tapt) og regnes som slettet. */
+async function slettKonto() {
+  if (!await slippUsendte('Slette kontoen')) return;
+  if (!await bekreft('Slette kontoen din?', `Innloggingen ${S.oppsett?.epost ?? ''} slettes for godt. Firmaets kunder, avtaler og avvik blir hos firmaet, men uten navnet ditt. Logger du inn igjen med samme e-post, får du en ny, tom konto. Dette kan ikke angres.`, 'Slett kontoen', 'Avbryt', { fare: true })) return;
+  try { await rpc('slett_min_konto'); } catch (e) {
+    if (!(e instanceof ApiFeil && /Kontoen finnes ikke/.test(e.message))) { vis(feiltekst(e), { feil: true, ms: 12000 }); return; }
+  }
+  await loggUt('Kontoen er slettet.', { valgt: true });
+}
 
 /** valgt = brukeren trykket Logg ut (og har svart på spørsmålet om bilder). Ellers (401 utenfor appen): bildene som ikke er sendt,
  * blir liggende i minnet og sendes når samme bruker logger inn igjen (bildeko.settEier). */
@@ -172,6 +217,7 @@ function tomTilstand({ behold = false } = {}) {
   bil.settPa(false); // neste som logger inn på samme telefon starter i vanlig visning
   glemBilder(); glemMaler(); glemUtboks(); glemSjekklister(); if (!behold) glemBildeko();
   for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
+  demo.glem(); // startpakke-demoen og forhåndsvisningen (bare i minnet)
   nullstillGodtatt(); $('godtatt-linje')?.remove();
   for (const sek of document.querySelectorAll('main .visning')) sek.replaceChildren(); // ingen kundedata igjen i siden (heller ikke skjult)
   $('faner').replaceChildren(); $('meny-hvem').replaceChildren();
@@ -222,6 +268,7 @@ function laas(grunn) {
   sek.classList.add('laas');
   sek.hidden = false;
   $('testmerke').hidden = !SERVER.test;
+  $('demo-roller')?.remove(); // rolleknappene hører til forsiden, ikke til låsen (der er det samme bruker som skal inn igjen)
   $('ut-melding').textContent = grunn === 'tid' ? 'Logg inn igjen for å fortsette. Det du holder på med, ligger klart.'
     : 'Du er logget ut. Logg inn igjen for å fortsette – det du holder på med, ligger klart.';
   $('ut-melding').hidden = false;
@@ -324,12 +371,19 @@ function byggMeny() {
   $('faner').replaceChildren(...synlige.map(([n, v]) => knapp(n, v)));
   $('bunnmeny').replaceChildren(...synlige.map(([n, v]) => knapp(n, v)));
   $('bunnmeny').hidden = synlige.length < 2;
-  // Firmaets tema (farger, knapper, logo) fra firmaoppsettet; byttes når man bytter firma.
-  const navn = brukTema(S.firma.tema);
-  $('merke-topp').replaceChildren(...merke(S.firma.tema, { bakgrunn: 'mork', under: S.firma.firma_navn, underId: 'firmanavn' }));
+  // Firmaets tema (farger, knapper, logo) fra firmaoppsettet; byttes når man bytter firma. Startpakke-demoen (jobb 1374) kan vise
+  // utgavens navn eller «Slik blir det hos dere» i stedet (bare i minnet).
+  const tema = demo.tema(S.firma.tema);
+  const navn = brukTema(tema);
+  $('merke-topp').replaceChildren(...merke(tema, { bakgrunn: 'mork', under: demo.firmanavn(S.firma.firma_navn), underId: 'firmanavn' }));
+  demo.tegn();
   document.title = navn ?? FIRMA.navn;
   const meg = medlem(S.firma.medlem_id);
-  $('meny-hvem').textContent = `${visningsnavn(meg ?? { navn: S.firma.navn, epost: S.oppsett.epost })} · ${S.oppsett.epost}`;
+  // Navn og rolle først; adressen på én linje (med «…» når den er lang), hele adressen som tittel.
+  hentMaler().catch(() => {}); // henter malnavnene fra firmaoppsettet (Oversikt og Kunder bruker dem)
+  const hvemNavn = visningsnavn(meg ?? { navn: S.firma.navn, epost: S.oppsett.epost });
+  const hvemRolle = meg?.rolle ? rolleNavn(meg.rolle) : '';
+  $('meny-hvem').replaceChildren(el('b', { tekst: hvemRolle ? `${hvemNavn} · ${hvemRolle}` : hvemNavn }), el('span', { klasse: 'meny-epost', title: S.oppsett.epost, tekst: S.oppsett.epost }));
   const liste = S.oppsett.medlemskap;
   $('meny-maler').hidden = !VISNINGER.maler.synlig();
   $('meny-avvik').hidden = !kanSe('avvik');
@@ -364,6 +418,7 @@ function kobleMeny() {
   });
   document.addEventListener('click', (e) => { if (!$('meny').contains(e.target)) lukkMeny(); });
   $('logg-ut').addEventListener('click', () => { lukkMeny(); loggUtKnapp(); });
+  $('meny-slett-konto').addEventListener('click', () => { lukkMeny(); slettKonto(); });
   $('meny-bil').addEventListener('click', () => { lukkMeny(); bilModus(true); });
   const bk = document.getElementById('bil-knapp'); // fast Bil-knapp i toppen (mobil, de som har Min dag)
   if (bk) { bk.append(ikon('bil'), el('span', { tekst: 'Bil' })); bk.addEventListener('click', () => bilModus(true)); }
@@ -378,9 +433,10 @@ function kobleMeny() {
     lukkMeny();
     if (!await slippUsendte('Bytte firma')) { e.target.value = S.firma.firma_id; return; } // bildene hører til dette firmaet
     S.firma = S.oppsett.medlemskap.find((m) => m.firma_id === e.target.value) ?? S.firma;
+    demo.glem();
     for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
     glemBilder(); glemMaler(); glemUtboks(); glemSjekklister(); glemBildeko();
-    await gjor(async () => { await hentMedlemmer(); await hentRegnskap(); byggMeny(); aktiv = null; await visRute(); });
+    await gjor(async () => { await hentMedlemmer(); await hentRegnskap(); await demo.hent(); byggMeny(); aktiv = null; await visRute(); });
   });
 }
 
@@ -475,9 +531,12 @@ async function oppfrisk() {
 /** Tilgangen sjekkes igjen hvert minutt (fjernet ansatt / endret tilgang slår inn uten ny innlogging). */
 async function sjekkTilgang() {
   const for_ = JSON.stringify(S.firma);
+  const varGammel = S.baseGammel;
   try {
     await hentOppsett();
   } catch (e) { if (!(e instanceof ApiFeil && e.status === 0)) console.error(e); return; }
+  // Basen ble eldre enn nettsiden mens appen var åpen (jobb 1351): det som står, blir stående; lagring venter til den er oppdatert.
+  if (S.baseGammel) { if (!varGammel) vis(BASE_GAMMEL, { feil: true, ms: 15000 }); return; }
   // Fjernet eller ny rolle mens noe er åpent (jobb 1404, B6): dialogen blir stående med det som er skrevet, og en linje sier hva
   // som har skjedd. Lagre gir da en forståelig feil (data.js UtenFirma / «Du har ikke lov»), aldri en programfeil.
   const apen = [...document.querySelectorAll('dialog[open]')].filter((d) => !d.classList.contains('laas-dialog') && d.id !== 'dialog-konflikt' && d.id !== 'dialog-bekreft');
@@ -492,12 +551,21 @@ async function sjekkTilgang() {
     if (forFirma) visTilgangEndret(apen, 'Du er ikke lenger med i firmaet. Det du har skrevet, står til du lukker vinduet – kopier det om du trenger det.');
     return;
   }
+  if (demo.erDemo() && await demo.hent() && JSON.stringify(S.firma) === for_) byggMeny(); // den andre byttet utgave (navn, linja)
   if (JSON.stringify(S.firma) !== for_) {
     if (forFirma && forFirma.rolle !== S.firma.rolle) visTilgangEndret(apen, `Rollen din er endret til ${rolleNavn(S.firma.rolle)}. Det du har skrevet, står til du lukker vinduet.`);
     else if (forFirma && JSON.stringify(forFirma.niva) !== JSON.stringify(S.firma.niva)) visTilgangEndret(apen, 'Tilgangen din er endret. Det du har skrevet, står til du lukker vinduet.');
     // En åpen dialog lukkes ikke (det som er skrevet, skal stå); visningen bak tegnes på nytt.
     await hentMedlemmer(); await hentRegnskap(); byggMeny(); aktiv = null; await visRute();
   }
+}
+
+/** Basen er eldre enn nettsiden (jobb 1351): en rolig side i stedet for feil. «Prøv igjen» laster siden på nytt. */
+function visBaseGammel() {
+  $('topp').hidden = true; $('bunnmeny').hidden = true;
+  $('vis-ingen').replaceChildren(el('div', { klasse: 'kort midtboks', id: 'base-gammel' }, el('h1', { tekst: 'Systemet oppdateres' }), el('p', { tekst: BASE_GAMMEL }),
+    el('button', { type: 'button', klasse: 'knapp gul', tekst: 'Prøv igjen', onclick: () => location.reload() })));
+  visSeksjon('ingen');
 }
 
 /** Linje øverst i hver åpen dialog (og en melding) om at tilgangen er endret. */
@@ -527,6 +595,7 @@ async function start() {
     return;
   }
   $('testmerke-topp').hidden = !SERVER.test;
+  if (S.baseGammel) { visBaseGammel(); return; }
   settEier(S.oppsett.epost); // bilder fra før en automatisk utlogging: sendes bare hvis det er samme bruker
   if (!S.firma) {
     $('topp').hidden = true; $('bunnmeny').hidden = true;
@@ -536,6 +605,7 @@ async function start() {
   $('topp').hidden = false;
   await hentMedlemmer();
   await hentRegnskap();
+  await demo.hent(); // null for alle firma som ikke er en startpakke-demo
   visTilbakemelding(); // tilbake fra Tripletex-innloggingen (#regnskap=…)
   const claudeSpor = location.hash.startsWith('#claude-tilgang=') ? location.hash : null; // Claude ber om tilgang (jobb 1277): samtykket over startvisningen
   byggMeny();
@@ -554,11 +624,16 @@ function init() {
   // Samme bruker logget inn igjen i en annen fane mens denne var låst: åpne denne også, med det som sto.
   vedInnloggetAnnenFane((info) => { if (laast && !laast.verifiserer && sammeBruker(laast.bruker, info) && brukLagretOkt()) igjenInnlogget(); });
   let tema = null;
-  try { tema = localStorage.getItem('ri-tema'); } catch { /* */ }
+  try { tema = localStorage.getItem(TEMA_NOKKEL); } catch { /* */ }
   settTema(tema);
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { let t = null; try { t = localStorage.getItem('ri-tema'); } catch { /* */ } settTema(t); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { let t = null; try { t = localStorage.getItem(TEMA_NOKKEL); } catch { /* */ } settTema(t); });
   kobleInnlogging();
   kobleMeny();
+  demo.kobl({
+    // Etter bytte av utgave/rolle og nullstilling: oppsettet, kollegene og visningen på nytt – uten ny innlogging.
+    oppfrisk: async () => { await hentOppsett(); await hentMedlemmer(); await hentRegnskap(); for (const v of Object.values(VISNINGER)) v.modul.nullstill?.(); glemMaler(); byggMeny(); aktiv = null; await visRute(); },
+    tema: () => { if (S.firma) byggMeny(); },
+  });
   startTilbake(); // tilbake-knappen lukker øverste dialog / bil-steg, spør når noe er ulagret (jobb 1406)
   bil.vedVanlig(() => bilModus(false));
   mindag.vedBil(() => bilModus(true));

@@ -2,10 +2,11 @@
 // Bare tall per firma og avtale: ingen ansattnavn, ingen posisjon (overvåking av ansatte er ikke lov).
 // Nederst: «Last ned alle data» (zip med regneark, data.json og bildene), laget i nettleseren og aldri lagret på serveren.
 import { el, vis as melding, feiltekst, ikon, bekreft, gjor } from './ui.js';
-import { S, hentOversikt, hentOversiktListe, hentEksport, hentEksportLogg, erLeder } from './data.js';
+import { S, hentMaler, hentOversikt, hentOversiktListe, hentEksport, hentEksportLogg, erLeder } from './data.js';
 import { hentFil } from './api.js';
 import { TYPER, TYPE_REKKE, datoKort, klokke, MND_LANG } from './tid.js';
 import { typeIkon } from './typer.js';
+import { SLAG } from './sjekklogikk.js';
 import { periode, tekstfiler, bildeliste, zipNavn, GRENSE_STOR, GRENSE_MAKS, mb, eksportLoggTekst } from './eksportlogikk.js';
 import { lagZip } from './zip.js';
 import { tilbudTall, TILBUD_RADSTATUS } from './tilbudlogikk.js';
@@ -33,7 +34,7 @@ let nr = 0;
 async function last({ stille = false } = {}) {
   const mitt = ++nr;
   const p = P();
-  const data = await hentOversikt(p.fra, p.til);
+  const [data] = await Promise.all([hentOversikt(p.fra, p.til), hentMaler().catch(() => null)]); // malene gir navnet på sjekklisten
   if (mitt !== nr || !O.rot) return;
   const nokkel = JSON.stringify(data);
   if (stille && nokkel === O.nokkel) return;
@@ -101,9 +102,9 @@ function tegn() {
       tall(tt.sendt, 'Sendt', { del: 'tilbud', status: 'sendt', tittel: 'Tilbud sendt' }),
       tall(tt.apnet, 'Åpnet', { del: 'tilbud', status: 'apnet', tittel: 'Tilbud åpnet' }),
       tall(tt.akseptert, 'Godtatt', { del: 'tilbud', status: 'akseptert', tittel: 'Tilbud godtatt' }, 'gronn'))),
-    seksjon('Sluttkontroll', el('div', { klasse: 'fliser tre' },
-      tall(d.kontroller.utfylt, 'Utfylt', { del: 'kontroll', status: 'utfylt', tittel: 'Sluttkontroll utfylt' }, 'gronn'),
-      tall(d.kontroller.hoppet_over, 'Hoppet over', { del: 'kontroll', status: 'hoppet_over', tittel: 'Sluttkontroll hoppet over' }, d.kontroller.hoppet_over ? 'oransje' : ''))),
+    seksjon(SLAG.sluttkontroll.navn, el('div', { klasse: 'fliser tre' },
+      tall(d.kontroller.utfylt, 'Utfylt', { del: 'kontroll', status: 'utfylt', tittel: `${SLAG.sluttkontroll.navn} utfylt` }, 'gronn'),
+      tall(d.kontroller.hoppet_over, 'Hoppet over', { del: 'kontroll', status: 'hoppet_over', tittel: `${SLAG.sluttkontroll.navn} hoppet over` }, d.kontroller.hoppet_over ? 'oransje' : ''))),
     seksjon('Avvik', el('div', { klasse: 'fliser tre' },
       tall(d.avvik.apne, 'Åpne nå', { del: 'avvik' }, d.avvik.apne ? 'rod' : ''),
       tall(d.avvik.meldt, 'Meldt', { del: 'avvik' }))),

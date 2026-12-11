@@ -42,7 +42,7 @@ export async function ferdigKnappTrykket(a) {
       (e) => {
         ferdigKo.delete(a.id); meldId(a.id, 'feil');
         if (e?.avbrutt) return;
-        melding(e?.kode === 'PT428' ? `${a.kunde_navn ?? 'Jobben'}: sluttkontrollen må fylles ut først. Trykk «Ferdig» igjen.` : feiltekst(e), { feil: true });
+        melding(e?.kode === 'PT428' ? `${a.kunde_navn ?? 'Jobben'}: ${SLAG.sluttkontroll.navn.toLowerCase()} må fylles ut først. Trykk «Ferdig» igjen.` : feiltekst(e), { feil: true });
       });
     return false;
   }
@@ -78,7 +78,7 @@ const meld = (o, hva) => meldId(o.a.id, hva);
 /** «Ferdig» (befaring, måling …) som venter på nett: avtale-id → ferdig (true) / ikke ferdig (false). Bare i minnet. */
 const ferdigKo = new Map();
 
-const listeNavn = (slag) => (slag === 'sluttkontroll' ? 'Sluttkontrollen' : 'Sjekklisten');
+const listeNavn = (slag) => (SLAG[slag] ? `«${SLAG[slag].navn}»` : 'Sjekklisten');
 
 /** Tekst på jobbkortet når noe på avtalen venter på nett, ellers ''. */
 export function sjekkVenterTekst(avtaleId) {
@@ -204,7 +204,7 @@ async function fullforEn(o, begrunnelse) {
     await lagreNa(o);
     const rad = await lagreMedNett(() => fullforSjekkliste(o.a.id, o.slag, begrunnelse), { vedVent: vedVent(o) });
     o.liste = rad; o.fullfor = null; o.ferdigRad = rad;
-    melding(begrunnelse != null ? 'Ferdig! Begrunnelsen er lagret.' : o.slag === 'sluttkontroll' ? 'Ferdig! Sluttkontrollen er lagret.' : 'Sjekklisten er fullført.');
+    melding(begrunnelse != null ? 'Ferdig! Begrunnelsen er lagret.' : o.slag === 'sluttkontroll' ? `Ferdig! «${SLAG.sluttkontroll.navn}» er lagret.` : 'Sjekklisten er fullført.');
     settTilstand(o, 'lagret');
     meld(o, 'fullfort');
     ryddOkt(o);
@@ -520,7 +520,7 @@ const slagNavnFil = (slag) => (slag === 'befaring' ? 'befaring' : 'sluttkontroll
 export function sjekklisteBoks(kundeId, avtaler, vedEndring) {
   if (!kanSe('sjekkliste')) return '';
   const innhold = el('div', { klasse: 'avtliste' });
-  const boks = el('section', { klasse: 'sjekklisteboks' }, el('h3', { tekst: 'Sluttkontroller og sjekklister' }), innhold);
+  const boks = el('section', { klasse: 'sjekklisteboks' }, el('h3', { tekst: 'Sjekklister' }), innhold);
   const oppdater = async () => {
     let rader;
     try { rader = await hentSjekklister({ kunde: kundeId }); } catch (e) { innhold.replaceChildren(el('p', { klasse: 'muted', tekst: feiltekst(e) })); return; }

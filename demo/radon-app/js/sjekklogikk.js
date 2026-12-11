@@ -4,10 +4,17 @@ import { brukEndringer, flettKonflikt, klone } from './flett.js';
 import { TYPER } from './typer.js';
 
 // Sjekklistene. Hvilken type som har hvilken liste, står på typen i firmaoppsettet (TYPER[t].sjekkliste).
+// Navnet på malen står i firmaoppsettet (skjemamal.navn, f.eks. «Overlevering»); hentMaler legger det inn her (settSlagNavn).
+const FIRMANAVN = {};
 export const SLAG = {
-  sluttkontroll: { navn: 'Sluttkontroll' },
-  befaring: { navn: 'Befaringssjekkliste' },
+  sluttkontroll: { get navn() { return FIRMANAVN.sluttkontroll || 'Sluttkontroll'; } },
+  befaring: { get navn() { return FIRMANAVN.befaring || 'Befaringssjekkliste'; } },
 };
+/** Navn fra firmaets maler (rader med slag og navn); tomme navn og ukjente slag hoppes over. */
+export function settSlagNavn(maler) {
+  for (const k of Object.keys(FIRMANAVN)) delete FIRMANAVN[k];
+  for (const m of maler ?? []) if (m?.slag && SLAG[m.slag] && String(m.navn ?? '').trim()) FIRMANAVN[m.slag] = String(m.navn).trim();
+}
 export const MIN_BEGRUNNELSE = 10;
 
 /** Hvilken sjekkliste hører til avtaletypen (når malen er på)? */

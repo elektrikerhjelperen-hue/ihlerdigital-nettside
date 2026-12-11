@@ -80,8 +80,8 @@ function rad(m) {
       el('b', {}, visningsnavn(m),
         m.eier ? el('span', { klasse: 'status eier', tekst: 'Eier' }) : '',
         m.status === 'invitert' ? el('span', { klasse: 'status invitert', tekst: 'Invitert' }) : ''),
-      el('span', { klasse: 'muted liten', tekst: m.epost }),
-      el('span', { klasse: 'tilgang', 'data-tilgang': '' }, ...merker.map((t) => el('span', { tekst: t })))),
+      el('span', { klasse: 'tilgang', 'data-tilgang': '' }, ...merker.map((t) => el('span', { tekst: t }))),
+      el('span', { klasse: 'muted liten epostlinje', title: m.epost, tekst: m.epost })),
     fjernet
       ? el('button', { type: 'button', klasse: 'knapp lys inviter-igjen', tekst: 'Inviter igjen', onclick: () => inviterDialog(m) })
       : el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Endre', 'data-endre': m.epost, onclick: () => endreDialog(m) }));

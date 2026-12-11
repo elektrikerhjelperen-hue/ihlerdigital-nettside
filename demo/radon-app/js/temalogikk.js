@@ -4,6 +4,10 @@ import { FIRMA } from './firma.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const LOGO = /^firma\/[a-z0-9-]{1,40}\/[a-z0-9-]{1,40}\.(png|svg)$/;
+// «Slik blir det hos dere» (jobb 1374): logoen kunden valgte, bare i minnet (URL.createObjectURL). Aldri fra basen (gyldig_tema).
+const BLOB = /^blob:[^\s"'<>()]{1,200}$/;
+const SKRIFT = /^[A-Za-z0-9][A-Za-z0-9 ]{0,39}$/;
+const SYS = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
 /** Bil-modus og mørk topp bruker denne når firmafargen er for mørk mot sort (høy kontrast før alt). */
 export const RESERVE_GUL = FIRMA.reserveHoved; // firmaets hovedfarge (web/js/firma.js)
 
@@ -66,12 +70,21 @@ export function temaVariabler(t) {
   const morkHoved = farge('mork_hoved');
   if (morkHoved && kontrast(morkHoved, '#111111') >= 7) vars['--paa-sort'] = morkHoved;
   if (typeof tema.radius === 'string' && /^([0-9]|1[0-9]|2[0-8])$/.test(tema.radius)) vars['--tema-r'] = `${tema.radius}px`;
+  // Jobb 1374: knapper/felt, skrift, toppen og linjene. Skriften er et navn (filene følger firmaets nettside, firma.json skriftfiler).
+  if (typeof tema.radius_felt === 'string' && /^([0-9]|1[0-9]|2[0-8])$/.test(tema.radius_felt)) vars['--tema-r-felt'] = `${tema.radius_felt}px`;
+  if (typeof tema.skrift === 'string' && SKRIFT.test(tema.skrift)) vars['--tema-skrift'] = `"${tema.skrift}",${SYS}`;
+  if (typeof tema.skrift_overskrift === 'string' && SKRIFT.test(tema.skrift_overskrift)) vars['--tema-skrift-overskrift'] = `"${tema.skrift_overskrift}","Arial Narrow",${SYS}`;
+  const topp = farge('topp');
+  if (topp && kontrast(topp, '#FFFFFF') >= 7) vars['--tema-topp'] = topp; // hvit tekst og menyen står på toppen
+  const linje = farge('linje'); if (linje) vars['--tema-linje'] = linje;
+  const morkLinje = farge('mork_linje'); if (morkLinje) vars['--tema-mork-linje'] = morkLinje;
   const data = {
     knapp: tema.knapp === 'avrundet' ? 'avrundet' : (tema.knapp === 'pille' ? 'pille' : ''),
     overskrift: tema.overskrift === 'serif' ? 'serif' : '',
   };
   const navn = typeof tema.navn === 'string' && /^[^<>]{1,40}$/.test(tema.navn) ? tema.navn : null;
-  const logo = typeof tema.logo === 'string' && LOGO.test(tema.logo) ? tema.logo : null;
-  const logoMork = typeof tema.logo_mork === 'string' && LOGO.test(tema.logo_mork) ? tema.logo_mork : logo;
+  const gyldigLogo = (v) => typeof v === 'string' && (LOGO.test(v) || BLOB.test(v));
+  const logo = gyldigLogo(tema.logo) ? tema.logo : null;
+  const logoMork = gyldigLogo(tema.logo_mork) ? tema.logo_mork : logo;
   return { vars, data, navn, logo, logoMork };
 }

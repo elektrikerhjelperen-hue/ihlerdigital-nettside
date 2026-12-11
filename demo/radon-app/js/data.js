@@ -1,13 +1,17 @@
 // Data fra serveren (firmaets funksjoner i public, FIRMA.rpc + navn; tabellene i firmaets skjema). Bare i minnet.
-import { rpc, ApiFeil, lastOppFil, lastOppIDelerTil, funksjon } from './api.js';
+import { rpc, ApiFeil, lastOppFil, lastOppIDelerTil, funksjon, baseVersjon, sperrBase } from './api.js';
+import { KREVER_MIGRERING } from './basekrav.js';
+import { baseForGammel } from './baselogikk.js';
 import { klargjor, DEL_GRENSE } from './bildefil.js';
 import { FIRMA } from './firma.js';
 import { brukEndringer, flettFelt, brukValg, sammeSomServer, hentSti } from './flett.js';
 import { medDatoer } from './tid.js';
-import { settTyper } from './typer.js';
+import { settTyper, settRoller } from './typer.js';
+import { settSlagNavn } from './sjekklogikk.js';
 
 export const S = {
   oppsett: null, // svaret fra <rpc>mitt_oppsett
+  baseGammel: false, // basen mangler migreringen nettsiden krever (jobb 1351)
   // medlemskapet som er valgt: { firma_id, firma_navn, medlem_id, navn, rolle, kalender (= ser alle), ser, leder, eier,
   //   niva: { del: 0 av | 1 se | 2 endre } (regnet ut på serveren), oppsett: { moduler, roller, typer } }
   firma: null,
@@ -120,12 +124,31 @@ export const kanPlanlegge = (id) => erPlanlegger() && ser(id);
 
 // ---------------------------------------------------------------- oppsett og firma
 
+/**
+ * Har basen migreringen nettsiden krever (js/basekrav.js)? Nei (eller funksjonen finnes ikke ennå) → S.baseGammel og sperre
+ * i api.js: ingenting lagres, og appen viser «Systemet oppdateres – prøv igjen om litt» (jobb 1351).
+ */
+export async function sjekkBase() {
+  let har = null;
+  if (KREVER_MIGRERING) {
+    try { har = await baseVersjon(); } catch (e) {
+      // Bare «funksjonen finnes ikke» betyr at basen er eldre. Andre feil (nett, 500 …) gir ingen sperre: mitt_oppsett avgjør.
+      if (!(e instanceof ApiFeil && (e.kode === 'PGRST202' || e.kode === '42883'))) { S.baseGammel = false; sperrBase(false); return false; }
+    }
+  }
+  S.baseGammel = baseForGammel(KREVER_MIGRERING, har);
+  sperrBase(S.baseGammel);
+  return S.baseGammel;
+}
+
 export async function hentOppsett() {
+  if (await sjekkBase()) return S.oppsett; // basen er eldre enn nettsiden: ikke noe mer før den er oppdatert
   S.oppsett = await rpc('mitt_oppsett');
   const liste = S.oppsett.medlemskap ?? [];
   const valgt = liste.find((m) => m.firma_id === S.firma?.firma_id) ?? liste[0] ?? null;
   S.firma = valgt;
   settTyper(valgt?.oppsett?.typer ?? []);
+  settRoller(valgt?.oppsett?.roller ?? []);
   return S.oppsett;
 }
 
@@ -387,6 +410,8 @@ export async function hentMaler({ fersk = false } = {}) {
   if (fersk || !maler || Date.now() - malerTid > 300_000 || maler.firma !== F()) {
     maler = { firma: F(), ...(await rpc('sjekkmaler', { p_firma: F() })) };
     malerTid = Date.now();
+    // Malenes navn fra firmaoppsettet («Overlevering» …); feiler det, brukes standardnavnene.
+    try { settSlagNavn(await hentSkjemamaler()); } catch { settSlagNavn([]); }
   }
   return maler;
 }
@@ -533,18 +558,54 @@ export const skjulFoto = (id) => rpc('skjul_foto', { p_firma: F(), p_id: id });
 
 // ---------------------------------------------------------------- skjema (G4): maler, utfylling, levert, godkjent
 export const hentSkjemamaler = ({ alle = false } = {}) => rpc('skjemamaler', { p_firma: F(), p_alle: alle });
-export const lagreSkjemamal = (gammel, felt) => rpc('lagre_skjemamal', { p_firma: F(), p_id: gammel?.id ?? crypto.randomUUID(), p_felt: felt, p_versjon: gammel?.versjon ?? null });
+/**
+ * Skjemamal (jobb 1500). { id } = fast id for en ny mal: samme id ved nytt trykk (aldri to like maler om svaret ble borte).
+ * 409 (en annen har endret malen): hent fersk og flett per punkt/felt, navnet endret av begge gir spørsmål.
+ */
+export async function lagreSkjemamal(gammel, felt, { id = null, forsok = 0 } = {}) {
+  try {
+    return await rpc('lagre_skjemamal', { p_firma: F(), p_id: gammel?.id ?? id ?? crypto.randomUUID(), p_felt: felt, p_versjon: gammel?.versjon ?? null });
+  } catch (e) {
+    if (e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') {
+      if (!gammel) {
+        // Ny mal med fast id: finnes den alt, kom forrige forsøk fram (bare svaret ble borte).
+        const fins = id ? (await hentSkjemamaler({ alle: true }).catch(() => [])).find((m) => m.id === id) : null;
+        if (fins) return fins;
+        throw e;
+      }
+      if (forsok < 3) {
+        const fersk = (await hentSkjemamaler({ alle: true })).find((m) => m.id === gammel.id);
+        if (!fersk) throw await forklar(new ApiFeil(409, 'P0002', 'fant ikke skjemaet'));
+        const ut = await flettMedSporsmal('skjemamal', gammel.id, gammel, felt, fersk, { tekst: ['navn'], lister: MALLISTER, maks: { navn: 60 } });
+        return ut ? lagreSkjemamal(fersk, ut, { forsok: forsok + 1 }) : fersk;
+      }
+    }
+    throw await forklar(e);
+  }
+}
 export const hentSkjemaer = ({ avtale = null, kunde = null, status = null }) => rpc('skjemaer', { p_firma: F(), p_avtale: avtale, p_kunde: kunde, p_status: status });
 export const hentSkjema = (id) => rpc('skjema', { p_firma: F(), p_id: id });
-export const nyttSkjema = (avtale, mal) => rpc('nytt_skjema', { p_firma: F(), p_id: crypto.randomUUID(), p_avtale: avtale, p_mal: mal });
+/** { id } = fast id (samme id ved nytt trykk: serveren gir da det samme skjemaet, aldri to – jobb 1500). */
+export const nyttSkjema = (avtale, mal, { id = crypto.randomUUID() } = {}) => rpc('nytt_skjema', { p_firma: F(), p_id: id, p_avtale: avtale, p_mal: mal });
 /** Lagrer svarene (bare nøklene som sendes). Endret av en annen samtidig: hent fersk og send de samme endringene igjen. */
-export async function lagreSkjema(s, felt) {
+export async function lagreSkjema(s, felt, forsok = 0) {
   try {
     return await rpc('lagre_skjema', { p_firma: F(), p_id: s.id, p_felt: felt, p_versjon: s.versjon });
   } catch (e) {
-    if (e?.kode !== 'PT409') throw e;
+    if (!(e instanceof ApiFeil) || e.kode !== 'PT409' || e.message !== 'versjon' || forsok >= 3) throw await forklar(e, ['skjema', s.id]);
     const fersk = await hentSkjema(s.id);
-    return rpc('lagre_skjema', { p_firma: F(), p_id: s.id, p_felt: felt, p_versjon: fersk.versjon });
+    if (!fersk) throw await forklar(new ApiFeil(409, 'P0002', 'fant ikke skjemaet'), ['skjema', s.id]);
+    // Svar og verdier flettes per nøkkel (hver sin avkrysning/verdi står); samme verdi eller merknad endret ulikt av begge: spørsmål (jobb 1500).
+    const flatt = {}; const tekstStier = ['notat'];
+    for (const [k, v] of Object.entries(felt)) {
+      if (k === 'svar' || k === 'verdier') for (const [n, x] of Object.entries(v)) { flatt[`${k}.${n}`] = x; if (k === 'verdier') tekstStier.push(`${k}.${n}`); }
+      else flatt[k] = v;
+    }
+    const f = await flettMedSporsmal('skjema', s.id, s, flatt, fersk, { tekst: tekstStier, maks: { notat: 2000 } });
+    if (!f) return fersk;
+    const ut = {};
+    for (const [sti, v] of Object.entries(f)) { const [a, b] = sti.split('.'); if (b === undefined) ut[a] = v; else (ut[a] ??= {})[b] = v; }
+    return lagreSkjema(fersk, ut, forsok + 1);
   }
 }
 export const leverSkjema = (id) => rpc('lever_skjema', { p_firma: F(), p_id: id });

@@ -15,7 +15,7 @@ export function arkData(t, { firmaNavn, lenke, kontakt } = {}) {
     kunde_navn: t.kunde_navn, kunde_adresse: t.kunde_adresse, kunde_postnr: t.kunde_postnr, kunde_poststed: t.kunde_poststed,
     kunde_telefon: t.kunde_telefon, kunde_epost: t.kunde_epost,
     linjer: t.linjer ?? [], sum_ore: t.sum_ore ?? 0, notat: t.notat ?? '', vilkar: t.vilkar ?? '', lenke: lenke ?? null,
-    status: t.status ?? null, akseptert_tid: t.akseptert_tid ?? null, firma_kontakt: t.firma_kontakt ?? kontakt ?? {},
+    status: t.status ?? null, akseptert_tid: t.akseptert_tid ?? null, trukket_tid: t.trukket_tid ?? null, firma_kontakt: t.firma_kontakt ?? kontakt ?? {},
   };
 }
 

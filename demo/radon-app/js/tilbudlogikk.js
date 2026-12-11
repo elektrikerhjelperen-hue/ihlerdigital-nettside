@@ -17,6 +17,10 @@ export const mvaAv = (oreInklMva) => Math.round(oreInklMva / 5);
 export const sumLinjer = (linjer) => linjer.reduce((s, l) => s + l.antall * l.pris_ore, 0);
 
 export const isoIdag = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Hvor mange dager et nytt tilbud gjelder: firmaets tilbud.gyldig_dager (FIRMA.tilbudDager), ellers 30. */
+export const tilbudDager = (firma) => (Number.isInteger(firma?.tilbudDager) && firma.tilbudDager >= 1 && firma.tilbudDager <= 365 ? firma.tilbudDager : 30);
+/** Forslag til merknaden på et nytt tilbud: firmaets tilbud.tekst (FIRMA.tilbudTekst), ellers tom. */
+export const tilbudTekstForslag = (firma) => (typeof firma?.tilbudTekst === 'string' ? firma.tilbudTekst : '');
 export const plussDager = (iso, n) => {
   const [y, m, d] = iso.split('-').map(Number);
   return isoIdag(new Date(y, m - 1, d + n));

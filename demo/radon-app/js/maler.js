@@ -43,6 +43,7 @@ function skjemaKort(grunnlag) {
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
   const punktListe = el('div', { klasse: 'malliste' });
   const feltListe = el('div', { klasse: 'malliste' });
+  const malId = crypto.randomUUID(); // fast id for en ny mal: nytt trykk på Lagre gir ikke to (jobb 1500)
   const kort = el('form', { klasse: `kort malkort${grunnlag?.skjult ? ' skjult-mal' : ''}`, 'data-skjemamal': grunnlag?.id ?? 'ny', novalidate: true });
   const tegnPunkter = () => { punktListe.replaceChildren(...mal.punkter.map((p, i) => el('div', { klasse: 'malrad' },
     el('textarea', { verdi: p.tekst, rows: 1, maxlength: 200, 'aria-label': `Spørsmål ${i + 1}`, 'data-malpunkt': i, oninput: (e) => { e.target.value = e.target.value.replace(/\n/g, ' '); p.tekst = e.target.value; autoHoyde(e.target); } }),
@@ -61,7 +62,7 @@ function skjemaKort(grunnlag) {
   const navn = el('input', { verdi: mal.navn, maxlength: 60, id: `sm-navn-${grunnlag?.id ?? 'ny'}`, 'data-skjemanavn': '', placeholder: 'F.eks. Kontroll av anlegg', oninput: (e) => { mal.navn = e.target.value; } });
   const aktiv = el('input', { type: 'checkbox', id: `sm-aktiv-${grunnlag?.id ?? 'ny'}`, checked: mal.aktiv !== false, onchange: (e) => { mal.aktiv = e.target.checked; } });
   const lagre = async (felt, melding_) => {
-    const ny = await lagreSkjemamal(grunnlag, felt);
+    const ny = await lagreSkjemamal(grunnlag, felt, { id: malId });
     melding(melding_);
     if (grunnlag) Object.assign(grunnlag, ny);
     await vis(M.rot);
@@ -148,7 +149,7 @@ function malKort(slag, grunnlag) {
 
   kort.append(
     el('h2', { tekst: SLAG[slag].navn }),
-    el('p', { klasse: 'muted liten', tekst: slag === 'sluttkontroll' ? 'Fylles ut før en montering meldes ferdig.' : 'På befaringer, når den er slått på.' }),
+    el('p', { klasse: 'muted liten', tekst: slag === 'sluttkontroll' ? 'Fylles ut før jobben meldes ferdig.' : 'På befaringer, når den er slått på.' }),
     slag === 'befaring' ? el('label', { klasse: 'sjekkpunkt', for: `mal-aktiv-${slag}` }, aktiv, el('span', { tekst: 'Bruk befaringssjekkliste' })) : '',
     el('h3', { tekst: 'Punkter' }), punktListe,
     el('button', {

@@ -1,5 +1,6 @@
 // Liten PDF-lager uten tredjepartsbibliotek: A4, Helvetica (WinAnsi, så æøå virker), tekst, streker og felt.
 // Brukes til tilbudet (forhåndsvisning/nedlasting i appen og på kundens side). Ren funksjon – testet i test/pdf.test.mjs.
+import { utforerNavn } from './typer.js';
 import { kr, mvaAv, datoNorsk, kontaktLinjer } from './tilbudlogikk.js';
 
 const A4 = [595.28, 841.89];
@@ -12,7 +13,7 @@ const B = {
   a: 556, b: 556, c: 500, d: 556, e: 556, f: 278, g: 556, h: 556, i: 222, j: 222, k: 500, l: 222, m: 833, n: 556, o: 556, p: 556, q: 556, r: 333, s: 500,
   t: 278, u: 556, v: 500, w: 722, x: 500, y: 500, z: 500,
   'æ': 889, 'ø': 611, 'å': 556, 'Æ': 1000, 'Ø': 778, 'Å': 667, 'é': 556, 'ö': 556, 'ä': 556, 'ü': 556, 'Ö': 778, 'Ä': 667, 'Ü': 722,
-  ' ': 278, '–': 556, '—': 1000, '«': 556, '»': 556, '·': 278, '×': 584, '−': 584, '’': 222, '…': 1000, '•': 350,
+  ' ': 278, '–': 556, '—': 1000, '«': 556, '»': 556, '·': 278, '×': 584, '−': 584, '’': 222, '…': 1000, '•': 350, 'Ω': 768, '≥': 549, '≤': 549,
 };
 const FET = { a: 556, c: 556, f: 333, i: 278, j: 278, k: 556, l: 278, r: 389, s: 556, t: 333, v: 556, x: 556, y: 556, z: 500, 'ø': 611, 'æ': 889, ':': 333, ';': 333 };
 
@@ -34,6 +35,23 @@ function winAnsi(tekst) {
     ut += ch === '(' || ch === ')' || ch === '\\' ? `\\${ch}` : ch;
   }
   return ut;
+}
+
+// Tegn som Helvetica/WinAnsi ikke har: Symbol-skriften (en av PDF-ens 14 standardskrifter, i alle lesere) med sin egen kode.
+const SYMBOL = { 'Ω': 0x57, '≥': 0xb3, '≤': 0xa3 };
+/** Tekst som biter [skrift, PDF-tekst]: vanlig skrift, med Symbol (F3) for Ω ≥ ≤. */
+function tekstBiter(tekst, f1) {
+  const ut = [];
+  let rest = String(tekst);
+  while (rest) {
+    const m = /[Ω≥≤]+/.exec(rest);
+    const for_ = m ? rest.slice(0, m.index) : rest;
+    if (for_) ut.push([f1, winAnsi(for_)]);
+    if (!m) break;
+    ut.push(['F3', [...m[0]].map((c) => `\\${SYMBOL[c].toString(8)}`).join('')]);
+    rest = rest.slice(m.index + m[0].length);
+  }
+  return ut.length ? ut : [[f1, '']];
 }
 
 /** Bryter tekst i linjer som får plass i `maks` punkter. */
@@ -65,8 +83,9 @@ export class Pdf {
   }
   tekst(x, y, s, { str = 10, fet = false, hoyre = false, farge = null } = {}) {
     const xx = hoyre ? x - bredde(s, str, fet) : x;
+    const biter = tekstBiter(s, fet ? 'F2' : 'F1');
     const f = farge ? `${farge.map(tall).join(' ')} rg ` : '';
-    this.ops.push(`BT ${f}/${fet ? 'F2' : 'F1'} ${tall(str)} Tf ${tall(xx)} ${tall(A4[1] - y)} Td (${winAnsi(s)}) Tj ET${farge ? ' 0 0 0 rg' : ''}`);
+    this.ops.push(`BT ${f}${biter.map(([fo, t], i) => `${i ? '' : `/${fo} ${tall(str)} Tf ${tall(xx)} ${tall(A4[1] - y)} Td `}${i ? `/${fo} ${tall(str)} Tf ` : ''}(${t}) Tj`).join(' ')} ET${farge ? ' 0 0 0 rg' : ''}`);
     return this;
   }
   strek(x1, y1, x2, y2, { tykk = 0.6, farge = [0.8, 0.8, 0.8] } = {}) {
@@ -83,20 +102,21 @@ export class Pdf {
     const nr = (i) => i + 1;
     // 1 katalog, 2 sider, 3 F1, 4 F2, så bildene, så side + innhold per side.
     obj.push('<< /Type /Catalog /Pages 2 0 R >>');
-    const forste = 5 + this.bilder.length;
+    const forste = 6 + this.bilder.length;
     const sideNr = this.sider.map((_, i) => forste + i * 2);
     obj.push(`<< /Type /Pages /Kids [${sideNr.map((n) => `${n} 0 R`).join(' ')}] /Count ${this.sider.length} >>`);
     obj.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     obj.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    obj.push('<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>');
     for (const b of this.bilder) {
       let bin = '';
       for (let i = 0; i < b.data.length; i++) bin += String.fromCharCode(b.data[i]);
       obj.push(`<< /Type /XObject /Subtype /Image /Width ${b.bredde} /Height ${b.hoyde} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bin.length} >>\nstream\n${bin}\nendstream`);
     }
-    const xobj = this.bilder.length ? ` /XObject << ${this.bilder.map((_, i) => `/Im${i + 1} ${5 + i} 0 R`).join(' ')} >>` : '';
+    const xobj = this.bilder.length ? ` /XObject << ${this.bilder.map((_, i) => `/Im${i + 1} ${6 + i} 0 R`).join(' ')} >>` : '';
     for (const ops of this.sider) {
       const innhold = ops.join('\n');
-      obj.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4[0]} ${A4[1]}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xobj} >> /Contents ${obj.length + 2} 0 R >>`);
+      obj.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4[0]} ${A4[1]}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>${xobj} >> /Contents ${obj.length + 2} 0 R >>`);
       obj.push(`<< /Length ${innhold.length} >>\nstream\n${innhold}\nendstream`);
     }
     let ut = '%PDF-1.4\n%âãÏÓ\n';
@@ -168,7 +188,7 @@ function sidetopp(pdf, V, H, { farge, logo, navn, tittel }) {
 /**
  * Tilbudet som PDF. utseende = { hoved: '#rrggbb' (stripa øverst), logo: { data, bredde, hoyde } (JPEG) } fra firmatemaet. t = { firma_navn, nummer, dato (iso), gyldig_til, kunde_navn, kunde_adresse, kunde_postnr, kunde_poststed,
  * kunde_telefon, kunde_epost, linjer [{ navn, beskrivelse, antall, pris_ore }], sum_ore, notat, vilkar, lenke, status, akseptert_tid,
- * firma_kontakt }. Godtatt = «Godtatt <dato>» i stedet for lenken; trukket = ingen lenke.
+ * trukket_tid, firma_kontakt }. Godtatt = «Godtatt <dato>» i stedet for lenken; trukket = ingen lenke.
  */
 export function tilbudPdf(t, utseende = {}) {
   const pdf = new Pdf();
@@ -182,6 +202,11 @@ export function tilbudPdf(t, utseende = {}) {
     if (!forste) return;
     pdf.tekst(H, 70, `Dato: ${datoNorsk(t.dato)}`, { str: 10, hoyre: true, farge: gra });
     pdf.tekst(H, 84, `Gyldig til: ${datoNorsk(t.gyldig_til)}`, { str: 10, hoyre: true, farge: gra });
+    // Trukket (jobb 1500): tilbudet er ikke lenger gyldig, og PDF-en skal si det øverst.
+    if (t.status === 'trukket') {
+      const dato = t.trukket_tid ? ` ${datoNorsk(new Date(t.trukket_tid).toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' }))}` : '';
+      pdf.tekst(H, 102, `TRUKKET${dato}`, { str: 12, fet: true, hoyre: true, farge: [0.72, 0.11, 0.11] });
+    }
     y = 112;
     pdf.tekst(V, y, 'Til', { str: 9, farge: gra }); y += 15;
     pdf.tekst(V, y, t.kunde_navn ?? '', { str: 12, fet: true }); y += 15;
@@ -275,7 +300,7 @@ export function sjekklistePdf(d, utseende = {}) {
     pdf.tekst(V, y, d.kunde_navn ?? '', { str: 12, fet: true }); y += 15;
     for (const l of [d.kunde_adresse, [d.kunde_postnr, d.kunde_poststed].filter(Boolean).join(' ')].filter(Boolean)) { pdf.tekst(V, y, l, { str: 10 }); y += 13; }
     y += 8;
-    pdf.tekst(V, y, `Montør: ${d.montor || '–'}`, { str: 10 }); y += 13;
+    pdf.tekst(V, y, `${utforerNavn()}: ${d.montor || '–'}`, { str: 10 }); y += 13;
     if (d.utfylt) { pdf.tekst(V, y, `${d.hoppet_over ? 'Avsluttet med begrunnelse' : 'Utfylt'}: ${datoNorsk(d.utfylt)}`, { str: 10 }); y += 13; }
     y += 18;
   };

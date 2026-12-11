@@ -1,9 +1,10 @@
 // Dialogen for ny avtale / endre avtale (kunde, type, dag, tid, varighet, montør, notat) med varsel om dobbeltbooking.
 import { $, el, vis, feiltekst, bekreft, erIos, erMac, erAndroid, debounce, ikon, gjor } from './ui.js';
-import { standardType, arbeidsType, typeIkon } from './typer.js';
+import { standardType, arbeidsType, typeIkon, utforerSmaa } from './typer.js';
 import { TYPER, TYPE_REKKE, isoDag, fraIsoDag, klokke, tilMin, vedMin, minutter, tidsrom, finnKonflikt, varighetTekst, kartLenke, fullAdresse, dagStart, pluss, datoKort, forslagForTilbud } from './tid.js';
 import { ferdigKnappTrykket, apneSjekkliste, slagForAvtale, ferdigTekst } from './sjekkliste.js';
 import { bildeBoks, kanTaBilde } from './bilder.js';
+import { SLAG } from './sjekklogikk.js';
 import { skjemaBoks } from './skjema.js';
 import { tripletexKnapp } from './regnskap.js';
 import { S, erUtforer, kanSkrive, erPlanlegger, kanPlanlegge, planbare, medlem, visningsnavn, hentKunder, lagreKunde, hentAvtaler, lagreAvtale, slettAvtale, Dobbeltbooking, tilbudIKalender, hentTilbud } from './data.js';
@@ -186,7 +187,7 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
         dokumentasjon.prepend(el('button', {
           type: 'button', klasse: 'knapp lys', 'data-sjekk': avtale.id,
           onclick: async () => { const r = await apneSjekkliste(avtale, slag); if (r?.ferdig && slag === 'sluttkontroll') { resultat = { ferdig: avtale }; d.close(); } },
-        }, ikon('sjekk'), slag === 'sluttkontroll' ? 'Sluttkontroll' : 'Sjekkliste'));
+        }, ikon('sjekk'), slag === 'sluttkontroll' ? SLAG.sluttkontroll.navn : 'Sjekkliste'));
       }).catch(() => {});
     }
     const slett = avtale && skriv ? el('button', {
@@ -218,7 +219,7 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
         if (!skriv) return;
         feil.hidden = true;
         const s = beregnStart();
-        const mangler = !kunde && !(nyKunde && d.querySelector('#nk-navn')?.value.trim()) ? 'Velg kunde.' : !s ? 'Velg dag og tid.' : !montor.value ? 'Velg montør.' : '';
+        const mangler = !kunde && !(nyKunde && d.querySelector('#nk-navn')?.value.trim()) ? 'Velg kunde.' : !s ? 'Velg dag og tid.' : !montor.value ? `Velg ${utforerSmaa()}.` : '';
         if (mangler) { feil.textContent = mangler; feil.hidden = false; return; }
         const lagreKnapp = ev.submitter ?? skjema.querySelector('[type=submit]');
         lagreKnapp.disabled = true;

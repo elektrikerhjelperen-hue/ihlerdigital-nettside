@@ -5,7 +5,7 @@ import { S, kanSe, hentAvtaler, medlem, visningsnavn, farge, hentMaler } from '.
 import { ferdigKnappTrykket, apneSjekkliste, ferdigTekst, vedSjekkEndring, sjekkVenterTekst } from './sjekkliste.js';
 import { skjemaBoks } from './skjema.js';
 import { bildeKnapper, bildeBoks } from './bilder.js';
-import { slagFor } from './sjekklogikk.js';
+import { slagFor, SLAG } from './sjekklogikk.js';
 import { jobbNotatBoks } from './notat.js';
 
 const M = { rot: null, dato: dagStart(new Date()), avtaler: [], nokkel: '', notatApne: new Set() };
@@ -120,7 +120,7 @@ function jobbKort(a) {
       slag ? el('button', {
         type: 'button', klasse: 'knapp lys hel', 'data-sjekk': a.id,
         onclick: async () => { const r = await apneSjekkliste(a, slag); if (r?.lagret || r?.ferdig) await gjor(last); },
-      }, ikon('sjekk'), `${a.ferdig_tid ? 'Vis ' : ''}${slag === 'sluttkontroll' ? (a.ferdig_tid ? 'sluttkontroll' : 'Sluttkontroll') : (a.ferdig_tid ? 'sjekkliste' : 'Sjekkliste')}`) : ''),
+      }, ikon('sjekk'), `${a.ferdig_tid ? 'Vis ' : ''}${slag === 'sluttkontroll' ? (a.ferdig_tid ? SLAG.sluttkontroll.navn.toLowerCase() : SLAG.sluttkontroll.navn) : (a.ferdig_tid ? 'sjekkliste' : 'Sjekkliste')}`) : ''),
     notatPlass,
     skjemaBoks(a), // G4: skjemaene på jobben (+ Skjema, Lever)
     bilder,

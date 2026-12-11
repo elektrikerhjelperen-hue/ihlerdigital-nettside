@@ -7,6 +7,7 @@ import { bildeBoks } from './bilder.js';
 import { datoKort, klokke } from './tid.js';
 import { sjekkVerdier } from './sjekklogikk.js';
 
+const nyIder = new Map(); // «avtale:mal» → id for skjemaet som lages
 export const STATUS = { utkast: 'Utkast', levert: 'Levert', godkjent: 'Godkjent' };
 const kanFylle = (a) => niva('sjekkliste') === 2 && (a.montor_id === S.firma?.medlem_id || kanPlanlegge(a.montor_id));
 const statusChip = (s) => el('span', { klasse: `chip status-${s.status}`, 'data-status': s.status, tekst: STATUS[s.status] ?? s.status });
@@ -35,7 +36,10 @@ export function skjemaBoks(avtale) {
       velg.addEventListener('change', async () => {
         const id = velg.value; velg.value = '';
         if (!id) return;
-        try { const s = await nyttSkjema(avtale.id, id); await apneSkjema(s, avtale); oppdater(); } catch (e) { melding(feiltekst(e), { feil: true }); }
+        // Fast id til det lykkes: nytt trykk etter nettbrudd gir det samme skjemaet, aldri to (jobb 1500).
+        const nokkel = `${avtale.id}:${id}`;
+        if (!nyIder.has(nokkel)) nyIder.set(nokkel, crypto.randomUUID());
+        try { const s = await nyttSkjema(avtale.id, id, { id: nyIder.get(nokkel) }); nyIder.delete(nokkel); await apneSkjema(s, avtale); oppdater(); } catch (e) { melding(feiltekst(e), { feil: true }); }
       });
     }
     boks.replaceChildren(

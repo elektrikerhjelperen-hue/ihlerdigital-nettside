@@ -1,6 +1,7 @@
 // Feiltekst til brukeren – alltid norsk (jobb 1403, funn M3/B7). Databasens, PostgRESTs og nettleserens egne engelske
 // tekster (RLS, «Could not find the function», TypeError …) vises aldri; våre egne meldinger fra serveren er norske og vises.
 // Ren logikk (ingen DOM), så den kan testes i node.
+import { BASE_GAMMEL } from './baselogikk.js';
 
 /** Tekst som kommer fra Postgres/PostgREST/nettleseren, ikke fra oss. */
 const ENGELSK = /violates|row-level|policy|permission denied|could not find|schema cache|function|duplicate key|constraint|syntax error|invalid input|relation |column |null value|cannot read|undefined|is not a|is not defined|unexpected token|json|failed to fetch|networkerror|load failed|network request|serveren svarte \d|^http \d/i;
@@ -10,6 +11,7 @@ const punktum = (t) => t + (/[.!?»]$/.test(t) ? '' : '.');
 
 export function feiltekst(e) {
   const t = String(e?.message ?? '').trim();
+  if (e?.kode === 'base_gammel') return BASE_GAMMEL; // basen er eldre enn nettsiden (jobb 1351)
   if (e?.kode === 'nett' || e?.status === 0 || (e instanceof TypeError && /failed to fetch|networkerror|load failed|network request|network connection|internet connection/i.test(t))) {
     return 'Får ikke kontakt med serveren. Sjekk nettet.';
   }
@@ -18,7 +20,7 @@ export function feiltekst(e) {
     return punktum(stor(t));
   }
   if (e?.kode === 'PT409' && t === 'versjon') return 'En annen har endret dette samtidig. Det du har skrevet, står her – trykk Lagre igjen.';
-  if (e?.kode === 'PT409' && t === 'dobbeltbooking') return 'Montøren er opptatt da.';
+  if (e?.kode === 'PT409' && t === 'dobbeltbooking') return 'Opptatt da: velg en annen tid eller person.';
   if (e?.kode === 'P0002') return 'Finnes ikke lenger (slettet av en annen?).';
   if (e?.kode === '23505') return 'Finnes allerede.';
   // Appen er eldre (eller nyere) enn databasen: funksjonen finnes ikke med disse feltene.
