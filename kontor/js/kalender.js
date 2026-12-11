@@ -7,7 +7,7 @@ import {
   lager, synlig, erFerdig, frist, tildeltTil, montor, endreOppgave, tildel, nyOppgave,
 } from './data.js';
 import { dagStart } from './flett.js';
-import { $, el, DAG, DAG_LANG, MND, MND_LANG, idag, pluss, sammeDag, isoDag, fraIsoDag, vis, gjor, datoKort } from './ui.js';
+import { $, el, DAG, DAG_LANG, MND, MND_LANG, idag, pluss, sammeDag, isoDag, fraIsoDag, vis, gjor, datoKort, registrerDialog } from './ui.js';
 import { tidFor, tidTekst, klokkeslett, tidFraSkjema, rund, flyttetTid, ukeStart, ukenummer, spor, timeSpenn, STANDARD_LENGDE } from './kalendertid.js';
 
 const TIME_PX = 56; // høyde per time i dagsvisningen
@@ -16,6 +16,8 @@ const UTEN = '__uten'; // kolonnen/raden for jobber uten montør
 let ctx = null;
 /** app.js gir: aapnePanel(id), valgt() → id, montorer() → medlemmer, kunder() → kunder, tegn(). */
 export function settOppKalender(c) { ctx = c; }
+// Jobb 1517: kalenderens «Ny jobb» med skrevet tekst legges tilbake etter ny innlogging (Esc spør, F5 varsler: ui.js vaktDialog).
+registrerDialog('kal-ny', () => { if (lager.kanEndre) nyJobbDialog({ dag: idag(), rad: null }); });
 
 // Hvor man står i kalenderen (bare i minnet, nullstilles ved utlogging).
 let modus = 'uke';
@@ -281,7 +283,7 @@ function nyJobbDialog({ dag, rad, fra = null, til = null }) {
   const fraInp = el('input', { id: 'k-fra', type: 'time', step: '900', value: fra != null ? klokkeslett(fra) : '' });
   const tilInp = el('input', { id: 'k-til', type: 'time', step: '900', value: til != null ? klokkeslett(til) : '' });
   const feil = el('p', { klasse: 'feil', role: 'alert', hidden: true });
-  const skjema = el('form', { method: 'dialog', klasse: 'kal-ny', 'data-test': 'kal-ny' },
+  const skjema = el('form', { method: 'dialog', klasse: 'kal-ny', 'data-test': 'kal-ny', 'data-skjema': 'kal-ny' },
     el('h2', { tekst: 'Ny jobb i kalenderen' }),
     el('label', { for: 'k-tekst', tekst: 'Jobb' }), tekst,
     el('label', { for: 'k-kunde', tekst: 'Kunde / adresse' }), kunde,

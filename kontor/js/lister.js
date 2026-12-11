@@ -4,6 +4,8 @@
 // - Sjekkliste på jobben: oppgave.data.sjekkliste = [{ id, tekst, type: 'punkt'|'tekst'|'overskrift', ferdig }].
 //   Notatet er eget felt (oppgave.data.notat, samme som «Notat» i appen).
 
+import { flettLinjer } from './flett.js';
+
 export const FAKTURA = 'Klar til fakturering';
 export const MAKS_LISTENAVN = 60;
 export const MAKS_SJEKKPUNKTER = 100;
@@ -78,18 +80,7 @@ export function fraMal(mal) {
  * Treveis fletting av sjekklista (to på kontoret endrer samtidig): `grunn` = lista slik den var da vi begynte, `server` = lista
  * på serveren nå, `lokal` = vår. Per linje-id: endret her → vår; ellers serverens. Slettet her → borte; ny på serveren → med (til slutt).
  */
-export function flettSjekkliste(grunn, server, lokal) {
-  const lik = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const g = new Map(grunn.map((x) => [x.id, x]));
-  const sv = new Map(server.map((x) => [x.id, x]));
-  const ut = [];
-  for (const x of lokal) {
-    const for_ = g.get(x.id);
-    if (!for_) { ut.push(x); continue; } // ny her
-    if (!sv.has(x.id) && lik(for_, x)) continue; // slettet der, ikke endret her
-    ut.push(lik(for_, x) && sv.has(x.id) ? sv.get(x.id) : x);
-  }
-  const lokaleId = new Set(lokal.map((x) => x.id));
-  for (const x of server) if (!g.has(x.id) && !lokaleId.has(x.id)) ut.push(x); // ny der
-  return ut;
+export function flettSjekkliste(grunn, server, lokal, info = {}) {
+  // Samme fletting som nettsidens øvrige lagring (flett.js, jobb 1515): ulik tekst på samme linje begge steder → begge linjene står.
+  return flettLinjer(grunn, server, lokal, info);
 }

@@ -2,13 +2,13 @@
 // Leser og skriver de samme radene som appene (SYNK-FORMAT.md, S3 + E1). Ingen nye tabeller.
 import { kall, rpc, sendPush, pushVenterNaa, ApiFeil } from './api.js';
 import {
-  klone, lik, hentSti, brukEndringer, patchKropp, flettKonflikt, konfliktMerke, sekunder, fraSekunder, dagStart,
+  klone, lik, hentSti, settSti, brukEndringer, patchKropp, flettSamtidig, NOTATFELT, SAMTIDIG_MERKE, sekunder, fraSekunder, dagStart,
 } from './flett.js';
 
 // K6: bare kolonnene som trengs, aldri adgangskoder. Rom, kursfortegnelser, besøk og beregninger hentes (bare lesing) i appdata.js
 // med KOLONNER_APP (jobb 1166); her aldri rom_id/besok_id på oppgavene.
 // Jobb 1135 (pilot): bilder/PDF på kunden (ikke rommenes bilder) og bedriftens skjema (maler, utfyllinger, svar).
-const KOLONNER = {
+export const KOLONNER = {
   kunde: 'id,navn,adresse,telefon,epost,notater,data,versjon,slettet_tid,endret_tid',
   oppgave: 'id,kunde_id,tekst,ferdig,data,versjon,slettet_tid,endret_tid',
   oppgave_tildeling: 'oppgave_id,medlem_id,status,status_tid,tildelt_tid,frigjort_fra,frigjort_tid,frigjort_sett_tid,versjon,endret_tid',
@@ -113,6 +113,7 @@ const KART = {
   kunde: () => lager.kunder, oppgave: () => lager.oppgaver, oppgave_tildeling: () => lager.tildeling, bilde: () => lager.bilder, mappe: () => lager.mapper,
   sjekkliste_mal: () => lager.maler, sjekkliste_utfylling: () => lager.utfyllinger, sjekkliste_svar: () => lager.svar,
 };
+const antallMerker = (t) => String(t ?? '').split(SAMTIDIG_MERKE).length - 1;
 function bruk(tabell, rad) {
   const kart = KART[tabell]();
   const id = radNokkel(tabell, rad);
@@ -139,7 +140,15 @@ async function hentTabell(tabell, forste) {
     const rader = await kall('GET',
       `/rest/v1/${tabell}?select=${KOLONNER[tabell]}&${filter}&order=endret_tid.asc,${NOKKEL[tabell].split(',').map((k) => `${k}.asc`).join(',')}&limit=1000&offset=${side * 1000}`);
     for (const r of rader) {
-      if (bruk(tabell, r)) endret = true;
+      const har = NOTATFELT[tabell] && !forste ? KART[tabell]().get(radNokkel(tabell, r)) : null;
+      const for_ = har ? hentSti(har, NOTATFELT[tabell]) ?? '' : null;
+      if (bruk(tabell, r)) {
+        endret = true;
+        // Jobb 1515: en annen lagret samtidig med deg, og begge tekstene ble tatt vare på i notatet: si fra her også.
+        if (for_ != null && antallMerker(hentSti(r, NOTATFELT[tabell])) > antallMerker(for_)) {
+          globalThis.dispatchEvent?.(new CustomEvent('samtidig-annen', { detail: { tabell, id: r.id } }));
+        }
+      }
       if (!maks || r.endret_tid > maks) maks = r.endret_tid;
     }
     if (rader.length < 1000) break;
@@ -261,12 +270,28 @@ export function antallAapne(kundeId) {
 
 function nyId() { return crypto.randomUUID().toLowerCase(); }
 
+/**
+ * Fast id per forsøk (jobb 1516, M3): trykker Karl Lagre en gang til fordi svaret ble borte, skal samme innhold gi samme id,
+ * så serveren ikke lager en ny rad. Lyktes det (`forsoksIdFerdig`), får neste like innhold ny id (to like kunder på ekte er lov).
+ */
+const forsok = new Map();
+export function forsoksId(slag, innhold) {
+  const nokkel = JSON.stringify(innhold);
+  const f = forsok.get(slag);
+  if (f && f.nokkel === nokkel) return f.id;
+  const id = nyId();
+  forsok.set(slag, { nokkel, id });
+  return id;
+}
+export const forsoksIdFerdig = (slag) => { forsok.delete(slag); };
+
 async function sett(tabell, rad) {
+  // ignore-duplicates: finnes id-en fra før (forrige forsøk kom fram, svaret ble borte), lages ingen ny rad, og den eksisterende hentes.
   const svar = await kall('POST', `/rest/v1/${tabell}?on_conflict=id&select=${KOLONNER[tabell]}`, {
     kropp: rad,
-    hoder: { Prefer: 'resolution=merge-duplicates,return=representation' },
+    hoder: { Prefer: 'resolution=ignore-duplicates,return=representation' },
   });
-  const r = svar?.[0];
+  const r = svar?.[0] ?? await hentEn(tabell, rad.id);
   if (r) { bruk(tabell, r); varsle(); }
   return r;
 }
@@ -279,57 +304,58 @@ async function patch(tabell, id, kropp) {
   return svar?.[0] ?? null;
 }
 
-/** Konfliktkopi av serverens versjon (ny rad, merket i navn/tekst) – som appen gjør når den andre er eldst. */
-async function lagKonfliktkopi(tabell, rad) {
-  const merke = konfliktMerke();
-  const felt = tabell === 'kunde' ? 'navn' : 'tekst';
-  const kopi = { id: nyId(), bedrift_id: lager.bedrift.id, versjon: 1, data: klone(rad.data ?? {}) };
-  if (tabell === 'kunde') {
-    for (const k of ['navn', 'adresse', 'telefon', 'epost', 'notater']) kopi[k] = rad[k] ?? '';
-  } else {
-    kopi.kunde_id = rad.kunde_id ?? null; kopi.tekst = rad.tekst ?? ''; kopi.ferdig = !!rad.ferdig;
-    // Kopien skal ikke gi et varsel til (påminnelsen hører til originalen).
-    kopi.data.varselId = ''; kopi.data.paminnelse = null;
-  }
-  kopi[felt] = `${kopi[felt]} (${merke})`;
-  return sett(tabell, kopi);
-}
+/** Rader der lagringen tok vare på en annens samtidige tekst (jobb 1515): kalleren viser det i stedet for «Lagret». */
+const samtidigRader = new WeakMap();
+/** Feltene der en annen hadde skrevet noe annet samtidig (begge tekstene er beholdt), eller null. */
+export const samtidigEndret = (rad) => (rad && samtidigRader.get(rad)) || null;
 
 /**
- * Lagrer endringer ({ 'tekst': …, 'data.frist': … }) på én rad med versjonssjekk (409 → flett, ev. konfliktkopi).
- * Gir den lagrede raden. K8: alt nettsiden ikke endrer, også ukjente felt i `data`, blir som det var.
+ * Lagrer endringer ({ 'tekst': …, 'data.frist': … }) på én rad med versjonssjekk.
+ * `ved` (jobb 1515, M1) = verdiene feltene hadde da brukeren begynte å skrive ({ sti: verdi }). Har en annen lagret noe annet
+ * siden (også når bakgrunnshentingen har hentet det inn i minnet), er det en samtidig endring: begge tekstene beholdes i
+ * samme rad (`flettSamtidig`), aldri stille overskriving og aldri en hel kopi av kunden/jobben (M2).
+ * 409 → hent på nytt og flett på samme måte. K8: alt nettsiden ikke endrer, også ukjente felt i `data`, blir som det var.
  */
-async function endre(tabell, id, endringer) {
+async function endre(tabell, id, endringer, { ved = null } = {}) {
   const kart = tabell === 'kunde' ? lager.kunder : lager.oppgaver;
   let grunnlag = kart.get(id);
   if (!grunnlag) throw new Error('Fant ikke raden');
   let { ny, felt } = brukEndringer(grunnlag, endringer);
   if (!felt.length) return grunnlag;
-  let kopiLaget = false; // høyst én konfliktkopi per lagring, selv om det blir flere 409 på rad
+  const samtidig = new Set();
+  // Det brukeren så da hen begynte: raden i minnet, med feltverdiene fra da feltet ble åpnet.
+  if (ved) {
+    const start = klone(grunnlag);
+    for (const [sti, v] of Object.entries(ved)) if (sti in endringer) settSti(start, sti, v);
+    const f = flettSamtidig(tabell, start, grunnlag, ny, felt);
+    ny = f.rad; felt = f.felt; f.samtidig.forEach((x) => samtidig.add(x));
+  }
+  // Merket legges på en egen kopi, aldri på raden i lageret (ellers ville en senere lagring uten endring også fått meldingen).
+  const ferdig = (r) => { if (!samtidig.size || !r) return r; const k = { ...r }; samtidigRader.set(k, [...samtidig]); return k; };
   for (let forsok = 0; forsok < 4; forsok++) {
     try {
       const r = await patch(tabell, id, patchKropp(ny, felt, grunnlag.versjon));
       if (!r) throw new ApiFeil(404, 'borte', tabell === 'kunde' ? 'Kunden finnes ikke lenger.' : 'Oppgaven finnes ikke lenger.');
       bruk(tabell, r); varsle();
-      return r;
+      return ferdig(r);
     } catch (e) {
       if (e.status !== 409) throw e;
       const fersk = await hentEn(tabell, id);
       if (!fersk) throw new ApiFeil(404, 'borte', 'Raden finnes ikke lenger.');
       const slettetDer = !!fersk.slettet_tid && !('slettet_tid' in endringer);
-      // Allerede slettet (av en annen) da vi slettet: ferdig, ingen kopi.
+      // Allerede slettet (av en annen) da vi slettet: ferdig.
       if (fersk.slettet_tid && endringer.slettet_tid) { bruk(tabell, fersk); varsle(); return fersk; }
       // Huket av begge steder: samme resultat, tidspunktet for «utført» er ikke en konflikt.
       if ('ferdig' in endringer && lik(fersk.ferdig, ny.ferdig)) felt = felt.filter((s) => s !== 'ferdig' && s !== 'data.utfort');
       // Samme innhold allerede (svaret ble borte, eller samme endring gjort to steder): ferdig.
       if (felt.every((s) => lik(hentSti(fersk, s), hentSti(ny, s))) && !slettetDer) {
-        bruk(tabell, fersk); varsle(); return fersk;
+        bruk(tabell, fersk); varsle(); return ferdig(fersk);
       }
-      const { rad, kollisjon } = flettKonflikt(grunnlag, ny, fersk, felt);
-      if (kollisjon && !kopiLaget) { await lagKonfliktkopi(tabell, fersk); kopiLaget = true; }
+      const f = flettSamtidig(tabell, grunnlag, fersk, ny, felt);
+      f.samtidig.forEach((x) => samtidig.add(x));
       // Slettet der, endret her: endringen vinner (som appen).
-      if (slettetDer) { rad.slettet_tid = null; if (!felt.includes('slettet_tid')) felt.push('slettet_tid'); }
-      grunnlag = fersk; ny = rad;
+      if (slettetDer) { f.rad.slettet_tid = null; if (!f.felt.includes('slettet_tid')) f.felt.push('slettet_tid'); }
+      grunnlag = fersk; ny = f.rad; felt = f.felt;
     }
   }
   throw new ApiFeil(409, 'PT409', 'Raden ble endret av andre flere ganger. Prøv igjen.');
@@ -339,11 +365,14 @@ async function endre(tabell, id, endringer) {
 
 export async function nyKunde({ navn, adresse = '', telefon = '', epost = '', notater = '' }) {
   if (!navn.trim()) throw new Error('Kunden må ha et navn.');
-  return sett('kunde', {
-    id: nyId(), bedrift_id: lager.bedrift.id, versjon: 1, slettet_tid: null,
+  const id = forsoksId('kunde', { navn, adresse, telefon, epost, notater });
+  const k = await sett('kunde', {
+    id, bedrift_id: lager.bedrift.id, versjon: 1, slettet_tid: null,
     navn: navn.trim(), adresse, telefon, epost, notater,
     data: { opprettet: sekunder(new Date()) },
   });
+  if (k) forsoksIdFerdig('kunde');
+  return k;
 }
 
 /**
@@ -364,11 +393,13 @@ export async function nyKundeMedId(id, { navn, adresse = '', telefon = '', epost
   return { rad: r, laget: !!svar?.[0] };
 }
 
-export function endreKunde(id, felt) {
+/** `ved` (jobb 1515): verdiene feltene hadde da brukeren begynte å skrive ({ notater: '…' }), så en annens lagring i mellomtiden oppdages. */
+export function endreKunde(id, felt, ved = null) {
   const e = {};
   for (const k of ['navn', 'adresse', 'telefon', 'epost', 'notater']) if (k in felt) e[k] = String(felt[k] ?? '');
   if ('navn' in e && !e.navn.trim()) throw new Error('Kunden må ha et navn.');
-  return endre('kunde', id, e);
+  const v = ved ? Object.fromEntries(Object.keys(e).filter((k) => k in ved).map((k) => [k, String(ved[k] ?? '')])) : null;
+  return endre('kunde', id, e, { ved: v });
 }
 
 export async function slettKunde(id) {
@@ -382,8 +413,9 @@ export const angreSlettKunde = (id) => endre('kunde', id, { slettet_tid: null })
 
 export async function nyOppgave({ tekst, kundeId = null, frist: f = null, notat = '', medlemId = null, liste = '', tidFra = null, tidTil = null }) {
   if (!tekst.trim()) throw new Error('Oppgaven må ha en tekst.');
+  const id = forsoksId('oppgave', { tekst, kundeId, f: f ? String(f) : null, notat, medlemId, liste, tidFra, tidTil });
   const o = await sett('oppgave', {
-    id: nyId(), bedrift_id: lager.bedrift.id, versjon: 1, slettet_tid: null,
+    id, bedrift_id: lager.bedrift.id, versjon: 1, slettet_tid: null,
     kunde_id: kundeId, tekst: tekst.trim(), ferdig: false,
     data: {
       opprettet: sekunder(new Date()), notat, frist: f ? sekunder(dagStart(f)) : null,
@@ -393,6 +425,7 @@ export async function nyOppgave({ tekst, kundeId = null, frist: f = null, notat 
       ...(Number.isInteger(tidFra) ? { tidFra, tidTil: Number.isInteger(tidTil) ? tidTil : null } : {}),
     },
   });
+  if (o) forsoksIdFerdig('oppgave');
   if (o && medlemId) {
     // Oppgaven er laget: feiler tildelingen, skal den ikke lages på nytt (ingen dublett ved nytt forsøk).
     try { await tildel(o.id, medlemId); } catch (e) { o.tildelFeil = e; }
@@ -400,7 +433,8 @@ export async function nyOppgave({ tekst, kundeId = null, frist: f = null, notat 
   return o;
 }
 
-export function endreOppgave(id, { tekst, notat, kundeId, frist: f, liste, sjekkliste, tidFra, tidTil } = {}) {
+/** `ved` (jobb 1515): { tekst, notat } slik de var da brukeren begynte å skrive i panelet. */
+export function endreOppgave(id, { tekst, notat, kundeId, frist: f, liste, sjekkliste, tidFra, tidTil, tavlePlass } = {}, ved = null) {
   const e = {};
   if (tekst !== undefined) {
     if (!tekst.trim()) throw new Error('Oppgaven må ha en tekst.');
@@ -412,10 +446,15 @@ export function endreOppgave(id, { tekst, notat, kundeId, frist: f, liste, sjekk
   // Liste og sjekkliste (jobb 1166): egne nøkler i data, appen beholder dem (ukjente nøkler huskes).
   if (liste !== undefined) e['data.liste'] = liste || null;
   if (sjekkliste !== undefined) e['data.sjekkliste'] = sjekkliste;
+  // Plassen i tavlekolonnen (jobb 1452): et tall; null = ingen egen plass. Appene beholder den som ukjent nøkkel.
+  if (tavlePlass !== undefined) e['data.tavlePlass'] = Number.isFinite(tavlePlass) ? tavlePlass : null;
   // Klokkeslett (kalenderen): minutter fra midnatt eller null = hele dagen. Samme nøkler som appene (jobb 1178).
   if (tidFra !== undefined) e['data.tidFra'] = Number.isInteger(tidFra) ? tidFra : null;
   if (tidTil !== undefined) e['data.tidTil'] = Number.isInteger(tidTil) ? tidTil : null;
-  return endre('oppgave', id, e);
+  const v = {};
+  if (ved && 'tekst' in e && ved.tekst !== undefined) v.tekst = String(ved.tekst ?? '').trim();
+  if (ved && 'data.notat' in e && ved.notat !== undefined) v['data.notat'] = String(ved.notat ?? '');
+  return endre('oppgave', id, e, { ved: Object.keys(v).length ? v : null });
 }
 
 /** Huk av / gjenåpne. Setter også tildelingen (montørens app viser da Ferdig/Åpen). */
@@ -445,6 +484,12 @@ export async function tildel(oppgaveId, medlemId) {
       if (medlemId) sendPush(); // varselet uten oppgavetekst sendes av serveren (K1)
       return r;
     } catch (e) {
+      // K2 (jobb 1516): svaret ble borte (ingen statuskode). Kom tildelingen fram, er den gjort: ikke meld feil.
+      if (!e.status) {
+        const fersk = await hentEn('oppgave_tildeling', oppgaveId).catch(() => null);
+        if (fersk && (fersk.medlem_id ?? null) === (medlemId ?? null)) { bruk('oppgave_tildeling', fersk); varsle(); if (medlemId) sendPush(); return fersk; }
+        throw e;
+      }
       if (e.status !== 409 || forsok) throw e;
       const fersk = await hentEn('oppgave_tildeling', oppgaveId);
       if (fersk) lager.tildeling.set(oppgaveId, fersk); else lager.tildeling.delete(oppgaveId);

@@ -5,9 +5,9 @@
 // Alt ligger bare i minnet: aldri kundedata i nettleserens lager. Ulagrede endringer varsles før siden lukkes.
 // All tekst settes med textContent (el()).
 import { lager, synlig } from './data.js';
-import { rpc, sendPush, tripletexMaterialliste } from './api.js';
+import { rpc, sendPush, tripletexMaterialliste, tripletexNyVare } from './api.js';
 import { tripletexKoblet, kundeITripletex, navnPaa } from './dok.js';
-import { el, vis, bekreft, tidKort } from './ui.js';
+import { el, vis, bekreft, tidKort, registrerUlagret } from './ui.js';
 import { ikon } from './ikoner.js';
 import * as R from './mlregler.js';
 
@@ -38,6 +38,21 @@ export function tomMl() {
 export const mlPaa = () => ml.finnes === true && ml.oppsett?.paa === true;
 const erSjef = () => ml.oppsett?.er_sjef === true;
 const ulagret = () => [...red.values()].some((r) => r.ny || r.endret());
+// B2 (jobb 1517): lister med endringer som ikke er sendt, legges tilbake etter utlogging på tid / dvale (samme bruker).
+registrerUlagret('materialliste', {
+  hent: () => {
+    const l = [...red.values()].filter((r) => r.endret()).map((r) => ({ id: r.id, kundeId: r.kundeId, ny: r.ny, base: r.base, linjer: r.linjer.map((x) => ({ ...x })), merknad: r.merknad }));
+    return l.length ? l : null;
+  },
+  gjenopprett: (l) => {
+    for (const d of l) {
+      const r = nyRedigering({ id: d.id, kundeId: d.kundeId });
+      Object.assign(r, { ny: d.ny, base: d.base, linjer: d.linjer, merknad: d.merknad });
+      red.set(d.id, r);
+    }
+    if (l.length) kontekst.gaaTil({ type: 'ml', id: l[0].id });
+  },
+});
 export function harUlagret() { return ulagret(); }
 
 const tid = (iso) => (iso ? tidKort(new Date(iso)) : '');
@@ -181,13 +196,37 @@ async function sendInn(r, { stille = false } = {}) {
 
 /** Lagrer endringene (materialliste_endre). Gir den nye raden, eller null ved feil (meldingen står på skjermen). */
 async function lagre(r) {
+  const sendt = { linjer: r.linjer.map((l) => ({ ...l })), merknad: r.merknad.trim() };
   try {
     // Alle felt på linjene (også ukjente) sendes tilbake.
-    const rad = await rpc('materialliste_endre', { p_id: r.id, p_versjon: r.base.versjon, p_linjer: r.linjer.map((l) => ({ ...l })), p_merknad: r.merknad.trim() });
+    const rad = await rpc('materialliste_endre', { p_id: r.id, p_versjon: r.base.versjon, p_linjer: sendt.linjer, p_merknad: sendt.merknad });
     iMinne(rad);
     r.lastFra(rad);
     return rad;
-  } catch (e) { haandterFeil(r, e); return null; }
+  } catch (e) {
+    // B6 (jobb 1519): svaret kom ikke fram – men lagringen kan ha gått gjennom. Sjekk raden før vi sier noe.
+    if (ubesvart(e)) {
+      const na = await hentRadNaa(r);
+      if (na && na.versjon > r.base.versjon && !R.erEndret({ linjer: na.linjer, merknad: na.merknad ?? '' }, sendt.linjer, sendt.merknad)) {
+        iMinne(na); r.lastFra(na); // vår egen lagring: ikke en konflikt
+        return na;
+      }
+      if (na && na.versjon === r.base.versjon) { melding(r, 'Får ikke kontakt med serveren. Endringene dine er ikke lagret – de står her, prøv igjen når nettet er tilbake.', 'feil'); return null; }
+      if (na && na.versjon > r.base.versjon) { melding(r, 'Lista er endret på serveren (kanskje av deg selv). Trykk «Last inn på nytt» – endringene dine ligger oppå, så ingenting går tapt.', 'vent', { tekst: 'Last inn på nytt', fn: () => lastInnPaaNytt(r) }); return null; }
+      if (!na) { melding(r, 'Får ikke kontakt med serveren, og vi vet ikke om endringene ble lagret. Vent litt og trykk «Last inn på nytt» – endringene dine ligger oppå.', 'feil', { tekst: 'Last inn på nytt', fn: () => lastInnPaaNytt(r) }); return null; }
+    }
+    haandterFeil(r, e); return null;
+  }
+}
+
+const ubesvart = (e) => R.feilKode(e) === 'ingen_nett' || e?.status >= 500;
+
+/** Raden slik serveren har den nå, eller null når den ikke lar seg hente. */
+async function hentRadNaa(r) {
+  try {
+    const svar = (await rpc('materialliste_liste', { p_bedrift: lager.bedrift.id, p_kunde: r.kundeId })) ?? [];
+    return svar.find((x) => x.id === r.id) ?? null;
+  } catch { return null; }
 }
 
 function haandterFeil(r, e) {
@@ -199,7 +238,7 @@ function haandterFeil(r, e) {
   } else if (k === 'kunde_ikke_koblet') {
     r.kundeIkkeKoblet = true; // vises i den faste boksen over lista (ikke to ganger)
     melding(r, R.FEIL_TEKST.kunde_ikke_koblet, 'feil', { tekst: 'Koble kunden til Tripletex', fn: () => kontekst.gaaTil({ type: 'kunde', id: r.kundeId }) });
-  } else if (k === 'ingen_nett') melding(r, 'Får ikke kontakt med serveren. Ingenting er sendt – prøv igjen når nettet er tilbake.', 'feil');
+  } else if (k === 'ingen_nett') melding(r, 'Får ikke kontakt med serveren. Sjekk nettet og prøv igjen – endringene dine står her.', 'feil');
   else melding(r, R.feilTekst(e), 'feil');
 }
 
@@ -244,7 +283,13 @@ async function godkjennOgSend(r, { bekreftet = false } = {}) {
     let rad = ml.lister.get(r.id);
     if (r.endret()) { rad = await lagre(r); if (!rad) return; }
     if (!tripletexKoblet()) {
-      rad = await rpc('materialliste_godkjenn', { p_id: r.id, p_versjon: r.base.versjon });
+      const fra = r.base.versjon;
+      try { rad = await rpc('materialliste_godkjenn', { p_id: r.id, p_versjon: fra }); } catch (e) {
+        // B6: svaret borte, men godkjenningen kan ha gått gjennom.
+        const na = ubesvart(e) ? await hentRadNaa(r) : null;
+        if (!na || na.versjon <= fra || na.status !== 'godkjent') throw e;
+        rad = na;
+      }
       iMinne(rad); r.lastFra(rad);
       melding(r, 'Lista er godkjent. Den er ikke sendt til Tripletex (bedriften er ikke koblet).', 'ok');
       return;
@@ -302,6 +347,103 @@ async function settPaa(paa) {
     if (mlPaa()) { await hentLister().catch(() => {}); }
     vis(paa ? 'Materialliste til Tripletex er slått på for alle i bedriften.' : 'Materialliste til Tripletex er slått av.', { ms: 5000 });
   } catch (e) { vis(R.feilTekst(e), { feil: true }); } finally { ml.bytter = false; kontekst.tegn(); }
+}
+
+
+// ---------------------------------------------------------------- ny vare fra fritekst (jobb 1448, FORMAT §7)
+// Installatør og kontor: «Lag som vare i Tripletex» på en fritekstlinje. Skjemaet og forsøket ligger bare i minnet (aldri i nettleserens lager):
+// samme foresporsel_id ved hvert forsøk med samme innhold, så serveren aldri lager to (søker først). Lukkes siden midt i, finner
+// neste forsøk varen ved søk («Bruk varen som finnes?»). Av (bryteren) eller montør/lærling: ingenting vises.
+
+function aapneVare(r, l) {
+  r.vare = { linjeId: l.id, navn: R.varenavnFra(l.navn), varenr: '', enhet: l.enhet || 'stk', fid: crypto.randomUUID(), last: null, likevel: false,
+    fase: 'skjema', tekst: '', varer: [], kanLikevel: false, sender: false };
+  melding(r, null); kontekst.tegn();
+  setTimeout(() => document.querySelector('[data-test="ml-vare-navn"]')?.focus(), 0);
+}
+
+function lukkVare(r) { r.vare = null; kontekst.tegn(); }
+
+async function sendVare(r, likevel = false) {
+  const v = r.vare;
+  if (!v || v.sender || r.opptatt) return; // dobbelttrykk: ett kall om gangen
+  if (!r.linjer.some((x) => x.id === v.linjeId && x.tripletex_id == null)) { r.vare = null; kontekst.tegn(); return; } // linja er fjernet eller er alt en vare
+  const f = R.vareFelter(v);
+  if (f.feil) { v.fase = 'feil'; v.tekst = f.feil; kontekst.tegn(); return; }
+  if (r.feilFelt.size) { v.fase = 'feil'; v.tekst = 'Rett antallet som er merket rødt først.'; kontekst.tegn(); return; }
+  // Nytt innhold (eller «lag likevel») = ny forespørsel; samme innhold = samme id (serveren lager aldri to).
+  if (v.last && likevel && (v.last.navn !== f.navn || v.last.varenr !== f.varenr || v.last.enhet !== f.enhet)) likevel = false; // nytt innhold er ikke sjekket ennå
+  if (v.last && (v.last.navn !== f.navn || v.last.varenr !== f.varenr || v.last.enhet !== f.enhet || v.last.likevel !== likevel)) v.fid = crypto.randomUUID();
+  v.sender = true; v.fase = 'sender'; v.tekst = ''; v.likevel = likevel; r.opptatt = true; kontekst.tegn();
+  try {
+    // Linja må finnes på serveren: endringer som ikke er lagret (bare installatøren kan ha slike) lagres først.
+    if (r.endret()) { const rad = await lagre(r); if (!rad) { v.fase = 'feil'; v.tekst = 'Lista kunne ikke lagres først. Se meldingen over lista og prøv igjen.'; return; } }
+    v.last = { ...f, likevel };
+    let res;
+    try { res = R.tolkVareSvar(await tripletexNyVare(R.nyVareKropp({ foresporselId: v.fid, listeId: r.id, linjeId: v.linjeId, ...f, likevel }))); }
+    catch (e) { res = R.tolkVareSvar(null, e); }
+    if (res.type === 'laget') {
+      if (res.rad) { iMinne(res.rad); r.lastFra(res.rad); } else { await hentLister().catch(() => {}); const ny = ml.lister.get(r.id); if (ny) r.lastFra(ny); }
+      ml.varerTid = 0; // varen finnes i varesøket (hurtigkopien er oppdatert på serveren)
+      r.vare = null;
+      const ekstra = res.enhetUkjent ? ` ${R.VARE_TEKST.enhet_ukjent}.` : '';
+      melding(r, res.linjeOppdatert || !res.rad ? `«${f.navn}» er laget som vare i Tripletex.${ekstra}` : R.VARE_TEKST.linje_ikke_oppdatert, res.linjeOppdatert ? 'ok' : 'vent');
+    } else if (res.type === 'finnes') {
+      v.fase = 'finnes'; v.varer = res.varer; v.tekst = res.tekst; v.kanLikevel = res.kanLageLikevel;
+    } else { v.fase = res.type === 'feil' ? 'feil' : res.type; v.tekst = res.tekst; }
+  } finally { v.sender = false; r.opptatt = false; kontekst.tegn(); }
+}
+
+/** «Bruk varen som finnes»: linja blir varelinje (samme antall) via vanlig lagring. Bare installatøren kan endre lista. */
+async function brukFinnesVare(r, vare) {
+  const v = r.vare;
+  if (!v || r.opptatt || !erSjef() || vare?.tripletex_id == null) return;
+  const for_ = r.linjer;
+  r.linjer = r.linjer.map((l) => (l.id === v.linjeId ? R.linjeMedVare(l, vare) : l));
+  r.opptatt = true; kontekst.tegn();
+  try {
+    if (await lagre(r)) { r.vare = null; melding(r, `Linja bruker nå varen «${vare.navn}» fra Tripletex.`, 'ok'); }
+    else r.linjer = for_; // lagringen feilet: linja står som før (meldingen står over)
+  } finally { r.opptatt = false; kontekst.tegn(); }
+}
+
+function vareRad(r) {
+  const v = r.vare;
+  const felt = (id, etikett, verdi, attr = {}) => el('label', { klasse: 'ml-vare-felt' }, el('span', { klasse: 'liten', tekst: etikett }),
+    el('input', { type: 'text', 'data-test': id, value: verdi, disabled: v.sender, autocomplete: 'off', ...attr,
+      oninput: (e) => { v[id.replace('ml-vare-', '')] = e.target.value; },
+      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); sendVare(r, v.likevel); } } }));
+  const enheter = [...new Set([...R.VARE_ENHETER, v.enhet])];
+  const boks = el('div', { klasse: 'ml-vare', 'data-test': 'ml-vare', 'data-fase': v.fase });
+  boks.append(el('strong', { tekst: 'Lag som vare i Tripletex' }));
+  if (v.fase === 'finnes') {
+    boks.append(el('p', { klasse: 'ml-melding vent', 'data-test': 'ml-vare-tekst', tekst: v.tekst }));
+    for (const x of v.varer) {
+      const bruk = erSjef() && !x.inaktiv && x.tripletex_id != null;
+      boks.append(el('div', { klasse: 'ml-vare-treff', 'data-test': 'ml-vare-treff' },
+        el('span', { klasse: 'tekst', tekst: `${x.navn}${x.varenr ? ` · varenr. ${x.varenr}` : ''} · ${x.enhet || 'stk'}${x.inaktiv ? ' · inaktiv i Tripletex' : ''}` }),
+        bruk ? el('button', { type: 'button', klasse: 'hoved', 'data-test': 'ml-vare-bruk', disabled: r.opptatt, tekst: 'Bruk denne varen', onclick: () => brukFinnesVare(r, x) }) : null));
+    }
+    if (!erSjef()) boks.append(el('p', { klasse: 'liten', tekst: 'Varen ligger i varesøket. Installatøren kan velge den på linja.' }));
+    const kn = el('div', { klasse: 'knapper' });
+    if (v.kanLikevel) kn.append(el('button', { type: 'button', klasse: 'knapp', 'data-test': 'ml-vare-likevel', disabled: r.opptatt, tekst: 'Lag ny vare likevel', onclick: () => sendVare(r, true) }));
+    kn.append(el('button', { type: 'button', klasse: 'knapp', 'data-test': 'ml-vare-endre', disabled: r.opptatt, tekst: 'Endre navn eller varenummer', onclick: () => { v.fase = 'skjema'; v.tekst = ''; v.likevel = false; kontekst.tegn(); } }),
+      el('button', { type: 'button', klasse: 'knapp', 'data-test': 'ml-vare-avbryt', disabled: r.opptatt, tekst: 'Avbryt', onclick: () => lukkVare(r) }));
+    boks.append(kn);
+    return boks;
+  }
+  if (v.tekst) boks.append(el('p', { klasse: `ml-melding ${v.fase === 'feil' ? 'feil' : 'vent'}`, role: 'status', 'data-test': 'ml-vare-tekst', tekst: v.tekst }));
+  boks.append(el('div', { klasse: 'ml-vare-felter' },
+    felt('ml-vare-navn', 'Navn', v.navn, { maxlength: String(R.MAKS_VARENAVN) }),
+    felt('ml-vare-varenr', 'Varenummer (valgfritt)', v.varenr, { maxlength: String(R.MAKS_VARENR) }),
+    el('label', { klasse: 'ml-vare-felt' }, el('span', { klasse: 'liten', tekst: 'Enhet' }),
+      el('select', { 'data-test': 'ml-vare-enhet', disabled: v.sender, onchange: (e) => { v.enhet = e.target.value; } },
+        ...enheter.map((e) => el('option', { value: e, tekst: e, selected: e === v.enhet }))))));
+  const ugjort = v.fase === 'uviss' || v.fase === 'vent' || v.fase === 'feil';
+  boks.append(el('div', { klasse: 'knapper' },
+    el('button', { type: 'button', klasse: 'hoved', 'data-test': 'ml-vare-lag', disabled: v.sender || r.opptatt, tekst: v.sender ? 'Lager varen …' : (ugjort && v.last ? 'Prøv igjen' : 'Lag vare'), onclick: () => sendVare(r, v.likevel) }),
+    el('button', { type: 'button', klasse: 'knapp', 'data-test': 'ml-vare-avbryt', disabled: v.sender, tekst: 'Avbryt', onclick: () => lukkVare(r) })));
+  return boks;
 }
 
 // ---------------------------------------------------------------- byggeklosser
@@ -499,7 +641,7 @@ function tegnKnapper() {
         b.push(el('button', { type: 'button', klasse: 'knapp', 'data-test': 'ml-kom-fram', disabled: dis, tekst: 'Den kom fram', onclick: () => komFram(r) }));
       }
     } else if (rad.status === 'sendt' || rad.status === 'feil') {
-      b.push(el('button', { type: 'button', klasse: 'hoved', 'data-test': 'ml-godkjenn', disabled: sendDis, tekst: 'Godkjenn', onclick: () => godkjennOgSend(r) }));
+      b.push(el('button', { type: 'button', klasse: 'hoved', 'data-test': 'ml-godkjenn', disabled: sendDis, tekst: r.opptatt ? 'Lagrer …' : 'Godkjenn', onclick: () => godkjennOgSend(r) }));
     }
     if (rad.status === 'sender') b.push(el('span', { klasse: 'liten', tekst: 'Lista sendes nå. Vent litt, så oppdateres den.' }));
   } else if (!sjef) {
@@ -508,6 +650,9 @@ function tegnKnapper() {
   if (r.opptatt) b.push(el('span', { klasse: 'liten', 'data-test': 'ml-opptatt', tekst: 'Vent …' }));
   knapper.replaceChildren(...b);
 }
+
+/** Knappen «Lag som vare i Tripletex»: installatør og kontor, bare på fritekstlinjer, bare når funksjonen er på (ellers som før). */
+const kanVare = (r, l) => !r.ny && R.kanLageVare({ paa: mlPaa(), koblet: tripletexKoblet(), rad: ml.lister.get(r.id), linje: l });
 
 function linjeTabell(r, kanRedigere) {
   const t = el('table', { klasse: 'ml-linjer', 'data-test': 'ml-linjer' },
@@ -525,13 +670,15 @@ function linjeTabell(r, kanRedigere) {
         onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } })
       : el('span', { tekst: R.antallTekst(l.antall) });
     tb.append(el('tr', { 'data-test': 'ml-linje', 'data-linje': l.id },
-      el('td', {}, el('span', { tekst: l.navn }), fri ? el('span', { klasse: 'brikke ml-fri', tekst: l.kilde === 'romkart' ? 'fritekst (romkart)' : 'fritekst' }) : null),
+      el('td', {}, el('span', { tekst: l.navn }), fri ? el('span', { klasse: 'brikke ml-fri', tekst: l.kilde === 'romkart' ? 'fritekst (romkart)' : 'fritekst' }) : null,
+        kanVare(r, l) && r.vare?.linjeId !== l.id ? el('button', { type: 'button', klasse: 'knapp liten-knapp ml-lag-vare', 'data-test': 'ml-lag-vare', disabled: r.opptatt, tekst: 'Lag som vare i Tripletex', onclick: () => aapneVare(r, l) }) : null),
       el('td', { tekst: l.varenr || '' }),
       el('td', { klasse: 'tall' }, antall),
       el('td', { tekst: l.enhet || 'stk' }),
       kanRedigere ? el('td', {}, el('button', { type: 'button', klasse: 'knapp liten-knapp', 'data-test': 'ml-fjern', 'aria-label': `Fjern ${l.navn}`, tekst: 'Fjern', onclick: () => {
-        r.linjer = r.linjer.filter((x) => x.id !== l.id); r.feilFelt.delete(l.id); kontekst.tegn();
+        r.linjer = r.linjer.filter((x) => x.id !== l.id); r.feilFelt.delete(l.id); if (r.vare?.linjeId === l.id) r.vare = null; kontekst.tegn();
       } })) : null));
+    if (r.vare?.linjeId === l.id) tb.append(el('tr', { 'data-test': 'ml-vare-rad' }, el('td', { colspan: '5' }, vareRad(r))));
   });
   if (!r.linjer.length) tb.append(el('tr', {}, el('td', { colspan: '5', klasse: 'tom', tekst: kanRedigere ? 'Ingen varer ennå. Søk under, eller hent forslag fra romkart.' : 'Ingen linjer.' })));
   t.append(tb);

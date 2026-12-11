@@ -1,5 +1,6 @@
 // Materialliste til Tripletex (jobb 1292, kontrakt ~/Apper-filer/Elektrikerhjelpen/materialliste/FORMAT.md): rene funksjoner,
 // testet i test/materialliste.test.mjs. Tekstene er de samme på iOS, Android og kontorsiden (FORMAT §1 og §2 «Svar og feil»).
+import { erUtdatert, UTDATERT_TEKST } from './feilregler.js';
 
 export const MAKS_LINJER = 300;
 export const MAKS_ANTALL = 100000;
@@ -85,6 +86,7 @@ export function feilKode(e) {
 
 export function feilTekst(e) {
   const k = feilKode(e);
+  if (!k && erUtdatert(e)) return UTDATERT_TEKST;
   return k ? FEIL_TEKST[k] : (e?.message || 'Noe gikk galt.');
 }
 
@@ -246,4 +248,98 @@ export function innsending({ id, bedriftId, kundeId, linjer, merknad, naa = new 
     merknad: String(merknad ?? '').trim().slice(0, MAKS_MERKNAD) || null,
     sendt_tid: naa.toISOString(),
   };
+}
+
+// ---------------------------------------------------------------- ny vare fra fritekst (jobb 1448, FORMAT §7)
+// Tekstene er de samme som serverens (TTV_TEKST) og som på appene (FORMAT §1). Ingen firmanavn her: modulen kan løftes ut i grunnmuren.
+
+export const MAKS_VARENAVN = 100;
+export const MAKS_VARENR = 50;
+export const MAKS_VARE_ENHET = 20;
+export const VARE_ENHETER = ['stk', 'm', 'pk', 't'];
+
+export const VARE_TEKST = {
+  ikke_innlogget: 'Logg inn på nytt',
+  ikke_lov: 'Bare installatør og kontor kan lage varer i Tripletex',
+  ikke_paa: 'Materialliste til Tripletex er slått av i bedriften',
+  ikke_koblet: 'Bedriften er ikke koblet til Tripletex',
+  koblingen_avvist: 'Tripletex-koblingen må fornyes (koble til på nytt under Bedriften)',
+  ugyldig: 'Noe i forespørselen er ugyldig',
+  ukjent_liste: 'Fant ikke lista',
+  ukjent_linje: 'Fant ikke linja i lista',
+  linje_ikke_fritekst: 'Linja er allerede en vare',
+  feil_status: 'Lista kan ikke endres nå',
+  opptatt: 'Varen lages akkurat nå – prøv igjen om litt',
+  finnes: 'Finnes fra før i Tripletex – bruk varen som finnes?',
+  varenr_finnes: 'Varenummeret er i bruk i Tripletex – bruk varen som finnes',
+  mangler_tilgang: 'Tripletex-integrasjonen mangler tilgang til å lage varer. Installatøren må krysse av for «Produkt – skriving» (Product – write) for integrasjonen i Tripletex',
+  uviss: 'Usikker – sjekk i Tripletex',
+  tidsavbrudd: 'Fikk ikke svar. Varen kan være laget. Trykk Prøv igjen – det sjekkes først, så det blir ikke to',
+  lagring_feilet: 'Varen ble laget i Tripletex, men lagringen her feilet – prøv igjen om noen minutter, da brukes varen som ble laget',
+  sok_feilet: 'Fikk ikke sjekket om varen finnes i Tripletex – ingenting er laget, prøv igjen',
+  avvist: 'Tripletex avviste varen',
+  for_ofte: 'Tripletex ba oss vente – prøv igjen om litt',
+  tripletex_nede: 'Fikk ikke kontakt med Tripletex – ingenting er laget, prøv igjen',
+  serverfeil: 'Noe gikk galt på serveren – prøv igjen',
+  ingen_nett: 'Fikk ikke svar. Varen kan være laget. Trykk Prøv igjen – det sjekkes først, så det blir ikke to',
+  linje_ikke_oppdatert: 'Varen er laget i Tripletex og ligger i varesøket, men lista ble endret samtidig. Velg varen på linja på nytt',
+  enhet_ukjent: 'Enheten finnes ikke i Tripletex – varen er laget uten enhet',
+};
+
+/** Knappen «Lag som vare i Tripletex»: bare for fritekstlinje i en liste som kan endres, når funksjonen er på og bedriften er koblet. */
+export function kanLageVare({ paa, koblet, rad, linje }) {
+  return !!(paa && koblet && rad && kanEndres(rad) && linje && linje.tripletex_id == null && rensNavn(linje.navn));
+}
+
+/** Navnet slik det forhåndsutfylles: renset og kuttet til varenavnets grense (100). */
+export const varenavnFra = (navn) => rensNavn(navn).slice(0, MAKS_VARENAVN);
+
+/** Rensing av feltene før sending (samme som serveren: mellomrom trimmes, varenr valgfritt). Gir { navn, varenr, enhet } eller { feil }. */
+export function vareFelter({ navn, varenr, enhet }) {
+  const n = varenavnFra(navn);
+  const v = String(varenr ?? '').replace(/[\t\n\r ]+/g, ' ').trim();
+  const e = String(enhet ?? '').trim() || 'stk';
+  if (!n) return { feil: 'Skriv et navn på varen' };
+  if (v.length > MAKS_VARENR) return { feil: `Varenummeret kan ha maks ${MAKS_VARENR} tegn` };
+  if (e.length > MAKS_VARE_ENHET) return { feil: 'Enheten er for lang' };
+  return { navn: n, varenr: v, enhet: e };
+}
+
+/**
+ * Tolker svaret fra tripletex-materialliste (hva = ny_vare) eller en feil (kastet ApiFeil) til én av:
+ * { type: 'laget', rad, vare, linjeOppdatert, enhetUkjent } | { type: 'finnes', varer, tekst, kanLageLikevel }
+ * | { type: 'uviss'|'feil'|'vent', tekst } . `vent` = prøv igjen om litt (opptatt, uten nett); samme foresporsel_id.
+ */
+export function tolkVareSvar(svar, feil = null) {
+  if (feil) {
+    const k = feil.status === 0 ? 'ingen_nett' : (typeof feil.kode === 'string' && VARE_TEKST[feil.kode] ? feil.kode : (feil.status === 401 ? 'ikke_innlogget' : null));
+    // 5xx: funksjonen kan ha laget varen før den feilet (som «Godkjenn og send»): aldri «ingenting er laget» her.
+    if (feil.status >= 500 && feil.kode !== 'ikke_satt_opp') return { type: 'uviss', tekst: VARE_TEKST.ingen_nett };
+    if (k === 'ingen_nett') return { type: 'uviss', tekst: VARE_TEKST.ingen_nett };
+    if (k === 'opptatt') return { type: 'vent', tekst: VARE_TEKST.opptatt };
+    if (k === 'ikke_satt_opp') return { type: 'feil', tekst: 'Tripletex er ikke satt opp på serveren' };
+    return { type: 'feil', tekst: k ? VARE_TEKST[k] : (feil.message || VARE_TEKST.serverfeil) };
+  }
+  const s = svar?.status;
+  const tekst = typeof svar?.tekst === 'string' && svar.tekst ? svar.tekst : null;
+  if (s === 'laget') {
+    return { type: 'laget', rad: svar.rad ?? null, vare: svar.vare ?? null, linjeOppdatert: svar.linje_oppdatert !== false, enhetUkjent: svar.enhet_ukjent === true };
+  }
+  if (s === 'finnes') {
+    const varer = Array.isArray(svar.varer) ? svar.varer : [];
+    return { type: 'finnes', varer, tekst: tekst ?? VARE_TEKST.finnes, kanLageLikevel: !varer.some((v) => v.grunn === 'varenr') };
+  }
+  if (s === 'uviss') return { type: 'uviss', tekst: tekst ?? VARE_TEKST.uviss };
+  if (s === 'feil') return { type: 'feil', tekst: tekst ?? VARE_TEKST[svar?.foresporsel?.feil_kode] ?? VARE_TEKST.serverfeil };
+  return { type: 'uviss', tekst: VARE_TEKST.uviss };
+}
+
+/** Linja etter «Bruk varen som finnes»: blir varelinje med samme antall og id (kilde «register»). */
+export function linjeMedVare(linje, v) {
+  return { ...linje, tripletex_id: v.tripletex_id, varenr: String(v.varenr ?? '').slice(0, MAKS_VARENR), navn: rensNavn(v.navn) || linje.navn, enhet: String(v.enhet ?? '').trim().slice(0, MAKS_VARE_ENHET) || linje.enhet || 'stk', kilde: 'register' };
+}
+
+/** Kroppen til kallet. Bare disse feltene (FORMAT §7). `foresporsel_id` er den samme ved alle forsøk med samme innhold. */
+export function nyVareKropp({ foresporselId, listeId, linjeId, navn, varenr, enhet, likevel = false }) {
+  return { hva: 'ny_vare', foresporsel_id: foresporselId, liste_id: listeId, linje_id: linjeId, navn, ...(varenr ? { varenr } : {}), enhet, lag_likevel: likevel === true };
 }

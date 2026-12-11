@@ -1,7 +1,7 @@
 // Dokumentasjon per kunde (jobb 1135): skjema (bedriftens maler og utfyllinger, E3 + 3.13), bilder/PDF med punkter (1042)
 // og «Send til Tripletex» (1062, testmodus). Alt ligger bare i minnet; ingenting lagres i nettleseren.
 import { rpc, kall, hentFil, tripletexSend, ApiFeil } from './api.js';
-import { lager, brukRad, harNivaa, synlig, tegnPaaNytt } from './data.js';
+import { lager, forsoksId, forsoksIdFerdig, brukRad, harNivaa, synlig, tegnPaaNytt, KOLONNER } from './data.js';
 import { Pdf, Flyt, A4, jpegInfo, brytLinjer } from './pdf.js';
 import { lesPunkter, telling, tellingTekst, SYMBOLER, kursFarge } from './punkter.js';
 
@@ -95,10 +95,21 @@ export async function lagreMal({ id = null, navn, beskrivelse = '', punkter, ver
   const n = String(navn ?? '').trim();
   if (!n) throw new Error('Malen må ha et navn.');
   if (n.length > 120) throw new Error('Navnet kan ha høyst 120 tegn.');
-  return brukRad('sjekkliste_mal', await rpc('lagre_sjekkliste_mal', {
-    p_id: id ?? crypto.randomUUID().toLowerCase(), p_bedrift: lager.bedrift.id, p_navn: n, p_beskrivelse: String(beskrivelse ?? '').slice(0, 1000),
+  // Ny mal: fast id per forsøk (jobb 1516, M3), så et nytt trykk etter borte svar ikke lager en mal til.
+  const malId = id ?? forsoksId('mal', { n, beskrivelse, punkter, startmal });
+  const r = brukRad('sjekkliste_mal', await rpc('lagre_sjekkliste_mal', {
+    p_id: malId, p_bedrift: lager.bedrift.id, p_navn: n, p_beskrivelse: String(beskrivelse ?? '').slice(0, 1000),
     p_punkter: rensMalPunkter(punkter), p_startmal: startmal, p_versjon: versjon,
   }));
+  if (!id) forsoksIdFerdig('mal');
+  return r;
+}
+
+/** Malen slik den er på serveren nå (jobb 1515, B5: «Last inn på nytt og behold mine endringer»). */
+export async function hentMal(id) {
+  const [r] = await kall('GET', `/rest/v1/sjekkliste_mal?select=${KOLONNER.sjekkliste_mal}&id=eq.${id}&bedrift_id=eq.${lager.bedrift.id}`);
+  if (r) brukRad('sjekkliste_mal', r);
+  return r ?? null;
 }
 
 export async function slettMal(m) {
@@ -181,7 +192,7 @@ export async function hentTripletex({ kast = false } = {}) {
   const m = new Map();
   tt.rader = (Array.isArray(liste) ? liste : liste.kunder ?? []).filter((k) => k && typeof k.tripletex_id === 'number');
   for (const k of tt.rader) {
-    if (k?.kunde_id && ['ny', 'koblet'].includes(k.valg)) m.set(k.kunde_id, { nr: k.nr ?? null, tripletexId: k.tripletex_id, inaktiv: !!k.inaktiv });
+    if (k?.kunde_id && ['ny', 'koblet'].includes(k.valg)) m.set(k.kunde_id, { nr: k.nr ?? null, tripletexId: k.tripletex_id, inaktiv: !!k.inaktiv, fjernet: !!k.fjernet });
   }
   tt.kunder = m;
 }
@@ -352,14 +363,26 @@ export async function firmaHode() {
   const f = { id: lager.bedrift.id, navn: lager.bedrift.navn, orgnr: null, logo: null };
   try {
     // Firmahodet (navn, org.nr., logo) – samme felt som appens PDF-er. Huskes bare når hentingen lyktes.
-    const [b] = await kall('GET', `/rest/v1/bedrift?select=navn,org_nr,logo_sti&id=eq.${lager.bedrift.id}`);
+    // Adresse og telefon (jobb 1518, K8) leses når basen har kolonnene; ellers hodet som før.
+    const grunn = `/rest/v1/bedrift?id=eq.${lager.bedrift.id}&select=`;
+    const [b] = await kall('GET', `${grunn}navn,org_nr,logo_sti,adresse,telefon`).catch(() => kall('GET', `${grunn}navn,org_nr,logo_sti`));
     if (b) {
       f.navn = b.navn || f.navn; f.orgnr = b.org_nr || null;
+      f.adresse = b.adresse || null; f.telefon = b.telefon || null;
       if (b.logo_sti) f.logo = await somJpeg(await fil(b.logo_sti), 400).catch(() => null);
     }
     firma = f;
   } catch { /* bare navnet denne gangen; prøves igjen neste PDF */ }
   return f;
+}
+
+/** Linjene under firmanavnet i PDF-hodet: org.nr., adresse og telefon (bare det som finnes). */
+export function hodeLinjer(f) {
+  const l = [];
+  if (f.orgnr) l.push(`Org.nr. ${f.orgnr}`);
+  const ad = [f.adresse, f.telefon ? `Tlf. ${f.telefon}` : null].filter(Boolean).join(' · ');
+  if (ad) l.push(ad);
+  return l;
 }
 
 function lagHode(f, tittel) {
@@ -370,7 +393,8 @@ function lagHode(f, tittel) {
       if (p.bilde(f.logo.bytes, 48, 36, b, h)) x = 48 + b + 12;
     }
     p.tekst(f.navn, x, 52, { str: 13, fet: true });
-    if (f.orgnr) p.tekst(`Org.nr. ${f.orgnr}`, x, 67, { str: 9, rgb: [107, 107, 112] });
+    const under = hodeLinjer(f);
+    under.forEach((l, i) => p.tekst(l, x, 65 + i * 10, { str: 8.5, rgb: [107, 107, 112] }));
     p.tekst(nr > 1 ? `${tittel} (forts.)` : '', A4.b - 48 - 160, 52, { str: 9, rgb: [107, 107, 112] });
     p.linje(48, 80, A4.b - 48, 80, { rgb: [255, 214, 10], tykk: 2 });
     return 96;

@@ -22,6 +22,18 @@ export class ApiFeil extends Error {
 /** Kalles når innloggingen er borte (fornying nektet / 401 etter fornying). */
 export function vedUtlogget(fn) { lyttere.add(fn); }
 
+// B4 (jobb 1519): «Logg ut» i én fane logger ut alle åpne faner (BroadcastChannel) og trekker alle økter på serveren (scope=global).
+// Kanalen bærer bare beskjeden «logg ut», aldri tokens eller data.
+let kanal = null;
+try { kanal = typeof BroadcastChannel === 'function' ? new BroadcastChannel('ehk-logg-ut') : null; } catch { kanal = null; }
+if (kanal) {
+  kanal.unref?.(); // Node (testene): kanalen holder ikke prosessen oppe
+  kanal.onmessage = (ev) => {
+    if (ev.data !== 'logg-ut' || !okt) return;
+    for (const fn of lyttere) { try { fn('annen'); } catch { /* */ } }
+  };
+}
+
 function lagre() {
   try {
     if (okt) sessionStorage.setItem(OKT_NOKKEL, JSON.stringify(okt));
@@ -67,10 +79,12 @@ export function utloptGrunn(naa = Date.now()) {
 }
 
 // kropp = JSON; skjema = FormData (multipart, nettleseren setter Content-Type); somBlob = svaret er en fil.
-async function raa(metode, sti, { kropp, skjema, hoder = {}, token, somBlob = false } = {}) {
+async function raa(metode, sti, { kropp, skjema, hoder = {}, token, somBlob = false, ms = 0 } = {}) {
   // Absolutt adresse (innloggingen sendes med) bare til den falske tripletex-send i testene (127.0.0.1 på testbasen).
   if (/^https?:/.test(sti) && !(SERVER.test && sti.startsWith('http://127.0.0.1:'))) throw new ApiFeil(0, 'ugyldig', 'Ugyldig adresse');
   let r;
+  const avbryt = ms ? new AbortController() : null;
+  const timer = ms ? setTimeout(() => avbryt.abort(), ms) : null;
   try {
     r = await fetch((/^https?:/.test(sti) ? '' : SERVER.url) + sti, {
       method: metode,
@@ -84,12 +98,19 @@ async function raa(metode, sti, { kropp, skjema, hoder = {}, token, somBlob = fa
       cache: 'no-store',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
+      ...(avbryt ? { signal: avbryt.signal } : {}),
     });
   } catch (e) {
+    if (timer) clearTimeout(timer);
+    if (avbryt?.signal.aborted) throw new ApiFeil(0, 'tidsavbrudd', 'Fikk ikke svar i tide.');
     throw new ApiFeil(0, 'nett', 'Får ikke kontakt med serveren. Sjekk nettet.');
   }
   if (somBlob && r.ok) return r.blob();
-  const tekst = await r.text();
+  let tekst;
+  try { tekst = await r.text(); } catch (e) {
+    if (avbryt?.signal.aborted) throw new ApiFeil(0, 'tidsavbrudd', 'Fikk ikke svar i tide.');
+    throw new ApiFeil(0, 'nett', 'Får ikke kontakt med serveren. Sjekk nettet.');
+  } finally { if (timer) clearTimeout(timer); }
   let data = null;
   if (tekst) { try { data = JSON.parse(tekst); } catch { data = tekst; } }
   if (!r.ok) {
@@ -174,28 +195,29 @@ function utlogget() {
 }
 
 /** Logger ut på serveren (trekker refresh-tokenet) og tømmer alt lokalt. */
-export async function loggUtServer() {
+export async function loggUtServer({ alle = false, fraAnnenFane = false } = {}) {
   const t = okt?.access_token;
+  if (alle && kanal) { try { kanal.postMessage('logg-ut'); } catch { /* */ } }
   okt = null;
   generasjon++;
   fornyer = null;
   lagre();
   try { sessionStorage.clear(); } catch { /* */ }
-  if (t) { try { await raa('POST', '/auth/v1/logout?scope=local', { token: t }); } catch { /* best mulig */ } }
+  if (t && !fraAnnenFane) { try { await raa('POST', `/auth/v1/logout?scope=${alle ? 'global' : 'local'}`, { token: t }); } catch { /* best mulig */ } }
 }
 
 // ---------------------------------------------------------------- data
 
-export async function kall(metode, sti, { kropp, skjema, hoder, somBlob } = {}) {
+export async function kall(metode, sti, { kropp, skjema, hoder, somBlob, ms } = {}) {
   let token = await gyldigToken();
   try {
-    return await raa(metode, sti, { kropp, skjema, hoder, token, somBlob });
+    return await raa(metode, sti, { kropp, skjema, hoder, token, somBlob, ms });
   } catch (e) {
     if (e.status !== 401) throw e;
     try { await forny(); } catch (f) { if (fornyingNektet(f)) utlogget(); throw f; }
     if (!okt) throw new ApiFeil(401, 'ingen_okt', 'Ikke innlogget');
     token = okt.access_token;
-    try { return await raa(metode, sti, { kropp, skjema, hoder, token, somBlob }); } catch (g) { if (g.status === 401) utlogget(); throw g; }
+    try { return await raa(metode, sti, { kropp, skjema, hoder, token, somBlob, ms }); } catch (g) { if (g.status === 401) utlogget(); throw g; }
   }
 }
 
@@ -217,11 +239,17 @@ export function tripletexSend(meta, blob, filnavn) {
 export function tripletexFunksjon(navn, kropp) {
   if (!['tripletex-kunde', 'tripletex-hent'].includes(navn)) throw new Error('Ukjent funksjon');
   const sti = SERVER.tripletexSend ? SERVER.tripletexSend.replace(/\/tripletex-send$/, `/${navn}`) : `/functions/v1/${navn}`;
-  return kall('POST', sti, { kropp });
+  return kall('POST', sti, { kropp, ms: 40_000 }); // aldri uendelig ventetid: «Sender …» må alltid ta slutt
 }
 
 /** Edge Function «tripletex-materialliste» (jobb 1292, FORMAT §2): «Godkjenn og send». I testene: den falske 127.0.0.1-tjenesten. */
 export function tripletexMaterialliste(kropp) {
+  const sti = SERVER.tripletexSend ? SERVER.tripletexSend.replace(/\/tripletex-send$/, '/tripletex-materialliste') : '/functions/v1/tripletex-materialliste';
+  return kall('POST', sti, { kropp });
+}
+
+/** Ny vare i Tripletex fra en fritekstlinje (jobb 1448, FORMAT §7): samme Edge Function, hva = ny_vare. */
+export function tripletexNyVare(kropp) {
   const sti = SERVER.tripletexSend ? SERVER.tripletexSend.replace(/\/tripletex-send$/, '/tripletex-materialliste') : '/functions/v1/tripletex-materialliste';
   return kall('POST', sti, { kropp });
 }

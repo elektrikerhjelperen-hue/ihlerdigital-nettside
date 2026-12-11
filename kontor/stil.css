@@ -56,6 +56,8 @@ input, textarea, select { font: inherit; color: var(--tekst); background: var(--
 .liten { color: var(--gra); font-size: 13px; }
 .feil { color: var(--rod); }
 .melding { color: var(--tekst); }
+.ny-versjon { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; background: var(--gul); color: #000; padding: 8px 12px; font-weight: 600; }
+.ny-versjon .hoved { background: #fff; }
 .testmerke { background: #ffe0b2; color: #7a3d00; border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 600; }
 .hoved { background: var(--gul); border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 700; color: #000; }
 .hoved:disabled { opacity: .5; cursor: default; }
@@ -367,6 +369,8 @@ ol.malpunkter li.malpunkt { display: block; border: 1px solid var(--linje); bord
 .nytt-rad { display: flex; gap: 8px; }
 .nytt-rad input { flex: 1; height: 42px; padding: 0 12px; border: 1px dashed var(--inn-kant); border-radius: 10px; }
 .ulagret { color: #b45309; font-weight: 600; }
+/* Jobb 1517: «Ikke lagret» ved felt og i lista skal synes (ikke bare farget tekst) */
+[data-test="ikke-lagret"] { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
 .forhand-tittel { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--gra); margin: 4px 0 8px; }
 .telefon { border: 8px solid #18181b; border-radius: 30px; background: #f2f2f4; padding: 14px 10px; color: #18181b; }
 .tlf-innhold { display: flex; flex-direction: column; gap: 8px; }
@@ -429,6 +433,8 @@ section.kort > h2 { font-size: 17px; }
 .kk-knapper .knapper { margin: 0; }
 .kk-knapper .tt-linje { margin: 0; }
 @media (max-width: 1150px) { .topp .oppdatert { display: none; } .topp .bedrift { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+/* K6 (jobb 1519): med et skjema åpent til høyre (panelet 380 px) får malredigeringen to kolonner til ned i 1600 px, ikke tre. */
+@media (max-width: 1600px) { .ramme.med-panel .skjemaer { grid-template-columns: 200px minmax(0, 1fr); } .ramme.med-panel .malforhand { grid-column: 2; } }
 @media (max-width: 1250px) { .skjemaer { grid-template-columns: 200px minmax(0, 1fr); } .malforhand { grid-column: 2; } }
 @media (max-width: 900px) {
   .ramme, .ramme.med-panel { grid-template-columns: 1fr; }
@@ -609,3 +615,51 @@ dialog.stor .tt-liste { max-height: 70vh; }
 .ml-knapper { padding: 6px 0 0; }
 .ml-topp { display: flex; align-items: center; gap: 14px; margin: 8px 0 10px; }
 .ml-topp .ml-status { font-size: 14px; padding: 3px 10px; }
+
+.avtalelinje { background: var(--gul-flate); border: 1px solid var(--gul-kant); border-radius: 10px; padding: 10px 14px; margin: 0 0 12px; font-size: 14px; }
+
+/* Tripletex: kunder og prosjekter (jobb 1445, modul ttp) */
+.ttp-kort .kk-felt { max-width: 420px; }
+.ttp-rad .hoyre { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.ttp-konflikt-tittel { font-weight: 700; margin: 8px 0 2px; }
+.ttp-konflikt-rad { border: 1px solid var(--inn-kant); border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: var(--oransje-lys, #fff1d6); }
+.ttp-konflikt-rad .knapper { margin-top: 8px; }
+.ttp-leder { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 10px; }
+
+/* Ny vare fra fritekst (jobb 1448) */
+.ml-lag-vare { display: block; margin-top: 6px; }
+.ml-vare { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--linje); border-radius: 10px; background: var(--flate-hover); }
+.ml-vare-felter { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.ml-vare-felt { display: grid; gap: 2px; min-width: 120px; }
+.ml-vare-felt input[type="text"] { min-width: 220px; }
+.ml-vare-treff { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--linje); }
+.ml-vare-treff .tekst { flex: 1; }
+
+/* Avvik og skader (jobb 1451). Egne klasser med prefikset avvik-. */
+.avvik-filter { margin: 0 0 10px; }
+.avvik-filter .knapp.valgt { background: var(--bla-lys); border-color: var(--lenke); font-weight: 700; }
+.avvik-rad .hoyre { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.avvik-h3 { font-size: 14px; margin: 14px 0 4px; color: var(--gra); }
+.avvik-tekst { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0 8px; }
+.avvik-notat { padding: 8px 10px; margin: 6px 0; border-radius: 10px; background: var(--brikke); }
+.avvik-notatskjema textarea, #avvik-skjema textarea, #avvik-skjema select { width: 100%; padding: 9px 12px; border: 1px solid var(--inn-kant); border-radius: 10px; margin: 4px 0; font: inherit; }
+.avvik-ansvarlige { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.avvik-valg { display: flex; align-items: center; gap: 8px; font-weight: 400; min-height: 40px; }
+.avvik-valg input { width: auto; }
+#avvik-skjema label { display: block; font-weight: 600; margin: 12px 0 4px; font-size: 14px; }
+#avvik-skjema .feil { color: var(--rod); font-weight: 600; }
+[data-test="avvik-registrer"][hidden] { display: none !important; }
+
+/* Rekkefølge på tavla (jobb 1452): tynn linje der kortet havner */
+.slipplinje { height: 4px; border-radius: 2px; background: #eab308; margin: -2px 0; pointer-events: none; }
+.tavlekort:focus-visible { outline: 3px solid #eab308; outline-offset: 2px; }
+
+/* K7 (jobb 1519): smal visning (200 % zoom = ca. 683 px) uten vannrett rulling: toppen brytes over flere linjer, menyen får ikke gjøre siden bredere. */
+@media (max-width: 900px) {
+  .ramme, .ramme.med-panel, .ramme.meny-redigeres, .ramme.meny-redigeres.med-panel { grid-template-columns: minmax(0, 1fr); }
+  .topp { flex-wrap: wrap; row-gap: 6px; }
+  .topp .merke { white-space: normal; }
+  .topp .fyll { display: none; }
+  .toppsok { min-width: 0; }
+  .side, .innhold, .panel { min-width: 0; }
+}

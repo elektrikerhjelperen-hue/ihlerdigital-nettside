@@ -69,6 +69,12 @@ async function brukStille(rad, foer) {
     }
     await rpc('tripletex_kunde_forrige', { p_bedrift: lager.bedrift.id, p_tripletex_id: rad.tripletex_id, p_felt: h.felt, p_verdi: h.verdi });
   }
+  // Felt som er tomme begge steder kvitteres også (forrige = tomt): ellers regner serveren en telefon som legges inn senere som
+  // «endret begge steder» fordi grunnlaget mangler (jobb 1495, samleprøven).
+  for (const f of ['navn', 'adresse', 'telefon', 'epost']) {
+    if (trim(rad.felt?.[f]) !== '' || trim(foer[f]) !== '' || Object.hasOwn(rad.forrige ?? {}, f)) continue;
+    await rpc('tripletex_kunde_forrige', { p_bedrift: lager.bedrift.id, p_tripletex_id: rad.tripletex_id, p_felt: f, p_verdi: '' }).catch(() => {});
+  }
 }
 
 /** Kobler kunden til Tripletex-raden. Kaster med appens tekst når Tripletex-kunden allerede er koblet til en annen. */

@@ -1,5 +1,6 @@
 // Felles hjelpere for skjermen (jobb 1135: delt mellom app.js og kundeside.js). All tekst med textContent.
 import { dagStart } from './flett.js';
+import { erUtdatert, UTDATERT_TEKST } from './feilregler.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -71,11 +72,28 @@ export function feiltekst(e) {
   if (e?.status === 429 || /over_(request|email|sms)_rate_limit|rate limit|request limit/i.test(`${e?.kode} ${e?.message}`)) return 'For mange innlogginger akkurat nå. Prøv igjen om noen minutter.';
   if (e?.status === 403 || e?.kode === '42501') return 'Du har ikke lov til dette.';
   if (e?.status === 402) return 'Bedriften trenger Prosjekt eller Firma for dette.';
+  // B3 (jobb 1519): databasen er nyere enn siden (manglende funksjon/kolonne): norsk tekst, den tekniske står bare i konsollen.
+  if (erUtdatert(e)) return UTDATERT_TEKST;
+  if (e?.status >= 500 && /^Serveren svarte \d+$/.test(String(e?.message ?? ''))) return 'Noe gikk galt på serveren – prøv igjen om litt.';
   return e?.message || 'Noe gikk galt.';
 }
 
+/** K9 (jobb 1519): en fane som står oppe og møter en nyere database, får en fast linje øverst (ikke bare en melding som forsvinner). */
+export function visUtdatert() {
+  if (document.getElementById('ny-versjon')) return;
+  const b = el('div', { id: 'ny-versjon', klasse: 'ny-versjon', role: 'alert', 'data-test': 'ny-versjon' },
+    el('span', { tekst: 'Det finnes en ny versjon av siden. Last inn på nytt for at alt skal virke.' }),
+    el('button', { type: 'button', klasse: 'hoved', tekst: 'Last inn på nytt', onclick: () => location.reload() }));
+  document.body.prepend(b);
+}
+
 export async function gjor(fn) {
-  try { return await fn(); } catch (e) { console.error(e); vis(feiltekst(e), { feil: true }); return undefined; }
+  try { return await fn(); } catch (e) {
+    console.error(e);
+    if (erUtdatert(e)) visUtdatert();
+    if (!e?.stille) vis(feiltekst(e), { feil: true });
+    return undefined;
+  }
 }
 
 export function bekreft(tittel, tekst, ja = 'OK', nei = 'Avbryt', { standardNei = false } = {}) {
@@ -120,4 +138,157 @@ export async function gjenopprettUlagret(data) {
   for (const [navn, d] of Object.entries(data ?? {})) {
     try { await bevarere.get(navn)?.gjenopprett?.(d); } catch (e) { console.error(e); }
   }
+}
+
+// ---------------------------------------------------------------- lagringer som feilet (M4, jobb 1517)
+// En lagring som feilet (nett borte, server nede), regnes fortsatt som ulagret: den står i denne køen (bare i minnet),
+// vises som «Ikke lagret» ved feltet, og prøves igjen når nettet er tilbake (online-hendelsen og hver henting).
+// Alle lagringer av samme type går etter hverandre (lagreMedKo), og det som venter på raden, tas med i neste lagring
+// (slaa), så en eldre tekst aldri lagres oppå en nyere. Data er rene verdier (kan bevares ved utlogging).
+const koTyper = new Map(); // type → { send(id, data), slaa(gammel, ny), rekke }
+const ko = new Map(); // `${type}:${id}` → { type, id, data, stopp, feil, sender }
+let generasjon = 0; // økes av tomKo (utlogging, bedriftsbytte): en sending som feiler etterpå, legges ikke tilbake
+const koLyttere = new Set();
+export function registrerKoType(type, { send, slaa = (_g, ny) => ny }) { koTyper.set(type, { send, slaa, rekke: Promise.resolve() }); }
+export function vedKoEndring(fn) { koLyttere.add(fn); }
+const varsleKo = () => { for (const fn of koLyttere) { try { fn(); } catch (e) { console.error(e); } } };
+/** Det som venter på raden (data, også mens det sendes), eller null. */
+export const iKo = (type, id) => ko.get(`${type}:${id}`)?.data ?? null;
+/** Står raden i køen fordi en lagring feilet (ikke bare fordi den sendes nå)? */
+export const ikkeLagret = (type, id) => { const x = ko.get(`${type}:${id}`); return !!x && !x.sender; };
+export const antallIKo = () => ko.size;
+/** Feilen når lagringen ikke prøves igjen av seg selv (f.eks. raden er slettet), ellers null. */
+export const koStoppet = (type, id) => { const x = ko.get(`${type}:${id}`); return x?.stopp ? (x.feil || 'Noe gikk galt.') : null; };
+/** Brukeren velger å forkaste det som ikke ble lagret. */
+export function forkastKo(type, id) { if (ko.delete(`${type}:${id}`)) varsleKo(); }
+export function tomKo() { generasjon++; ko.clear(); varsleKo(); }
+// Nett-/serverfeil prøves igjen av seg selv. Andre feil (f.eks. raden finnes ikke): står i køen, men prøves først ved neste endring.
+const provesIgjen = (e) => e?.kode === 'nett' || e?.status === 408 || e?.status === 429 || e?.status >= 500;
+function leggTilbake(type, id, data, stopp, feil = null) {
+  ko.set(`${type}:${id}`, { type, id, data, stopp, feil, sender: false });
+  varsleKo();
+}
+/**
+ * Lagre `nyData` (eller bare det som venter, når nyData er null) for raden. Det som venter i køen, tas med.
+ * Feiler det, legges alt tilbake i køen og feilen kastes videre. Gir send()-svaret (undefined når ingenting ventet).
+ */
+export function lagreMedKo(type, id, nyData) {
+  const t = koTyper.get(type);
+  const gen = generasjon; // når lagringen ble bestilt (en utlogging kan komme før den er sendt)
+  // Logget ut / byttet bedrift før eller mens den sendes: ingen melding (teksten er tatt vare på av utloggingen) og ingen ny kø.
+  const utlogget = () => { const f = new Error('Logget ut under lagringen'); f.stille = true; return f; };
+  const p = t.rekke.then(async () => {
+    if (gen !== generasjon) throw utlogget();
+    const n = `${type}:${id}`; const g = ko.get(n);
+    const data = g && nyData ? t.slaa(g.data, nyData) : (nyData ?? g?.data);
+    if (!data) return undefined;
+    // Raden står i køen mens den sendes (så den regnes som ulagret og bevares ved utlogging midt i sendingen).
+    const x = { type, id, data, stopp: false, feil: null, sender: true };
+    ko.set(n, x);
+    try {
+      const r = await t.send(id, data);
+      if (gen !== generasjon) throw utlogget();
+      if (ko.get(n) === x) { ko.delete(n); varsleKo(); }
+      return r;
+    } catch (e) {
+      if (e?.stille) throw e;
+      if (gen !== generasjon) throw utlogget();
+      if (ko.get(n) === x) leggTilbake(type, id, data, !provesIgjen(e), feiltekst(e));
+      throw e;
+    }
+  });
+  t.rekke = p.catch(() => {});
+  return p;
+}
+let prover = null;
+/** Prøv alt i køen på nytt. Gir antall som ble lagret. */
+export function provKoIgjen({ ogsaStoppet = false } = {}) {
+  if (prover) return prover;
+  prover = (async () => {
+    let lagret = 0;
+    for (const x of [...ko.values()]) {
+      if (x.stopp && !ogsaStoppet) continue;
+      if (x.sender) continue;
+      try { if ((await lagreMedKo(x.type, x.id, null)) !== undefined) lagret++; } catch (e) { console.error(e); }
+    }
+    return lagret;
+  })().finally(() => { prover = null; });
+  return prover;
+}
+if (typeof window !== 'undefined') window.addEventListener('online', () => {
+  provKoIgjen().then((n) => { if (n) vis(n === 1 ? 'Nettet er tilbake: endringen er lagret nå.' : `Nettet er tilbake: ${n} endringer er lagret nå.`, { ms: 5000 }); });
+});
+registrerUlagret('ko', {
+  hent: () => (ko.size ? [...ko.values()].map((x) => ({ type: x.type, id: x.id, data: x.data })) : null),
+  lagre: async () => { await provKoIgjen({ ogsaStoppet: true }); if (ko.size) throw new Error('Ikke lagret'); },
+  gjenopprett: async (liste) => { for (const x of liste) if (koTyper.has(x.type)) leggTilbake(x.type, x.id, x.data, false); await provKoIgjen({ ogsaStoppet: true }); },
+});
+/** Lite merke «Ikke lagret» (vises ved feltet). Prøves det ikke igjen av seg selv (feilen står i tittelen), kan det forkastes. */
+export function ikkeLagretMerke(type = null, id = null) {
+  const stopp = type ? koStoppet(type, id) : null;
+  const merke = el('span', { klasse: 'liten ulagret', 'data-test': 'ikke-lagret', title: stopp ? `Ikke lagret: ${stopp}` : 'Ikke lagret – prøves igjen når nettet er tilbake', tekst: 'Ikke lagret' });
+  if (!stopp) return merke;
+  return el('span', {}, merke, ' ', el('button', { type: 'button', klasse: 'lenke liten', 'data-test': 'forkast-ulagret', tekst: 'Forkast',
+    onclick: async () => { if (await bekreft('Forkaste det som ikke ble lagret?', stopp, 'Forkast', 'Behold', { standardNei: true })) forkastKo(type, id); } }));
+}
+
+// ---------------------------------------------------------------- Esc i en dialog med skrevet tekst (B1, jobb 1517)
+// Hoveddialogen (#dialog) brukes av «Ny kunde», kalenderens «Ny jobb», «Ny liste» m.fl. Et tekstfelt der brukeren har skrevet
+// (input-hendelse, eller lagt tilbake etter innlogging), regnes som skrevet. Esc da: spør før det forkastes. Dialogen meldes
+// også som ulagret (F5/Tilbake/lukk spør), og skjemaer med en åpner (registrerDialog) legges tilbake etter ny innlogging.
+const TEKSTTYPER = new Set(['', 'text', 'email', 'tel', 'search', 'url', 'number']);
+const tekstfelt = (d) => [...d.querySelectorAll('input, textarea')].filter((x) => x.tagName === 'TEXTAREA' || TEKSTTYPER.has(x.getAttribute('type') ?? ''));
+const verdier = (d) => Object.fromEntries([...d.querySelectorAll('input, textarea, select')].filter((x) => x.id && !['checkbox', 'radio', 'file', 'password', 'hidden'].includes(x.type)).map((x) => [x.id, x.value]));
+const dialogApnere = new Map();
+/** navn = data-skjema på skjemaet i dialogen; apne() åpner det tomt igjen (feltene fylles etterpå). */
+export function registrerDialog(navn, apne) { dialogApnere.set(navn, apne); }
+/** Feltet regnes som skrevet i (f.eks. når teksten er lagt tilbake etter innlogging). */
+export function merkSkrevet(inp) { if (inp) inp._skrevet = true; }
+// Bare skjemaer merket data-skjema (ikke søkefelt i Tripletex-dialogene o.l.).
+const skrevetI = (d) => !!d?.querySelector('[data-skjema]') && tekstfelt(d).some((x) => x._skrevet && x.value.trim());
+export const dialogSkrevet = (d) => !!d?.open && skrevetI(d);
+export function vaktDialog(d) {
+  if (d._vakt) return;
+  d._vakt = true;
+  let tillatt = false; let spor = false; let escSkrevet = false;
+  d.addEventListener('input', (e) => { e.target._skrevet = true; });
+  const sporForkast = async () => {
+    if (spor) return; spor = true;
+    const ja = await bekreft('Forkaste det du har skrevet?', 'Det er ikke lagret.', 'Forkast', 'Fortsett å skrive', { standardNei: true });
+    spor = false;
+    if (!ja || !d.open) return;
+    tillatt = true;
+    const ev = new Event('cancel', { cancelable: true });
+    d.dispatchEvent(ev);
+    tillatt = false;
+    if (!ev.defaultPrevented && d.open) d.close();
+  };
+  // Flagget gjelder bare like etter Esc (Esc som en datovelger/liste tar, gir ingen cancel og skal ikke henge igjen).
+  let escTimer = null;
+  d.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    escSkrevet = dialogSkrevet(d);
+    clearTimeout(escTimer); escTimer = setTimeout(() => { escSkrevet = false; }, 500);
+  }, true);
+  d.addEventListener('cancel', (e) => {
+    if (tillatt || !dialogSkrevet(d)) return;
+    e.stopImmediatePropagation(); // skjemaets egen «avbrutt» skal ikke kjøre
+    if (e.cancelable) { e.preventDefault(); escSkrevet = false; sporForkast(); }
+  });
+  // Nettleseren lar ikke Esc stoppes to ganger på rad uten annen bruk: lukkes den likevel med tekst i, åpnes den igjen og spør.
+  d.addEventListener('close', () => {
+    if (tillatt || !escSkrevet) return;
+    escSkrevet = false;
+    if (!skrevetI(d)) return; // innholdet er tømt (f.eks. utlogging)
+    d.showModal(); sporForkast();
+  });
+  registrerUlagret(`dialog-${d.id}`, {
+    hent: () => (dialogSkrevet(d) ? { skjema: d.querySelector('[data-skjema]')?.dataset.skjema ?? null, felt: verdier(d) } : null),
+    gjenopprett: async (x) => {
+      const apne = x.skjema && dialogApnere.get(x.skjema);
+      if (!apne) return;
+      await apne();
+      for (const [id, v] of Object.entries(x.felt)) { const inp = d.querySelector(`#${CSS.escape(id)}`); if (inp && inp.value !== v) { inp.value = v; merkSkrevet(inp); } }
+    },
+  });
 }

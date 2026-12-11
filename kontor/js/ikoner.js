@@ -19,6 +19,7 @@ const STIER = {
   notat: [['path', { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }]],
   sok: [['circle', { cx: 11, cy: 11, r: 7 }], ['path', { d: 'm20 20-3.5-3.5' }]],
   materiell: [['path', { d: 'M21 8 12 3 3 8v8l9 5 9-5z' }], ['path', { d: 'm3 8 9 5 9-5M12 13v8' }]],
+  avvik: [['path', { d: 'M12 3 2 20h20z' }], ['path', { d: 'M12 10v4M12 17.5v.5' }]],
   sjekk: [['rect', { x: 3, y: 3, width: 18, height: 18, rx: 3 }], ['path', { d: 'm8 12 3 3 5-6' }]],
 };
 

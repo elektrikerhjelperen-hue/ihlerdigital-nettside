@@ -7,7 +7,7 @@
 // All tekst med textContent (el()). Ingenting her lagres i nettleseren.
 import { kall, rpc } from './api.js';
 import { lager, aapneOppgaver, tildeltTil, harNivaa, hentEndringer } from './data.js';
-import { el, vis, feiltekst, bekreft, datoKort } from './ui.js';
+import { el, vis, feiltekst, bekreft, datoKort, registrerUlagret } from './ui.js';
 
 export const ROLLER = [
   { kode: 'montor', navn: 'Montør', om: 'Kunder, rom, kursfortegnelser, kontroller og bilder: se og endre. Kan ikke slette.' },
@@ -27,7 +27,7 @@ export const dagerIgjen = (utloper, naa = new Date()) => (utloper ? Math.max(1, 
 export function invitasjonTekst({ bedrift, rolle, kode, kortKode, utloper }, naa = new Date()) {
   const dager = dagerIgjen(utloper, naa);
   return `Bli med i ${bedrift} i Elektrikerhjelpen som ${rolleNavn(rolle).toLocaleLowerCase('nb')}.\n\n`
-    + `Trykk på lenka på iPhonen der appen er installert:\n${lenke(kode)}\n\n`
+    + `Trykk på lenka på telefonen (iPhone eller Android) der appen er installert:\n${lenke(kode)}\n\n`
     + `Eller åpne appen › Konto og info › Sikkerhetskopi og synk › «Jeg har en invitasjon», og skriv koden ${visKortKode(kortKode)}.\n\n`
     + `Koden virker én gang og i ${dager} dager, og bare når du logger inn med denne e-posten.`;
 }
@@ -85,6 +85,11 @@ let travel = false; // en endring pågår (knappene er av)
 let visFjernet = false;
 let utkast = { epost: '', rolle: 'montor' }; // det som står i «Inviter ny» (tegnes ikke bort av en ny tegning eller en feil)
 let generasjon = 0; // økes ved utlogging/bytte av bedrift, så en gammel henting ikke rører den nye tilstanden
+// B1/B2 (jobb 1517): en påbegynt invitasjon gir F5-varsel og legges tilbake etter ny innlogging.
+registrerUlagret('invitasjon', {
+  hent: () => (utkast.epost.trim() ? { ...utkast } : null),
+  gjenopprett: (d) => { utkast = { epost: String(d.epost ?? ''), rolle: d.rolle || 'montor' }; },
+});
 export function tomMontorer() {
   liste = null; inv = []; hentetTid = 0; henter = null; feil = null; ny = null; travel = false; visFjernet = false;
   utkast = { epost: '', rolle: 'montor' }; generasjon++;
@@ -166,7 +171,18 @@ async function inviter(skjema) {
     && !(await bekreft('Invitere på nytt?', `${epost} har allerede en åpen invitasjon. Den gamle koden virker fortsatt til du trekker den tilbake.`, 'Lag ny'))) return;
   utkast = { epost, rolle };
   await endring(async () => {
-    const svar = await rpc('lag_invitasjon', { p_bedrift: lager.bedrift.id, p_rolle: rolle, p_epost: epost, p_telefon: null });
+    const for_ = new Set(inv.map((i) => i.id));
+    let svar;
+    try {
+      svar = await rpc('lag_invitasjon', { p_bedrift: lager.bedrift.id, p_rolle: rolle, p_epost: epost, p_telefon: null });
+    } catch (e) {
+      if (e.status) throw e; // serveren svarte med feil: ingenting ble laget
+      // K4 (jobb 1516): svaret ble borte. Kom invitasjonen fram, bruk den i stedet for å be om en ny (to gyldige koder).
+      await hentMontorer({ tving: true }).catch(() => {});
+      const funnet = inv.find((i) => !for_.has(i.id) && (i.epost ?? '').toLowerCase() === epost.toLowerCase());
+      if (!funnet) throw e;
+      svar = { kode: funnet.kode, kort_kode: funnet.kort_kode, utloper: funnet.utloper };
+    }
     const r = Array.isArray(svar) ? svar[0] : svar;
     if (!r?.kode) throw new Error('Serveren svarte ikke med en kode.');
     ny = { epost, rolle, kode: r.kode, kortKode: r.kort_kode, utloper: r.utloper };
@@ -255,7 +271,7 @@ function inviterSkjema() {
       value: utkast.epost || null, oninput: (e) => { utkast.epost = e.target.value; } })),
     el('label', {}, 'Rolle', el('select', { name: 'rolle', 'data-test': 'inv-rolle', onchange: (e) => { utkast.rolle = e.target.value; } },
       ...ROLLER.map((r) => el('option', { value: r.kode, tekst: r.navn, selected: r.kode === utkast.rolle })))),
-    el('button', { type: 'submit', klasse: 'hoved', disabled: travel, 'data-test': 'inv-lag', tekst: 'Inviter' }));
+    el('button', { type: 'submit', klasse: 'hoved', disabled: travel, 'data-test': 'inv-lag', tekst: travel ? 'Lagrer …' : 'Inviter' }));
   skjema.addEventListener('submit', (e) => { e.preventDefault(); inviter(skjema); });
   return el('div', { klasse: 'inv-ramme' }, el('h3', { tekst: 'Inviter ny' }), skjema,
     el('p', { klasse: 'under', tekst: 'Personen logger inn i appen med e-posten og skriver koden (eller trykker på lenka). Lærlinger bruker egne lærlingplasser.' }));

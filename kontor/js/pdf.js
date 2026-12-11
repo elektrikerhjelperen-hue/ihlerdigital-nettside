@@ -1,4 +1,4 @@
-// Liten PDF-skriver uten tredjepartsbibliotek (jobb 1135): A4-sider med tekst (Helvetica, WinAnsi = æøå), linjer,
+// Liten PDF-skriver uten tredjepartsbibliotek (jobb 1135): A4-sider med tekst (Helvetica, WinAnsi = æøå, Symbol for Ω ≥ ≤ √ ∆), linjer,
 // rektangler, sirkler og JPEG-bilder. Brukes til skjema-PDF og kundens dokumentasjon før «Send til Tripletex».
 // Rene funksjoner: virker i nettleseren og i Node (testene). Ingen data lagres noe sted.
 
@@ -19,6 +19,21 @@ const EKSTRA = { 'æ': 889, 'Æ': 1000, 'ø': 611, 'Ø': 778, 'å': 556, 'Å': 6
 const CP1252 = { '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, 'Š': 0x8a, '‹': 0x8b,
   'Œ': 0x8c, 'Ž': 0x8e, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, 'š': 0x9a,
   '›': 0x9b, 'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f };
+// Tegn som Helvetica/WinAnsi ikke har, men som standardskriften Symbol (innebygd i alle PDF-lesere) har: [kode i Symbol, bredde].
+// Ω (ohm), ≥ ≤ √ ∆ (trekant), ≠ ≈ ∞ Σ π. Resten av teksten står i Helvetica (µ ² ³ ± ° × ½ er allerede i WinAnsi).
+const SYMBOL = { 'Ω': [0x57, 768], '\u2126': [0x57, 768], '≥': [0xb3, 549], '≤': [0xa3, 549], '√': [0xd6, 549], '∆': [0x44, 612], '\u0394': [0x44, 612],
+  '≠': [0xb9, 549], '≈': [0xbb, 549], '∞': [0xa5, 713], 'Σ': [0x53, 592], 'π': [0x70, 549], '→': [0xae, 987], '←': [0xac, 987] };
+const erSymbol = (c) => c in SYMBOL;
+/** Deler teksten i biter [{ symbol: bool, tekst }] etter hvilken skrift tegnene hører til. */
+export function skriftBiter(tekst) {
+  const ut = [];
+  for (const c of String(tekst ?? '').normalize('NFC')) {
+    const sym = erSymbol(c);
+    if (ut.length && ut[ut.length - 1].symbol === sym) ut[ut.length - 1].tekst += c; else ut.push({ symbol: sym, tekst: c });
+  }
+  return ut;
+}
+export function symbolBytes(tekst) { return [...tekst].map((c) => SYMBOL[c][0]); }
 export function winAnsi(tekst) {
   const ut = [];
   for (const c of String(tekst ?? '').normalize('NFC')) {
@@ -37,6 +52,7 @@ export function tekstBredde(tekst, str, fet = false) {
   for (const c of String(tekst ?? '')) {
     const k = c.codePointAt(0);
     const t = fet ? BREDDE_FET : BREDDE;
+    if (erSymbol(c)) { sum += SYMBOL[c][1]; continue; }
     sum += k >= 32 && k <= 126 ? t[k - 32] : (EKSTRA[c] ?? 556);
   }
   return (sum * str) / 1000;
@@ -138,9 +154,13 @@ export class Pdf {
   nySide() { this.side = { ops: [], bilder: new Set() }; this.sider.push(this.side); return this; }
 
   tekst(t, x, y, { str = 10, fet = false, rgb = [28, 28, 30] } = {}) {
-    const bytes = winAnsi(t);
-    if (!bytes.length) return this;
-    this.side.ops.push(`BT /${fet ? 'F2' : 'F1'} ${tall(str)} Tf ${farge(rgb)} rg ${tall(x)} ${tall(A4.h - y)} Td ${pdfStreng(bytes)} Tj ET`);
+    const deler = [];
+    for (const b of skriftBiter(t)) {
+      const bytes = b.symbol ? symbolBytes(b.tekst) : winAnsi(b.tekst);
+      if (bytes.length) deler.push(`/${b.symbol ? 'F3' : fet ? 'F2' : 'F1'} ${tall(str)} Tf ${pdfStreng(bytes)} Tj`);
+    }
+    if (!deler.length) return this;
+    this.side.ops.push(`BT ${farge(rgb)} rg ${tall(x)} ${tall(A4.h - y)} Td ${deler.join(' ')} ET`);
     return this;
   }
 
@@ -189,8 +209,8 @@ export class Pdf {
     const skriv = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; deler.push(b); pos += b.length; };
     const obj = (nr, innhold) => { offsets[nr] = pos; skriv(`${nr} 0 obj\n`); for (const d of [].concat(innhold)) skriv(d); skriv('\nendobj\n'); };
 
-    // Faste objekt-nr: 1 katalog, 2 sider, 3 F1, 4 F2, 5 info, så bilder, så sider (side + innhold).
-    const bildeStart = 6;
+    // Faste objekt-nr: 1 katalog, 2 sider, 3 F1, 4 F2, 5 info, 6 F3 (Symbol), så bilder, så sider (side + innhold).
+    const bildeStart = 7;
     const sideStart = bildeStart + this.bilder.length;
     const sideNr = this.sider.map((_, i) => sideStart + i * 2);
     skriv(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a])); // %PDF-1.4 + binærlinje
@@ -198,6 +218,7 @@ export class Pdf {
     obj(2, `<< /Type /Pages /Kids [${sideNr.map((n) => `${n} 0 R`).join(' ')}] /Count ${this.sider.length} >>`);
     obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     obj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    obj(6, '<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>');
     obj(5, `<< /Title ${pdfStreng(winAnsi(this.tittel))} /Producer ${pdfStreng(winAnsi(this.forfatter))} >>`);
     this.bilder.forEach((bl, i) => {
       const fr = bl.kanaler === 1 ? '/DeviceGray' : bl.kanaler === 4 ? '/DeviceCMYK' : '/DeviceRGB';
@@ -205,7 +226,7 @@ export class Pdf {
     });
     this.sider.forEach((s, i) => {
       const bilder = [...s.bilder].map((n) => `/Im${n} ${bildeStart + n} 0 R`).join(' ');
-      obj(sideNr[i], `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${tall(A4.b)} ${tall(A4.h)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${bilder ? ` /XObject << ${bilder} >>` : ''} >> /Contents ${sideNr[i] + 1} 0 R >>`);
+      obj(sideNr[i], `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${tall(A4.b)} ${tall(A4.h)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 6 0 R >>${bilder ? ` /XObject << ${bilder} >>` : ''} >> /Contents ${sideNr[i] + 1} 0 R >>`);
       const innhold = enc.encode(s.ops.join('\n'));
       obj(sideNr[i] + 1, [`<< /Length ${innhold.length} >>\nstream\n`, innhold, '\nendstream']);
     });

@@ -11,6 +11,7 @@ import {
   skjemaDok, bildeDok, kundeDok, dokumenterForKunde, lagSkjemaPdf, kanSendesSkjema, kanSendesKomplett, manglendeBilder, manglendeKravBilder, manglerBilder,
 } from './dok.js';
 import { kobleKnapp, nyeKnapp, kanKobleKunder } from './ttkunder.js';
+import { valgtLinje } from './ttprosjekt.js';
 import { lesPunkter, telling, tellingTekst, SYMBOLER, kursFarge } from './punkter.js';
 import { grupperBilder } from './mapper.js';
 
@@ -224,7 +225,7 @@ export function kunderVisning(kunder) {
     return {
       k, aapne: antallAapne(k.id), skjema: skjema.length,
       tilG: skjema.filter((u) => skjemaStatus(u).kode === 'godkjenning').length,
-      avvik: skjema.reduce((n, u) => n + antallAvvik(u), 0), bilder: bilderForKunde(k.id).length,
+      avvik: skjema.reduce((n, u) => n + antallAvvik(u), 0), bilder: bilderForKunde(k.id).length, prosjekt: valgtLinje(k.id),
     };
   };
   const alle = kunder.map(info);
@@ -245,6 +246,7 @@ export function kunderVisning(kunder) {
       i.avvik ? el('span', { klasse: 'avvik', tekst: `${i.avvik} AVVIK` }) : null,
       i.skjema ? el('span', { klasse: 'liten', tekst: flertall(i.skjema, 'skjema', 'skjema') }) : null,
       i.bilder ? el('span', { klasse: 'liten', tekst: flertall(i.bilder, 'bilde', 'bilder') }) : null,
+      i.prosjekt ? el('span', { klasse: 'liten', 'data-test': 'kunde-prosjekt', title: 'Valgt prosjekt i Tripletex', tekst: `Prosjekt ${i.prosjekt}` }) : null,
       tripletexKoblet() && kundeITripletex(i.k.id) ? el('span', { klasse: 'liten', title: 'Koblet til Tripletex', tekst: 'Tripletex ✓' }) : null))));
   if (!rader.length) deler.push(el('div', { klasse: 'tom', tekst: 'Ingen kunder passer filteret.' }));
   return deler;

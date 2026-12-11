@@ -1,10 +1,10 @@
 // Sidemenyen (jobb 1166, prototypen 7.12): rekkefølge og skjulte punkter, «Tilpass menyen».
 // Huskes per bruker i localStorage («ehk-meny:<bruker-id>») – bare id-ene til menypunktene, aldri kundedata.
 
-export const PUNKTER = ['innboks', 'idag', 'kommende', 'kalender', 'tavle', 'skjemaer', 'materiell', 'ferdig', 'dokumenter', 'medlemmer', 'slettet'];
+export const PUNKTER = ['innboks', 'idag', 'kommende', 'kalender', 'tavle', 'skjemaer', 'materiell', 'avvik', 'ferdig', 'dokumenter', 'medlemmer', 'slettet'];
 export const DELER = ['lister', 'kunder', 'montorer'];
 export const NAVN = {
-  innboks: 'Innboks', idag: 'I dag', kommende: 'Kommende', kalender: 'Kalender', tavle: 'Tavle', skjemaer: 'Skjemaer', materiell: 'Materiallister', ferdig: 'Ferdig',
+  innboks: 'Innboks', idag: 'I dag', kommende: 'Kommende', kalender: 'Kalender', tavle: 'Tavle', skjemaer: 'Skjemaer', materiell: 'Materiallister', avvik: 'Avvik', ferdig: 'Ferdig',
   dokumenter: 'Dokumenter', medlemmer: 'Montører', slettet: 'Slettet (angre)', lister: 'LISTER', kunder: 'KUNDER', montorer: 'MONTØRER',
 };
 

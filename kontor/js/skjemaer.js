@@ -3,11 +3,12 @@
 // Til høyre: slik montøren ser skjemaet i appen. Over: skjema som venter på godkjenning.
 import { lager, synlig } from './data.js';
 import {
-  synligeMaler, tilGodkjenning, kanLageMaler, lagreMal, slettMal, punktType, bildePakrevd, skjemaStatus,
+  synligeMaler, tilGodkjenning, kanLageMaler, lagreMal, slettMal, hentMal, punktType, bildePakrevd, skjemaStatus,
 } from './dok.js';
 import { skjemaRad } from './kundeside.js';
 import { ikon } from './ikoner.js';
 import { el, vis, feiltekst, gjor, bekreft } from './ui.js';
+import { flettLinjer, slaaSammenTekst, lik } from './flett.js';
 
 let tegnPaaNytt = () => {};
 export function settOppSkjemaer(fn) { tegnPaaNytt = fn; }
@@ -17,6 +18,10 @@ let valgtId = null; // mal-id, 'ny' eller null
 let utkast = null; // { id, navn, beskrivelse, punkter, versjon, startmal }
 let endret = false;
 let lagrer = false;
+// Jobb 1515 (B5): malen slik den var da du begynte å endre (grunnlaget for å legge endringene dine oppå en nyere utgave),
+// og om lagringen ble stoppet fordi en annen har lagret malen i mellomtiden.
+let grunn = null;
+let konflikt = false;
 
 const TYPER = [
   { kode: '', navn: 'Ja / Nei' }, { kode: 'tekst', navn: 'Utdypende svar' }, { kode: 'tall', navn: 'Tall / måling' }, { kode: 'signatur', navn: 'Signatur' },
@@ -36,7 +41,8 @@ export function velgMal(id) {
   }
   valgtId = id;
   utkast = id === 'ny' ? klon({ navn: '', punkter: [{ id: nyId(), tekst: '' }] }) : klon(lager.maler.get(id));
-  endret = false;
+  grunn = id === 'ny' ? null : klon(utkast);
+  endret = false; konflikt = false;
   tegnPaaNytt();
   return Promise.resolve();
 }
@@ -89,14 +95,20 @@ function redigering() {
   const leggTil = () => {
     const t = nytt.value.trim();
     utkast.punkter.push({ id: nyId(), tekst: t });
-    nytt.value = ''; merkEndret(); tegnPaaNytt();
+    nytt.value = ''; merkEndret();
+    // B9: feltet slippes før det tegnes på nytt (ellers venter tegningen på at fokus forlater feltet, og punktet vises ikke).
+    nytt.blur(); tegnPaaNytt();
     setTimeout(() => {
       if (t) document.querySelector('.nytt-punkt')?.focus();
       else [...document.querySelectorAll('[data-test="mal-punkt-tekst"]')].pop()?.focus();
     }, 0);
   };
   nytt.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); leggTil(); } });
-  const feil = el('p', { klasse: 'feil', id: 'm-feil', hidden: true });
+  const feil = konflikt
+    ? el('div', { klasse: 'feil', id: 'm-feil', 'data-test': 'mal-konflikt', style: 'margin-bottom:14px' },
+      el('p', { tekst: 'Skjemaet er lagret et annet sted (en annen fane eller en annen person) mens du endret det. Ingenting er skrevet over.' }),
+      el('button', { type: 'button', klasse: 'hoved', 'data-test': 'mal-last-paa-nytt', tekst: 'Last inn på nytt og behold mine endringer', onclick: lastInnPaaNytt }))
+    : el('p', { klasse: 'feil', id: 'm-feil', hidden: true });
   const m = utkast.id ? lager.maler.get(utkast.id) : null;
   return el('div', { klasse: 'malredigering', 'data-test': 'mal-redigering' },
     navn, beskr,
@@ -119,16 +131,57 @@ async function lagre() {
   lagrer = true;
   const feil = document.getElementById('m-feil');
   if (feil) feil.hidden = true;
+  // K1 (jobb 1519): tydelig at det lagres, og knappen er låst (tregt nett).
+  const knapp = document.querySelector('[data-test="mal-lagre"]');
+  const knappTekst = knapp?.textContent;
+  if (knapp) { knapp.disabled = true; knapp.textContent = 'Lagrer …'; }
   try {
     const r = await lagreMal({ id: utkast.id, navn: utkast.navn, beskrivelse: utkast.beskrivelse, punkter: utkast.punkter, versjon: utkast.versjon, startmal: utkast.startmal });
     vis(utkast.id ? 'Skjemaet er lagret. Appen får endringen ved neste synk.' : 'Skjemaet er laget. Montørene finner det i appen under Bedriftens maler.', { ms: 5000 });
-    endret = false; valgtId = r.id; utkast = klon(r);
+    endret = false; konflikt = false; valgtId = r.id; utkast = klon(r); grunn = klon(r);
     tegnPaaNytt();
   } catch (f) {
-    const t = f.status === 409 || f.kode === 'PT409' ? 'Skjemaet er endret et annet sted. Kopier endringene dine, og åpne skjemaet på nytt.' : feiltekst(f);
+    if (f.status === 409 || f.kode === 'PT409') { konflikt = true; tegnPaaNytt(); return; }
+    const t = feiltekst(f);
     const e = document.getElementById('m-feil');
     if (e) { e.textContent = t; e.hidden = false; } else vis(t, { feil: true });
-  } finally { lagrer = false; }
+  } finally {
+    lagrer = false;
+    const k = document.querySelector('[data-test="mal-lagre"]');
+    if (k && k.textContent === 'Lagrer …') { k.textContent = knappTekst; k.disabled = !endret && !!utkast?.id; }
+  }
+}
+
+/**
+ * Treveis: grunnlaget (da du begynte), serverens nyere utgave og utkastet ditt. Det du endret, vinner; det den andre endret og
+ * du ikke rørte, kommer med. Punktene flettes per punkt-id (nye punkter begge steder kommer med). Gir det nye utkastet.
+ */
+export function flettMal(g, der, mine) {
+  const g0 = g ?? { navn: '', beskrivelse: '', punkter: [] };
+  const felt = (k) => (lik(mine[k], g0[k]) ? der[k] ?? '' : lik(der[k], g0[k]) ? mine[k] : slaaSammenTekst(mine[k], der[k], '— Den andre utgaven'));
+  // Navnet endret begge steder: ditt navn står, det andre navnet tas vare på i beskrivelsen.
+  const navnBegge = !lik(mine.navn, g0.navn) && !lik(der.navn, g0.navn) && String(der.navn ?? '').trim() && String(der.navn).trim() !== String(mine.navn ?? '').trim();
+  const beskrivelse = felt('beskrivelse');
+  return {
+    id: der.id, versjon: der.versjon, startmal: der.startmal ?? mine.startmal ?? null,
+    navn: lik(mine.navn, g0.navn) ? der.navn : mine.navn,
+    beskrivelse: navnBegge ? `${beskrivelse ? `${beskrivelse}\n\n` : ''}— Den andre utgaven het: ${der.navn}`.slice(0, 1000) : beskrivelse,
+    punkter: flettLinjer(g0.punkter ?? [], der.punkter ?? [], mine.punkter ?? []).map((p) => ({ ...p })),
+  };
+}
+
+/** B5: henter malen på nytt og legger endringene dine oppå (ingenting tapt), så du kan se over og lagre. */
+async function lastInnPaaNytt() {
+  if (!utkast?.id) return;
+  await gjor(async () => {
+    const der = await hentMal(utkast.id);
+    if (!der || der.slettet_tid) { vis('Skjemaet er slettet et annet sted. Trykk «Lag skjemaet» for å lagre utkastet ditt som et nytt skjema.', { feil: true, ms: 10_000 }); utkast.id = null; utkast.versjon = null; konflikt = false; tegnPaaNytt(); return; }
+    utkast = flettMal(grunn, klon(der), utkast);
+    grunn = klon(der);
+    konflikt = false; endret = true;
+    tegnPaaNytt();
+    vis('Skjemaet er lastet inn på nytt. Endringene dine er lagt oppå – se over og trykk «Lagre endringer».', { ms: 10_000 });
+  });
 }
 
 // ---------------------------------------------------------------- slik ser montøren det i appen
@@ -194,7 +247,12 @@ export function skjemaerVisning() {
 export function malUlagret() { return endret; }
 
 // B2 (jobb 1355): utkastet som er skrevet og ikke lagret (for utloggingsvarselet og for å legge det tilbake etter ny innlogging).
-export const malUtkastUlagret = () => (endret && utkast ? { valgtId, utkast: klon(utkast) } : null);
+export const malUtkastUlagret = () => (endret && utkast ? { valgtId, utkast: klon(utkast), grunn: grunn ? klon(grunn) : null } : null);
 export async function lagreMalUtkast() { await lagre(); if (endret) throw new Error('Skjemaet ble ikke lagret.'); }
-export function settMalUtkast(d) { valgtId = d.valgtId; utkast = klon(d.utkast); endret = true; tegnPaaNytt(); }
-export function tomSkjemaer() { valgtId = null; utkast = null; endret = false; }
+export function settMalUtkast(d) {
+  valgtId = d.valgtId; utkast = klon(d.utkast); endret = true; konflikt = false;
+  const m = d.utkast?.id ? lager.maler.get(d.utkast.id) : null;
+  grunn = m && m.versjon === d.utkast.versjon ? klon(m) : (d.grunn ? klon(d.grunn) : null);
+  tegnPaaNytt();
+}
+export function tomSkjemaer() { valgtId = null; utkast = null; endret = false; grunn = null; konflikt = false; }
