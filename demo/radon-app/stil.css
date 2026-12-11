@@ -98,8 +98,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--aksent,#111);out
 .forslag-info{background:var(--gul-lys);border:1px solid var(--gul-kant);border-radius:10px;padding:10px 12px;font-size:1rem;font-weight:700;margin-top:12px}
 
 /* Innlogging */
-.innlogging{min-height:100vh;display:grid;place-items:center;padding:24px}
-.innlogging .boks{width:100%;max-width:380px}
+.innlogging{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:24px}
+.innlogging .boks{width:100%;max-width:380px;min-width:0}
 .innlogging .testmerke{display:inline-block;margin:0 0 10px}
 .demo-roller{display:grid;gap:8px;margin-top:14px}
 .demo-roller .demo-ledetekst{margin:6px 0 0;color:var(--gra);font-size:.9rem}

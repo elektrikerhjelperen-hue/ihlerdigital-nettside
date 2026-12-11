@@ -83,11 +83,19 @@ async function visStandardtema() {
   $('merke-inn').replaceChildren(...merke(t));
   document.title = navn ?? FIRMA.navn;
 }
+/** «Test»-merkene: på testbasen, men «Demo» i et demofirma (kunden skal ikke tro at verktøyet er et prøveprosjekt). */
+function visTestmerke() {
+  const demoFirma = demoRoller(FIRMA, SERVER).length > 0;
+  const m = $('testmerke'); const t = $('testmerke-topp');
+  m.hidden = !SERVER.test; t.hidden = !SERVER.test;
+  m.textContent = demoFirma ? 'Demo – bare eksempeldata' : 'Testbasen – bare oppdiktede data';
+  t.textContent = demoFirma ? 'Demo' : 'Test';
+}
 function visInnlogging(melding = '') {
   stoppTimere();
   for (const id of ['topp', 'hoved', 'bunnmeny']) $(id).hidden = true;
   $('innlogging').hidden = false;
-  $('testmerke').hidden = !SERVER.test;
+  visTestmerke();
   visStandardtema();
   $('ut-melding').hidden = !melding;
   $('ut-melding').textContent = melding;
@@ -267,7 +275,7 @@ function laas(grunn) {
   vindu.showModal();
   sek.classList.add('laas');
   sek.hidden = false;
-  $('testmerke').hidden = !SERVER.test;
+  visTestmerke();
   $('demo-roller')?.remove(); // rolleknappene hører til forsiden, ikke til låsen (der er det samme bruker som skal inn igjen)
   $('ut-melding').textContent = grunn === 'tid' ? 'Logg inn igjen for å fortsette. Det du holder på med, ligger klart.'
     : 'Du er logget ut. Logg inn igjen for å fortsette – det du holder på med, ligger klart.';
@@ -390,7 +398,7 @@ function byggMeny() {
   const bk = document.getElementById('bil-knapp');
   if (bk) bk.hidden = !VISNINGER.mindag.synlig();
   const mr = document.getElementById('meny-regnskap'); // Tripletex: bare når delen er på (G4)
-  if (mr) mr.hidden = !S.regnskap?.pa;
+  if (mr) { mr.hidden = !S.regnskap?.pa; mr.textContent = mr.hidden ? '' : 'Tripletex'; } // ingen tekst i DOM-en når delen er av
   oppdaterClaudeMeny();
   tegnGodtatt(aktiv);
   $('meny-firma').hidden = liste.length < 2;
@@ -402,9 +410,10 @@ async function oppdaterClaudeMeny() {
   const mc = document.getElementById('meny-claude');
   if (!mc) return;
   mc.hidden = !claudePa();
-  if (mc.hidden) return;
+  if (mc.hidden) { mc.textContent = ''; return; } // ingen tekst i DOM-en når delen er av
+  mc.textContent = 'AI';
   const n = await antallVenter();
-  mc.textContent = n ? `Claude (${n} utkast)` : 'Claude';
+  mc.textContent = n ? `AI (${n} utkast)` : 'AI';
 }
 
 function lukkMeny() { $('meny').hidden = true; $('meny-knapp').setAttribute('aria-expanded', 'false'); }
@@ -594,7 +603,7 @@ async function start() {
     visSeksjon('ingen');
     return;
   }
-  $('testmerke-topp').hidden = !SERVER.test;
+  visTestmerke();
   if (S.baseGammel) { visBaseGammel(); return; }
   settEier(S.oppsett.epost); // bilder fra før en automatisk utlogging: sendes bare hvis det er samme bruker
   if (!S.firma) {

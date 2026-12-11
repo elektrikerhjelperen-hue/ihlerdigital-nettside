@@ -1,4 +1,4 @@
-// Kalenderen: dag- og ukevisning per person, farge per person og ikon per type, dra for å flytte, ny avtale med ett trykk.
+// Kalenderen: dag- og ukevisning per person, farge per person (eller per type når bare én vises) og ikon per type, dra for å flytte, ny avtale med ett trykk.
 // Viser bare dem jeg har innsyn i (serveren stenger resten med RLS). Godtatte tilbud foreslås øverst («Sett opp»).
 import { oppdaterGodtatt } from './godtatt.js';
 import { el, vis as melding, feiltekst, ikon, gjor } from './ui.js';
@@ -12,7 +12,7 @@ const SLUTT_T = 21;
 const PX_MIN = 54 / 60;
 const mobil = () => matchMedia('(max-width: 760px)').matches;
 
-const K = { rot: null, visning: null, dato: dagStart(new Date()), filter: null, avtaler: [], laster: 0, rullet: false };
+const K = { typeFarge: false, rot: null, visning: null, dato: dagStart(new Date()), filter: null, avtaler: [], laster: 0, rullet: false };
 
 export function nullstill() { K.rot = null; K.visning = null; K.avtaler = []; K.filter = null; K.dato = dagStart(new Date()); }
 
@@ -82,7 +82,7 @@ function byggRamme() {
   K.rot.replaceChildren(
     el('div', { klasse: 'sidehode' },
       el('h1', { tekst: 'Kalender' }),
-      el('div', { klasse: 'typer' }, ...TYPE_REKKE.map((t) => el('span', { klasse: 'chip' }, ikon(typeIkon(t)), TYPER[t].navn)))),
+      el('div', { klasse: 'typer', id: 'kal-typer' })),
     el('div', { klasse: 'godtatte', id: 'kal-godtatt' }),
     el('div', { klasse: 'kalverktoy' },
       el('div', { klasse: 'datonav' },
@@ -138,6 +138,9 @@ function tegn() {
   const boks = K.rot.querySelector('#kal-boks');
   const topp = boks.scrollTop; const venstre = boks.scrollLeft;
   const ps = personer();
+  // Jobb 1601: flere personer synlige → fargen er personen (lederen skiller folk); én person → fargen er typen (samme som appen).
+  K.typeFarge = ps.length === 1;
+  K.rot.querySelector('#kal-typer').replaceChildren(...TYPE_REKKE.map((t) => el('span', { klasse: 'chip', 'data-type': t, stil: { '--c': TYPER[t].farge } }, K.typeFarge ? el('i', { 'aria-hidden': 'true' }) : '', ikon(typeIkon(t)), TYPER[t].navn)));
   if (!ps.length) {
     boks.replaceChildren(el('div', { klasse: 'tom-kal' }, 'Ingen ennå.'));
     return;
@@ -156,11 +159,11 @@ function avtaleKnapp(a, { dag = false } = {}) {
   const passert = !a.ferdig_tid && a.slutt.getTime() < Date.now(); // tiden er ute og jobben er ikke merket ferdig
   return el('button', {
     type: 'button', title: `${klokke(a.start)}–${klokke(a.slutt)} ${t.navn}`, klasse: `avt${passert ? ' passert' : ''}${a.ferdig_tid ? ' ferdig' : ''}${skriv ? '' : ' lesbar'}${kort ? ' kort1' : ''}`, 'data-id': a.id, 'data-type': a.type, 'data-montor': a.montor_id,
-    stil: { '--c': farge(a.montor_id) },
+    stil: { '--c': K.typeFarge ? (TYPER[a.type]?.farge ?? '#676767') : farge(a.montor_id) },
     'aria-label': `${klokke(a.start)}–${klokke(a.slutt)} ${t.navn} ${a.kunde_navn ?? ''} ${visningsnavn(medlem(a.montor_id))}${passert ? ' – ikke ferdig' : ''}`,
     onclick: () => { if (!ignorerKlikk) apne(a); },
   },
-  // Fargen er personen, ikonet er typen. Korte avtaler i dagvisningen: ikon + starttid + kundenavn på én linje.
+  // Jobb 1601: fargen er personen i «Alle», typen når bare én person vises; ikon og typenavn står alltid, personen i kolonnen/raden og aria-label. Korte avtaler i dagvisningen: ikon + starttid + kundenavn på én linje.
   el('span', { klasse: 't' }, ikon(typeIkon(a.type)), kort ? klokke(a.start) : `${klokke(a.start)}–${klokke(a.slutt)} ${t.navn}`),
   el('b', { tekst: a.kunde_navn ?? 'Kunde' }),
   el('span', { klasse: 's', tekst: [a.kunde_postnr, a.kunde_poststed].filter(Boolean).join(' ') || a.kunde_adresse || '' }),
