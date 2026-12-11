@@ -53,7 +53,7 @@
   // Hva montør og lærling får se. Lederen ser alt.
   const TILGANG = [['hele', 'Hele firmaets kalender'], ['kunder', 'Kunder'], ['tilbud', 'Tilbud'], ['tavle', 'Tavle'], ['vare', 'Materialliste']];
   const START = { kal: 'Kalender', dag: 'Min dag', tavle: 'Tavle' };
-  const KUNDER = [['Enebolig', 'Eksempelveien 5'], ['Sameie', 'Eksempellia 2'], ['Kafé', 'Torggata 1'], ['Hytte', 'Fjellveien 14'], ['Verksted', 'Industriveien 8'], ['Barnehage', 'Skoleveien 3'], ['Rekkehus', 'Eksempelbakken 9'], ['Kontor', 'Storgata 12']];
+  const KUNDER = [['Enebolig', 'Solveien 5'], ['Sameie', 'Granlia 2'], ['Kafé', 'Torggata 1'], ['Hytte', 'Fjellveien 14'], ['Verksted', 'Industriveien 8'], ['Barnehage', 'Skoleveien 3'], ['Rekkehus', 'Bakkeveien 9'], ['Kontor', 'Storgata 12']];
   const DAGER = ['Man', 'Tir', 'Ons', 'Tor', 'Fre'], DAGNAVN = ['mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag'], IDAG = 2;
   const STATUS = { plan: 'Planlagt', gar: 'Pågår', ferdig: 'Ferdig' };
   const TYPER = [['Befaring', 'oye', 60], ['', 'verktoy', 180], ['Service', 'service', 90]];
@@ -96,7 +96,8 @@
   const ordNokkel = (S) => S.ord || FAG[S.fag].ord;
   const ordFor = (S) => ORD[ordNokkel(S)];
   const kordFor = (S) => KORD[S.kord];
-  const folk = (S) => [FAG[S.fag].folk + ' 1', FAG[S.fag].folk + ' 2', 'Lærling', 'Leder'];
+  const folk = (S) => ['Ola', 'Kari', 'Lærling', 'Leder'];
+  const folkOrd = (S, i) => (i < 2 ? folk(S)[i] : folk(S)[i].toLowerCase());
   const eier = (rolle) => ({ leder: 3, montor: 0, larling: 2 }[rolle]);
   const rolleNavn = (S, r) => (r === 'montor' ? FAG[S.fag].folk : r === 'leder' ? 'Leder' : 'Lærling');
   const kan = (S, r, hva) => r === 'leder' || !!S.tilgang[r][hva];
@@ -353,7 +354,7 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
       'Firma: ' + (S.navn.trim() || '(skriv firmanavnet her)'), ...(S.init.trim() ? ['Bokstaver i logoen: ' + initialer(S)] : []), 'Fag: ' + F.navn, 'Farge: ' + (f[0] === 'egen' ? 'egen farge, ' + f[2] : f[1]), ...(S.tema === 'auto' ? [] : ['Utseende: ' + (S.tema === 'mork' ? 'mørkt' : 'lyst')]),
       'Vi sier: ' + ordFor(S)[0].toLowerCase() + ' og ' + kordFor(S)[0].toLowerCase(), 'Deler: ' + pa.join(', '), ...(bygg.length ? ['Vil gjerne ha bygget: ' + bygg.join(', ')] : []),
       ...(S.deler.skjema ? [`Skjema (${F.skjema.toLowerCase()}): ${felt.join(', ')}`] : []),
-      `${F.folk} ser: ${ser('montor')}. Starter på ${START[S.start.montor].toLowerCase()}.`, `Lærling ser: ${ser('larling')}. Starter på ${START[S.start.larling].toLowerCase()}.`, `Leder starter på ${START[S.start.leder].toLowerCase()}.`, '', 'Hilsen', ''].join('\n');
+      `${F.folk} ser: ${ser('montor')}. Starter på ${START[S.start.montor].toLowerCase()}.`, `Lærling ser: ${ser('larling')}. Starter på ${START[S.start.larling].toLowerCase()}.`, `Leder starter på ${START[S.start.leder].toLowerCase()}.`, '', 'Hilsen', 'Navn:', 'Telefon (valgfritt):', ''].join('\n');
   }
 
   if (typeof document === 'undefined') {
@@ -766,7 +767,7 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
     else if (t.name === 'kord') { S.kord = t.value; si(`Nå heter det ${kordFor(S)[0].toLowerCase()} overalt.`); }
     else if (t.name === 'tema') { S.tema = t.value; si(t.value === 'auto' ? 'Verktøyet følger enheten: lyst om dagen, mørkt hvis enheten er satt til det.' : `Verktøyet vises ${t.value === 'mork' ? 'mørkt' : 'lyst'}.`); }
     else if (t.name === 'pcrolle') { settRolle('pc', t.value); si(`Kontoret vises som ${rolleNavn(S, t.value).toLowerCase()}.`); }
-    else if (t.name === 'tlfrolle') { settRolle('tlf', t.value); si(`Telefonen tilhører nå ${folk(S)[eier(t.value)].toLowerCase()}.`); }
+    else if (t.name === 'tlfrolle') { settRolle('tlf', t.value); si(`Telefonen tilhører nå ${folkOrd(S, eier(t.value))}.`); }
     else if (ds.feltvalg) { S.felt[ds.feltvalg] = t.checked; visSkjema(); const n = ds.feltvalg === 'maal' ? F().maal : FELT.find((x) => x[0] === ds.feltvalg)[1]; si(`${n} er ${t.checked ? 'lagt til i' : 'tatt ut av'} ${F().skjema.toLowerCase()}. Se skjemaet på kontoret og på telefonen.`); }
     else if (ds.tilgang) {
       const [r, hva] = ds.tilgang.split(','); S.tilgang[r][hva] = t.checked;
@@ -829,9 +830,9 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
     const endret = S.pcRolle !== 'leder' || S.tlfRolle !== 'montor' || !S.deler.skjema;
     S.pcRolle = 'leder'; S.tlfRolle = 'montor'; S.deler.skjema = true;
     nullstill(); Object.assign(S, { pc: 'kal', tlf: 'kal', tlfHvem: 'mine', enhet: 'pc' }); alt();
-    si('Arbeidsdagen starter fra begynnelsen av uka' + (endret ? `, med leder på kontoret, ${folk(S)[0].toLowerCase()} på telefonen og skjema slått på.` : '.'));
+    si('Arbeidsdagen starter fra begynnelsen av uka' + (endret ? `, med leder på kontoret, ${folk(S)[0]} på telefonen og skjema slått på.` : '.'));
     spillKnapp.querySelector('span').textContent = 'Stopp'; spillKnapp.classList.add('spiller'); felt.classList.add('spiller');
-    const F = FAG[S.fag], o = ordFor(S), f = folk(S)[0].toLowerCase(), id = 'ja';
+    const F = FAG[S.fag], o = ordFor(S), f = folk(S)[0], id = 'ja';
     const sjekk = () => { if (mi !== tur) throw new Error('stopp'); };
     const pause = (ms) => vent(rolig.matches ? ms * 0.6 : ms, mi);
     const T = (sel) => $(sel, tlf);

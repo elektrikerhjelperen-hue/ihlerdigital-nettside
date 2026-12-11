@@ -67,6 +67,7 @@ const statisk = (DEMO, ekstra = '') => `<noscript><div class="p-statisk">
 <p>Prøveutgaven trenger JavaScript. Her er to bilder av den: kalenderen på kontoret og kalenderen på telefonen. Dataene er oppdiktet.</p>
 <div class="p-bilder"><img src="/prov/bilder/kontor.webp" alt="Kontoret på PC: ukekalender med fire ansatte og jobbene deres, dag for dag." width="1200" height="983" loading="lazy"><img src="/prov/bilder/telefon.webp" alt="Telefonen: den samme kalenderen for den som er ute, med knappen Start jobben." width="600" height="1302" loading="lazy"></div>
 <p class="f-valg"><a class="knapp-merke" href="${DEMO}">Be om demo på e-post</a>${ekstra}</p>
+<p class="f-epost">Eller skriv til <b>support@ihlerdigital.no</b></p>
 </div></noscript>`;
 // Avspilling, bildetekst og veksleren mellom kontor og telefon (på smale skjermer).
 const styr = (nytt) => `<div class="sim-styr">
@@ -137,7 +138,7 @@ ${merke('02', 'Send oss dette oppsettet')}
 <p class="f-kontakt-tekst">Knappen åpner e-postprogrammet deres med teksten under. Dere kan endre den, og ingenting sendes før dere selv trykker send.</p>
 <pre class="p-brev" id="p-brev" tabindex="0" aria-label="Teksten som legges i e-posten">${e(P.brev)}</pre>
 <p class="p-til etikett">Til: ${epost} · Emne: Demo</p>
-<p class="f-klemme"><a class="knapp-merke f-stor" id="p-send" href="${mailto}">Send oss dette oppsettet</a></p>
+<p class="f-klemme"><a class="knapp-merke f-stor" id="p-send" href="${mailto}">Send oss dette oppsettet</a><span class="f-epost">Virker ikke knappen, kopier teksten over og send den til <b>support@ihlerdigital.no</b></span></p>
 </section>
 </main>
 `;

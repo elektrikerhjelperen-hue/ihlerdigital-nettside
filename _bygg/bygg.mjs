@@ -129,7 +129,9 @@ const forside = HODE({ tittel: 'Ihler Digital – prosjekteringsverktøy for hå
 <div class="f-helt-rad">
 <p class="f-ingress">Kalender, kunder, tilbud og skjema i én app og én nettside. Vi setter det opp med deres logo, skjemaer og måte å jobbe på.</p>
 <p class="f-valg"><a class="knapp-merke" href="${DEMO}">Be om demo på e-post</a><a class="f-lenke" href="#startpakken">Se hva vi kan lage</a></p>
+<p class="f-epost">Eller skriv til <b>support@ihlerdigital.no</b></p>
 </div>
+<img class="f-helt-bilde" src="/prov/bilder/kontor.webp" alt="Kalenderen på kontoret, hentet fra prøveutgaven: uka med ansatte og jobbene deres, dag for dag." width="1200" height="983" loading="lazy" decoding="async">
 </section>
 <section class="f-tilbud" id="startpakken" aria-labelledby="h-tilbud">
 ${marg('01')}

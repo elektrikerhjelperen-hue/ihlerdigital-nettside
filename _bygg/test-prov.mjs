@@ -71,7 +71,7 @@ for (const fag of Object.keys(P.FAG)) {
   const S = P.nyTilstand(); Object.assign(S, { navn: 'Prøve & Sønn AS', init: 'ps', fag: 'tomrer', farge: 'gul', ord: 'oppdrag', kord: 'byggherre', tema: 'mork', pcRolle: 'larling' });
   S.deler.tavle = false; S.deler.post = true; S.deler.bil = true; S.felt.maal = true; S.felt.sign = false; S.tilgang.montor.kunder = false; S.start.montor = 'dag';
   const b = P.brevFn(S);
-  krev(b === 'Hei!\n\nVi har prøvd prøveutgaven på ihlerdigital.no og vil gjerne ha en demo med dette oppsettet:\n\nFirma: Prøve & Sønn AS\nBokstaver i logoen: PS\nFag: Tømrer\nFarge: Gul\nUtseende: mørkt\nVi sier: oppdrag og byggherre\nDeler: Kalender, Min dag, Kunder, Tilbud med tale, Skjema med godkjenning, Bilder og PDF, Materialliste, Bil-modus\nVil gjerne ha bygget: Forespørsler\nSkjema (egenkontroll): Sjekkpunkter, måleverdi, bilde påkrevd\nTømrer ser: hele firmaets kalender, tavle, materialliste. Starter på min dag.\nLærling ser: bare egne oppdrag. Starter på min dag.\nLeder starter på kalender.\n\nHilsen\n', 'e-postteksten er ikke som ventet:\n' + b);
+  krev(b === 'Hei!\n\nVi har prøvd prøveutgaven på ihlerdigital.no og vil gjerne ha en demo med dette oppsettet:\n\nFirma: Prøve & Sønn AS\nBokstaver i logoen: PS\nFag: Tømrer\nFarge: Gul\nUtseende: mørkt\nVi sier: oppdrag og byggherre\nDeler: Kalender, Min dag, Kunder, Tilbud med tale, Skjema med godkjenning, Bilder og PDF, Materialliste, Bil-modus\nVil gjerne ha bygget: Forespørsler\nSkjema (egenkontroll): Sjekkpunkter, måleverdi, bilde påkrevd\nTømrer ser: hele firmaets kalender, tavle, materialliste. Starter på min dag.\nLærling ser: bare egne oppdrag. Starter på min dag.\nLeder starter på kalender.\n\nHilsen\nNavn:\nTelefon (valgfritt):\n', 'e-postteksten er ikke som ventet:\n' + b);
 }
 krev(/id="prov-lenke" href="\/prov\/"[^>]*>Prøv hele verktøyet</.test(forside), 'forsiden mangler lenken «Prøv hele verktøyet» til /prov/');
 krev(/id="sim-pc"/.test(forside) && /id="sim-tlf"/.test(forside) && /data-vis="kal"/.test(forside), 'forsiden skal ha den kompakte utgaven av prøveutgaven, med kalenderen først');
@@ -117,7 +117,7 @@ if (chromium) {
     await s.locator('#p-firma').fill('<b>x</b>"'); krev((await ant(s, PC + '.a-firma b')) === 0 && (await tx(s, PC + '.a-firma')) === '<b>x</b>"', 'firmanavnet tolkes som HTML');
     await s.locator('#p-firma').fill('Fjellrør AS');
     await s.locator('input[name=fag][value=rorlegger]').check({ force: true });
-    krev((await tx(s, T)).includes('Start oppdraget') && (await tx(s, PC)).includes('Bytte bereder') && (await tx(s, T + '.a-rolle')).toUpperCase() === 'RØRLEGGER' && (await tx(s, PC + '.k-hvem')).includes('Rørlegger 1'), 'fag rørlegger bytter ikke ord, jobber og rolleord');
+    krev((await tx(s, T)).includes('Start oppdraget') && (await tx(s, PC)).includes('Bytte bereder') && (await tx(s, T + '.a-rolle')).toUpperCase() === 'RØRLEGGER' && (await tx(s, PC + '.k-hvem')).includes('Ola'), 'fag rørlegger bytter ikke ord, jobber og rolleord');
     krev(await s.locator('input[name=farge][value=blagronn]').isChecked() && await s.locator('input[name=ord][value=oppdrag]').isChecked(), 'faget setter ikke farge og ord');
     // Alle farger: tekst på firmafargen og firmafargen som tekst skal kunne leses (4,5:1), lys og mørk. Det samme gjelder fargene til de ansatte.
     const kontrast = () => s.evaluate(() => {

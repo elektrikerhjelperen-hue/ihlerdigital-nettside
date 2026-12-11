@@ -569,3 +569,14 @@ html:root .topp nav a.knapp-merke,html:root .topp nav a.knapp-merke:hover{color:
 .f-eksempel{margin-top:40px;max-width:44rem}
 .f-eksempel h3{font-size:1.0625rem;line-height:1.4;margin-bottom:6px}
 .f-eksempel p{font-size:1.0625rem}
+
+/* Jobb 1590: adressen i klartekst, og kalenderbildet ved overskriften på bred skjerm */
+.f-epost{font-size:.9375rem;color:var(--grå,inherit);margin:0;flex-basis:100%}
+.f-epost b{font-weight:600;user-select:all}
+.f-klemme .f-epost{display:block;margin-top:12px}
+.f-helt-bilde{display:none}
+@media (min-width:1100px){
+  html:root .f>.f-helt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);column-gap:clamp(32px,4vw,64px);align-items:center}
+  html:root .f>.f-helt>.etikett,html:root .f>.f-helt>h1,html:root .f>.f-helt>.f-helt-rad{grid-column:1}
+  html:root .f-helt-bilde{display:block;grid-column:2;grid-row:1/4;width:100%;height:auto;border:1px solid var(--strek);border-radius:6px}
+}
