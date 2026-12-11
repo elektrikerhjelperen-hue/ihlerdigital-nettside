@@ -566,3 +566,6 @@ html:root .p-helt::before,html:root .f-helt::before{display:none}
 html:root .p-navn{color:color-mix(in srgb,var(--ft) 70%,#000)}
 @media (prefers-color-scheme:dark){html:root .p-navn{color:color-mix(in srgb,var(--ft) 70%,#fff)}
 html:root .topp nav a.knapp-merke,html:root .topp nav a.knapp-merke:hover{color:#fff}}
+.f-eksempel{margin-top:40px;max-width:44rem}
+.f-eksempel h3{font-size:1.0625rem;line-height:1.4;margin-bottom:6px}
+.f-eksempel p{font-size:1.0625rem}

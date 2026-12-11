@@ -98,6 +98,13 @@ const TILPASS = [
 ];
 // Påstandene sjekket i jobb 1381: firmaene kan ikke hente ut alt selv ennå (eksport er planlagt), derfor «vi leverer dem ut».
 // Jobb 1477: ingen «ingen binding» (vilkår er ikke bestemt) og ingen «gjennomprøvd» (ingen firma er i drift ennå).
+// Jobb 1583: hvordan vi tilpasser, og ett eksempel (tale-retting, jobb 1485). Ingen pris, ingen kundenavn.
+const PROSESS = [
+  ['Vi går gjennom arbeidsdagen', 'Vi setter oss ned med dere og går gjennom en vanlig dag: hvem som gjør hva, og hvor tid og papir går med i dag.'],
+  ['Vi setter det opp etter den', 'Felter, skjemaer, ord og arbeidsflyt tilpasses slik dere faktisk jobber.'],
+  ['Vi kobler på systemene dere har', 'Dere slipper å føre ting to ganger. Regnskap i Tripletex har vi laget kobling til. Andre systemer ser vi på sammen.'],
+  ['Vi justerer etter at dere har tatt det i bruk', 'Etter noen uker går vi gjennom hva som fungerer og hva som mangler, og retter.'],
+];
 const STEG = [
   ['Dere sender en e-post', 'Firmanavn og hva dere driver med. Mer trenger vi ikke for å starte.'],
   ['Dere får en demo å prøve', 'Med deres navn og farger, og eksempeldata.'],
@@ -135,9 +142,17 @@ ${TILBUD.map(([b, t, x], i) => `<li class="vis" style="--i:${i % 3}"><b aria-hid
 ${marg('02')}
 <div class="f-hode">${merke('02', 'Skreddersydd')}<h2 id="h-tilpass"><span>Deres navn.</span> <span>Deres farger.</span> <span>Deres skjemaer.</span></h2><p>Alle starter med den samme startpakken. Så tilpasser vi den til firmaet. Prøv selv: skriv firmanavnet, og flytt en jobb i kalenderen.</p></div>
 ${provKompakt({ DEMO })}
+<p class="p-merknad">Dette er et utvalg. Oppsettet til hvert firma lager vi sammen med dere.</p>
 <ul class="f-punkter">
 ${TILPASS.map(([k, t, x]) => `<li class="p-${k}"><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
 </ul>
+</section>
+<section class="f-data f-tilpass" id="tilpasning" aria-labelledby="h-tilpasning">
+<div class="f-hode"><p class="etikett">Slik tilpasser vi</p><h2 id="h-tilpasning">Vi tilpasser verktøyet til arbeidsdagen deres</h2><p>Verktøyet er satt sammen av ferdige deler som vi har testet: kalender, kunder, tilbud, skjema og innlogging. Det gjør at dere kommer raskere i gang, og at det er færre feil. Det som er spesielt for dere, bygger vi på toppen.</p></div>
+<dl class="f-trygg">
+${PROSESS.map(([t, x], i) => `<div class="vis" style="--i:${i}"><dt>${t}</dt><dd>${x}</dd></div>`).join('\n')}
+</dl>
+<div class="f-eksempel"><h3>Et eksempel: adresser som blir hørt feil</h3><p>De ansatte i et firma snakker inn tilbud fra bilen, og talen hører gatenavn og kundenavn feil. Vi laget en kontroll i nettversjonen. Finnes ikke adressen, foreslår verktøyet en ekte adresse fra Kartverket. Ligner navnet på en kunde firmaet har fra før, foreslås den kunden. Ingenting byttes før den ansatte trykker på forslaget.</p></div>
 </section>
 <section class="f-mork" id="slik" aria-labelledby="h-slik">
 ${marg('03')}

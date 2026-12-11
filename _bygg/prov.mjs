@@ -128,7 +128,7 @@ ${styr(true)}
 ${tilpass()}
 ${skjermer()}
 </div>
-<p class="p-merknad">Dette er en forenklet prøveutgave med oppdiktede data, ikke selve verktøyet. Ansatte og kunder er eksempler, og prisene er tatt bort.</p>
+<p class="p-merknad">Dette er en forenklet prøveutgave med oppdiktede data, ikke selve verktøyet. Ansatte og kunder er eksempler, og prisene er tatt bort. Dette er et utvalg: oppsettet til hvert firma lager vi sammen med dere.</p>
 </section>
 <section class="p-send sim-js" id="send" aria-labelledby="h-send">
 ${marg('02')}
