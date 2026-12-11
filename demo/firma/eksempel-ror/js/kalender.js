@@ -1,0 +1,426 @@
+// Kalenderen: dag- og ukevisning per person, farge per person og ikon per type, dra for å flytte, ny avtale med ett trykk.
+// Viser bare dem jeg har innsyn i (serveren stenger resten med RLS). Godtatte tilbud foreslås øverst («Sett opp»).
+import { oppdaterGodtatt } from './godtatt.js';
+import { el, vis as melding, feiltekst, ikon, gjor } from './ui.js';
+import { typeIkon, utforerNavn } from './typer.js';
+import { TYPER, TYPE_REKKE, dagStart, pluss, ukeStart, ukeTittel, dagTittel, datoKort, klokke, minutter, vedMin, avrund, plasser, sammeDag, isoDag, fraIsoDag, fraMin, DAG, MND } from './tid.js';
+import { erPlanlegger, kanPlanlegge, kanTilbud, personer as synlige, medlem, visningsnavn, hentAvtaler, farge, hentGodtatte } from './data.js';
+import { apneAvtale, lagreMedSjekk, settOppTilbud } from './avtaledialog.js';
+
+const START_T = 6;
+const SLUTT_T = 21;
+const PX_MIN = 54 / 60;
+const mobil = () => matchMedia('(max-width: 760px)').matches;
+
+const K = { rot: null, visning: null, dato: dagStart(new Date()), filter: null, avtaler: [], laster: 0, rullet: false };
+
+export function nullstill() { K.rot = null; K.visning = null; K.avtaler = []; K.filter = null; K.dato = dagStart(new Date()); }
+
+export async function vis(rot) {
+  if (K.rot !== rot || !rot.firstChild) {
+    K.rot = rot;
+    K.visning ??= mobil() ? 'dag' : 'uke';
+    byggRamme();
+  }
+  await last();
+}
+
+export const oppfrisk = () => last({ stille: true });
+
+function tidsrom() {
+  if (K.visning === 'dag') return [K.dato, pluss(K.dato, 1)];
+  const m = ukeStart(K.dato);
+  return [m, pluss(m, 7)];
+}
+
+async function last({ stille = false } = {}) {
+  const nr = ++K.laster;
+  const [fra, til] = tidsrom();
+  const [rader] = await Promise.all([hentAvtaler(fra, til), lastGodtatte()]);
+  if (nr !== K.laster) return;
+  const for_ = stille ? JSON.stringify(K.avtaler.map((a) => [a.id, a.versjon])) : null;
+  K.avtaler = rader;
+  if (stille && for_ === JSON.stringify(rader.map((a) => [a.id, a.versjon]))) return;
+  tegn();
+}
+
+// ---------------------------------------------------------------- ramme (verktøylinje)
+
+// ---------------------------------------------------------------- godtatte tilbud (foreslås i kalenderen)
+
+let godtattNokkel = '';
+async function lastGodtatte() {
+  const boks = K.rot?.querySelector('#kal-godtatt');
+  if (!boks || !kanTilbud() || !erPlanlegger()) return;
+  let liste = [];
+  try { liste = await hentGodtatte(); } catch { return; }
+  const nokkel = JSON.stringify(liste.map((t) => [t.id, t.versjon]));
+  if (nokkel === godtattNokkel && boks.childElementCount === liste.length) return;
+  godtattNokkel = nokkel;
+  boks.replaceChildren(...liste.map((t) => {
+    const pakke = t.linjer.find((l) => l.slag === 'pakke') ?? t.linjer[0];
+    return el('div', { klasse: 'godtatt', 'data-tilbud': t.id },
+      el('span', { klasse: 'status akseptert', tekst: 'Godtatt' }),
+      el('div', { klasse: 'hvem' }, el('b', { tekst: t.kunde_navn ?? 'Kunde' }), el('span', { klasse: 'muted', tekst: pakke?.navn ?? `Tilbud ${t.nummer}` })),
+      el('button', {
+        type: 'button', klasse: 'knapp gul', tekst: 'Sett opp',
+        onclick: () => gjor(async () => {
+          const r = await settOppTilbud(t);
+          if (!r) return;
+          godtattNokkel = '';
+          oppdaterGodtatt();
+          K.dato = dagStart(r.start); K.rullet = false;
+          await last();
+          blink(r.id);
+        }),
+      }));
+  }));
+}
+
+function byggRamme() {
+  const skriv = erPlanlegger();
+  K.rot.replaceChildren(
+    el('div', { klasse: 'sidehode' },
+      el('h1', { tekst: 'Kalender' }),
+      el('div', { klasse: 'typer' }, ...TYPE_REKKE.map((t) => el('span', { klasse: 'chip' }, ikon(typeIkon(t)), TYPER[t].navn)))),
+    el('div', { klasse: 'godtatte', id: 'kal-godtatt' }),
+    el('div', { klasse: 'kalverktoy' },
+      el('div', { klasse: 'datonav' },
+        el('button', { type: 'button', 'aria-label': 'Forrige', tekst: '‹', onclick: () => bla(-1) }),
+        el('button', { type: 'button', tekst: 'I dag', onclick: () => { K.dato = dagStart(new Date()); K.rullet = false; last(); } }),
+        el('button', { type: 'button', 'aria-label': 'Neste', tekst: '›', onclick: () => bla(1) }),
+        el('span', { klasse: 'tittel', id: 'kal-tittel' })),
+      el('div', { klasse: 'bryter', role: 'group', 'aria-label': 'Visning' },
+        el('button', { type: 'button', 'data-v': 'dag', tekst: 'Dag', onclick: () => byttVisning('dag') }),
+        el('button', { type: 'button', 'data-v': 'uke', tekst: 'Uke', onclick: () => byttVisning('uke') })),
+      skriv ? el('button', { type: 'button', klasse: 'knapp gul', id: 'ny-avtale', tekst: '+ Ny avtale', onclick: () => nyAvtale({}) }) : ''),
+    el('div', { klasse: 'mfilter', id: 'kal-filter', role: 'group', 'aria-label': utforerNavn() }),
+    el('div', { klasse: 'kalboks', id: 'kal-boks' }));
+  kobleDra(K.rot.querySelector('#kal-boks'));
+}
+
+function bla(n) {
+  K.dato = K.visning === 'dag' ? pluss(K.dato, n) : pluss(K.dato, 7 * n);
+  K.rullet = false;
+  last();
+}
+
+function byttVisning(v) {
+  if (K.visning === v) return;
+  K.visning = v;
+  K.rullet = false;
+  last();
+}
+
+/** Kolonnene/radene: personene jeg ser (ikke fjernet) + andre som har avtaler i tidsrommet (f.eks. fjernet). */
+function personer() {
+  const ider = new Set(synlige().map((m) => m.id));
+  const liste = [...synlige()];
+  for (const a of K.avtaler) {
+    if (!ider.has(a.montor_id)) { ider.add(a.montor_id); liste.push(medlem(a.montor_id) ?? { id: a.montor_id, navn: 'Ukjent', epost: '?' }); }
+  }
+  return K.filter ? liste.filter((m) => m.id === K.filter) : liste;
+}
+
+function tegn() {
+  if (!K.rot) return;
+  const tittel = K.rot.querySelector('#kal-tittel');
+  tittel.textContent = K.visning === 'dag' ? dagTittel(K.dato) : ukeTittel(ukeStart(K.dato), ukeDager().length);
+  for (const b of K.rot.querySelectorAll('.bryter button')) b.classList.toggle('aktiv', b.dataset.v === K.visning);
+
+  const alle = synlige();
+  if (K.filter && !alle.some((m) => m.id === K.filter)) K.filter = null;
+  const chip = (id, tekst) => el('button', { type: 'button', klasse: K.filter === id ? 'aktiv' : '', 'aria-pressed': String(K.filter === id), 'data-person': id ?? 'alle', onclick: () => { K.filter = id; tegn(); } },
+    id ? el('i', { klasse: 'fargeprikk', stil: { '--c': farge(id) } }) : '', tekst);
+  K.rot.querySelector('#kal-filter').hidden = alle.length < 2;
+  K.rot.querySelector('#kal-filter').replaceChildren(chip(null, 'Alle'), ...alle.map((m) => chip(m.id, visningsnavn(m))));
+
+  const boks = K.rot.querySelector('#kal-boks');
+  const topp = boks.scrollTop; const venstre = boks.scrollLeft;
+  const ps = personer();
+  if (!ps.length) {
+    boks.replaceChildren(el('div', { klasse: 'tom-kal' }, 'Ingen ennå.'));
+    return;
+  }
+  // Mobil med flere enn to personer: dagen som liste (kolonnene blir for smale til å lese).
+  boks.replaceChildren(K.visning === 'dag' ? (mobil() && ps.length > 2 ? ukeListe(ps, [K.dato]) : dagVisning(ps)) : ukeVisning(ps));
+  if (!K.rullet) { boks.scrollTop = K.visning === 'dag' ? (7 - START_T) * 54 : 0; boks.scrollLeft = 0; K.rullet = true; } else { boks.scrollTop = topp; boks.scrollLeft = venstre; }
+}
+
+// ---------------------------------------------------------------- avtale-knappen
+
+function avtaleKnapp(a, { dag = false } = {}) {
+  const t = TYPER[a.type] ?? { navn: a.type };
+  const skriv = kanPlanlegge(a.montor_id);
+  const kort = dag && (a.slutt - a.start) / 60000 < 45;
+  const passert = !a.ferdig_tid && a.slutt.getTime() < Date.now(); // tiden er ute og jobben er ikke merket ferdig
+  return el('button', {
+    type: 'button', title: `${klokke(a.start)}–${klokke(a.slutt)} ${t.navn}`, klasse: `avt${passert ? ' passert' : ''}${a.ferdig_tid ? ' ferdig' : ''}${skriv ? '' : ' lesbar'}${kort ? ' kort1' : ''}`, 'data-id': a.id, 'data-type': a.type, 'data-montor': a.montor_id,
+    stil: { '--c': farge(a.montor_id) },
+    'aria-label': `${klokke(a.start)}–${klokke(a.slutt)} ${t.navn} ${a.kunde_navn ?? ''} ${visningsnavn(medlem(a.montor_id))}${passert ? ' – ikke ferdig' : ''}`,
+    onclick: () => { if (!ignorerKlikk) apne(a); },
+  },
+  // Fargen er personen, ikonet er typen. Korte avtaler i dagvisningen: ikon + starttid + kundenavn på én linje.
+  el('span', { klasse: 't' }, ikon(typeIkon(a.type)), kort ? klokke(a.start) : `${klokke(a.start)}–${klokke(a.slutt)} ${t.navn}`),
+  el('b', { tekst: a.kunde_navn ?? 'Kunde' }),
+  el('span', { klasse: 's', tekst: [a.kunde_postnr, a.kunde_poststed].filter(Boolean).join(' ') || a.kunde_adresse || '' }),
+  passert ? el('span', { klasse: 'ikke-ferdig', 'data-ikke-ferdig': '', tekst: 'Ikke ferdig' }) : '');
+}
+
+async function apne(a) {
+  const r = await apneAvtale({ avtale: a });
+  if (r) await last();
+  if (r?.lagret) blink(r.lagret.id);
+}
+
+async function nyAvtale(forslag) {
+  const r = await apneAvtale({ forslag: { montor_id: K.filter ?? undefined, ...forslag } });
+  if (!r?.lagret) return;
+  K.dato = dagStart(r.lagret.start);
+  await last();
+  blink(r.lagret.id);
+}
+
+function blink(id) {
+  const b = K.rot?.querySelector(`.avt[data-id="${CSS.escape(id)}"]`);
+  if (b) { b.classList.add('ny'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+}
+
+// ---------------------------------------------------------------- dagvisning
+
+function dagVisning(ps) {
+  const grid = el('div', { klasse: 'dag', stil: { '--n': String(ps.length) } });
+  grid.append(el('div', { klasse: 'hj' }), ...ps.map((m) => el('div', { klasse: 'dkh', stil: { '--c': farge(m.id) } }, el('b', { tekst: visningsnavn(m) + (m.status === 'fjernet' ? ' (fjernet)' : '') }))));
+  const tidkol = el('div', { klasse: 'tidkol' });
+  for (let t = START_T; t < SLUTT_T; t++) tidkol.append(el('div', { tekst: t === START_T ? '' : `${String(t).padStart(2, '0')}:00` }));
+  grid.append(tidkol);
+  const hoyde = (SLUTT_T - START_T) * 60 * PX_MIN;
+  const naa = new Date();
+  for (const m of ps) {
+    const kol = el('div', { klasse: `dkol${kanPlanlegge(m.id) ? '' : ' bare-se'}`, 'data-montor': m.id, 'data-dag': isoDag(K.dato), stil: { height: `${hoyde}px` } });
+    if (kanPlanlegge(m.id)) {
+      kol.addEventListener('click', (e) => {
+        if (e.target !== kol || ignorerKlikk) return;
+        const min = Math.max(START_T * 60, Math.min(avrund(START_T * 60 + e.offsetY / PX_MIN - 15, 30), (SLUTT_T - 1) * 60));
+        nyAvtale({ montor_id: m.id, start: vedMin(K.dato, min) });
+      });
+    }
+    const mine = K.avtaler.filter((a) => a.montor_id === m.id);
+    const plass = plasser(mine);
+    for (const a of mine) {
+      const s = Math.max(minutter(a.start) + (sammeDag(a.start, K.dato) ? 0 : -24 * 60), START_T * 60);
+      const sl = Math.min(sammeDag(a.slutt, K.dato) ? minutter(a.slutt) : 24 * 60, SLUTT_T * 60);
+      if (sl <= START_T * 60 || s >= SLUTT_T * 60) continue;
+      const { kol: k, av } = plass.get(a.id);
+      const b = avtaleKnapp(a, { dag: true });
+      b.style.top = `${(s - START_T * 60) * PX_MIN}px`;
+      b.style.height = `${Math.max((sl - s) * PX_MIN - 2, 22)}px`;
+      b.style.left = `calc(3px + (100% - 6px) * ${k / av})`;
+      b.style.width = `calc((100% - 6px) / ${av} - 2px)`;
+      kol.append(b);
+    }
+    if (sammeDag(naa, K.dato) && minutter(naa) >= START_T * 60 && minutter(naa) < SLUTT_T * 60) {
+      kol.append(el('div', { klasse: 'naa', stil: { top: `${(minutter(naa) - START_T * 60) * PX_MIN}px` } }));
+    }
+    grid.append(kol);
+  }
+  return grid;
+}
+
+// ---------------------------------------------------------------- ukevisning
+
+function ukeDager() {
+  const man = ukeStart(K.dato);
+  const dager = [0, 1, 2, 3, 4].map((i) => pluss(man, i));
+  for (const i of [5, 6]) {
+    const d = pluss(man, i);
+    if (K.avtaler.some((a) => sammeDag(a.start, d))) dager.push(d);
+  }
+  return dager;
+}
+
+function ukeVisning(ps) {
+  if (mobil()) return ukeListe(ps);
+  const dager = ukeDager();
+  const idag = new Date();
+  const tabell = el('table', { klasse: 'uke' });
+  tabell.append(el('thead', {}, el('tr', {},
+    el('th', { klasse: 'mnavn', tekst: '' }),
+    ...dager.map((d) => el('th', { klasse: sammeDag(d, idag) ? 'idag' : '' },
+      el('button', { type: 'button', tekst: `${DAG[d.getDay()][0].toUpperCase()}${DAG[d.getDay()].slice(1)}. ${d.getDate()}. ${MND[d.getMonth()]}.`, onclick: () => { K.dato = d; K.visning = 'dag'; K.rullet = false; last(); } }))))));
+  const kropp = el('tbody');
+  for (const m of ps) {
+    const tr = el('tr', {}, el('th', { klasse: 'mnavn', scope: 'row', stil: { '--c': farge(m.id) } }, el('b', { tekst: visningsnavn(m) + (m.status === 'fjernet' ? ' (fjernet)' : '') })));
+    for (const d of dager) {
+      const td = el('td', { klasse: `${sammeDag(d, idag) ? 'idag' : ''}${kanPlanlegge(m.id) ? '' : ' bare-se'}`, 'data-montor': m.id, 'data-dag': isoDag(d) });
+      if (kanPlanlegge(m.id)) {
+        td.addEventListener('click', (e) => {
+          if ((e.target !== td && e.target !== td.firstChild) || ignorerKlikk) return;
+          const mine = K.avtaler.filter((a) => a.montor_id === m.id && sammeDag(a.start, d)).sort((a, b) => a.slutt - b.slutt);
+          const forste = Math.max(8 * 60, mine.length ? avrund(minutter(mine[mine.length - 1].slutt), 15) : 8 * 60);
+          nyAvtale({ montor_id: m.id, start: vedMin(d, Math.min(forste, 19 * 60)) });
+        });
+      }
+      // En person med mange avtaler en dag får en egen rulleboks, så resten av uka ikke skyves ut av skjermen (jobb 1407).
+      const boks = el('div', { klasse: 'cellebox' });
+      for (const a of K.avtaler.filter((x) => x.montor_id === m.id && sammeDag(x.start, d))) boks.append(avtaleKnapp(a));
+      td.append(boks);
+      tr.append(td);
+    }
+    kropp.append(tr);
+  }
+  tabell.append(kropp);
+  return tabell;
+}
+
+/** Uke på mobil: én liste per dag (lesbar på smal skjerm). Trykk på avtale for å endre. */
+function ukeListe(ps, dager = ukeDager()) {
+  const ider = new Set(ps.map((m) => m.id));
+  const idag = new Date();
+  const boks = el('div', { klasse: 'ukeliste' });
+  for (const d of dager) {
+    const dagens = K.avtaler.filter((a) => ider.has(a.montor_id) && sammeDag(a.start, d)).sort((a, b) => a.start - b.start);
+    const navn = `${DAG[d.getDay()][0].toUpperCase()}${DAG[d.getDay()].slice(1)}. ${d.getDate()}. ${MND[d.getMonth()]}.`;
+    boks.append(el('section', {},
+      el('h3', { klasse: sammeDag(d, idag) ? 'idag' : '', tekst: navn }),
+      ...(dagens.length ? dagens.map((a) => {
+        const b = avtaleKnapp(a);
+        b.append(el('span', { klasse: 'm', tekst: visningsnavn(medlem(a.montor_id)) }));
+        return b;
+      }) : [el('div', { klasse: 'muted liten', tekst: 'Ingen avtaler' })])));
+  }
+  return boks;
+}
+
+// ---------------------------------------------------------------- dra for å flytte
+
+let dra = null;
+let ignorerKlikk = false;
+
+function kobleDra(boks) {
+  boks.addEventListener('pointerdown', ned);
+  boks.addEventListener('contextmenu', (e) => { if (e.target.closest('.avt')) e.preventDefault(); });
+}
+// Når dra er i gang på mobil: stopp rulling (må være passive: false). Én gang for hele siden.
+document.addEventListener('touchmove', (e) => { if (dra?.aktiv) e.preventDefault(); }, { passive: false });
+
+function ned(e) {
+  const knapp = e.target.closest('.avt');
+  if (!knapp || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const a = K.avtaler.find((x) => x.id === knapp.dataset.id);
+  if (!a || !kanPlanlegge(a.montor_id)) return;
+  const r = knapp.getBoundingClientRect();
+  dra = { a, knapp, x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, bredde: r.width, hoyde: r.height, aktiv: false, touch: e.pointerType !== 'mouse', id: e.pointerId, timer: null, mal: null };
+  if (dra.touch) dra.timer = setTimeout(() => { if (dra && !dra.aktiv) startDra(); }, 380);
+  addEventListener('pointermove', flytt, { passive: false });
+  addEventListener('pointerup', opp);
+  addEventListener('pointercancel', avbryt);
+}
+
+function startDra() {
+  dra.aktiv = true;
+  document.body.classList.add('drar-pagar');
+  const g = dra.knapp.cloneNode(true);
+  g.classList.add('spokelse');
+  g.style.width = `${dra.bredde}px`; g.style.height = `${dra.hoyde}px`;
+  g.style.left = `${dra.x0 - dra.dx}px`; g.style.top = `${dra.y0 - dra.dy}px`;
+  document.body.append(g);
+  dra.spokelse = g;
+  dra.knapp.classList.add('drar');
+  try { dra.knapp.setPointerCapture?.(dra.id); } catch { /* */ }
+  navigator.vibrate?.(15);
+}
+
+function flytt(e) {
+  if (!dra || e.pointerId !== dra.id) return;
+  const d = Math.hypot(e.clientX - dra.x0, e.clientY - dra.y0);
+  if (!dra.aktiv) {
+    if (dra.touch) { if (d > 8) avbryt(); return; } // fingeren ruller
+    if (d < 6) return;
+    startDra();
+  }
+  e.preventDefault();
+  dra.spokelse.style.left = `${e.clientX - dra.dx}px`;
+  dra.spokelse.style.top = `${e.clientY - dra.dy}px`;
+  autorull(e.clientX, e.clientY);
+  finnMal(e.clientX, e.clientY);
+}
+
+function autorull(x, y) {
+  const boks = K.rot.querySelector('#kal-boks');
+  const r = boks.getBoundingClientRect();
+  const kant = 40;
+  if (y > r.bottom - kant) boks.scrollTop += 12; else if (y < r.top + kant + 30) boks.scrollTop -= 12;
+  if (x > r.right - kant) boks.scrollLeft += 12; else if (x < r.left + kant + 40) boks.scrollLeft -= 12;
+}
+
+function finnMal(x, y) {
+  for (const o of K.rot.querySelectorAll('.over')) o.classList.remove('over');
+  K.rot.querySelector('.malplass')?.remove();
+  dra.mal = null;
+  const under = document.elementFromPoint(x, y);
+  const varighet = (dra.a.slutt - dra.a.start) / 60000;
+  if (K.visning === 'dag') {
+    const kol = under?.closest('.dkol');
+    if (!kol || !kanPlanlegge(kol.dataset.montor)) return;
+    const r = kol.getBoundingClientRect();
+    let min = avrund(START_T * 60 + (y - dra.dy - r.top) / PX_MIN, 15);
+    min = Math.max(0, Math.min(min, 24 * 60 - varighet));
+    dra.mal = { montor: kol.dataset.montor, dag: fraIsoDag(kol.dataset.dag), min };
+    kol.append(el('div', { klasse: 'malplass', tekst: `${fraMin(min)}–${fraMin(Math.min(min + varighet, 24 * 60 - 1))}`, stil: { top: `${(min - START_T * 60) * PX_MIN}px`, height: `${Math.max(varighet * PX_MIN, 22)}px` } }));
+  } else {
+    const td = under?.closest('td[data-dag]');
+    if (!td || !kanPlanlegge(td.dataset.montor)) return;
+    td.classList.add('over');
+    dra.mal = { montor: td.dataset.montor, dag: fraIsoDag(td.dataset.dag), min: minutter(dra.a.start) };
+  }
+}
+
+function rydd() {
+  removeEventListener('pointermove', flytt);
+  removeEventListener('pointerup', opp);
+  removeEventListener('pointercancel', avbryt);
+  if (dra) {
+    clearTimeout(dra.timer);
+    dra.spokelse?.remove();
+    dra.knapp.classList.remove('drar');
+  }
+  document.body.classList.remove('drar-pagar');
+  for (const o of K.rot?.querySelectorAll('.over') ?? []) o.classList.remove('over');
+  K.rot?.querySelector('.malplass')?.remove();
+}
+
+function avbryt() { rydd(); dra = null; }
+
+async function opp(e) {
+  if (!dra || e.pointerId !== dra.id) return;
+  const { a, aktiv, mal } = dra;
+  rydd();
+  dra = null;
+  if (!aktiv) return;
+  ignorerKlikk = true;
+  setTimeout(() => { ignorerKlikk = false; }, 50);
+  if (!mal) return;
+  const varighet = a.slutt - a.start;
+  const start = vedMin(mal.dag, mal.min);
+  if (start.getTime() === a.start.getTime() && mal.montor === a.montor_id) return;
+  await flyttAvtale(a, { montor_id: mal.montor, start, slutt: new Date(start.getTime() + varighet) });
+}
+
+/** Lagrer flyttingen; viser den med en gang og legger den tilbake hvis den ikke ble lagret. */
+async function flyttAvtale(a, felt) {
+  const gammel = K.avtaler;
+  K.avtaler = K.avtaler.map((x) => (x.id === a.id ? { ...x, ...felt } : x));
+  tegn();
+  try {
+    const lagret = await lagreMedSjekk(a, felt);
+    if (!lagret) { K.avtaler = gammel; tegn(); return; }
+    await last();
+    blink(lagret.id);
+    melding(`Flyttet: ${a.kunde_navn ?? 'avtalen'} ${datoKort(lagret.start)} ${klokke(lagret.start)} ${visningsnavn(medlem(lagret.montor_id))}.`);
+  } catch (err) {
+    K.avtaler = gammel; tegn();
+    melding(feiltekst(err), { feil: true });
+  }
+}
+
