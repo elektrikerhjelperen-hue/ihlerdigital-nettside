@@ -1,5 +1,7 @@
-// Forslag etter Taste Skill (jobb 1628): ordene i ett avsnitt tennes ved rulling, og telefonlinjen vises når heroens knapp er borte. Ingen sporing.
+// Forslag etter Taste Skill (jobb 1628, 1630): toppens høyde måles så heroen fyller nøyaktig én skjerm, ordene i ett avsnitt tennes ved rulling, og telefonlinjen vises når heroens knapp er borte. Ingen sporing.
 (() => {
+  const topp = document.querySelector('.topp'), maal = () => document.documentElement.style.setProperty('--topp', topp.offsetHeight + 'px');
+  if (topp) { maal(); addEventListener('resize', maal); }
   const rolig = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const m = document.querySelector('[data-moment] .f-hode > p:last-child');
   if (m && !rolig) {

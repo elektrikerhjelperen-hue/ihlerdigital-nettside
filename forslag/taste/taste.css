@@ -34,11 +34,12 @@ html:root .f>section{padding:var(--pad) var(--hoyre) var(--padb) var(--inn);min-
 html:root .f-hode{margin-bottom:clamp(32px,4vw,48px);gap:16px}
 
 /* Hero: alene på første skjerm, produktet stort */
-html:root .f>.f-helt,html:root .f>.p-helt{min-height:calc(100svh - 72px);padding-top:clamp(40px,7vh,88px);padding-bottom:clamp(32px,6vh,64px);justify-content:center}
-@media (min-width:1100px){
-  html:root .f>.f-helt{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);column-gap:64px;align-items:center;align-content:center}
+html:root .f>.f-helt,html:root .f>.p-helt{min-height:calc(100svh - var(--topp,91px));padding-top:clamp(24px,5vh,72px);padding-bottom:clamp(24px,5vh,64px);justify-content:center}
+@media (min-width:900px){
+  html:root .f-helt h1{font-size:clamp(2rem,3.6vw,3rem);max-width:none;hyphens:manual}
+  html:root .f>.f-helt{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,7fr);column-gap:48px;align-items:center;align-content:center}
   html:root .f>.f-helt>.etikett,html:root .f>.f-helt>h1,html:root .f>.f-helt>.f-helt-rad{grid-column:1}
-  html:root .f>.f-helt>.f-helt-bilde{grid-column:2;grid-row:1 / span 3;align-self:center;width:100%}
+  html:root .f>.f-helt>.t-skjermer{grid-column:2;grid-row:1 / span 3;align-self:center;width:100%;margin-top:0}
 }
 html:root .f-helt-bilde{display:block;width:100%;height:auto;margin-top:8px;border:1px solid var(--strek);border-radius:8px;box-shadow:none}
 html:root .f-helt-rad{gap:20px}
@@ -84,12 +85,12 @@ html:root .p-helt::before{display:none}
 @media (prefers-reduced-motion:no-preference){
   [data-enter]>*{animation:t-inn .8s var(--ro) both}
   [data-enter]>*:nth-child(2){animation-delay:.08s}[data-enter]>*:nth-child(3){animation-delay:.16s}[data-enter]>*:nth-child(4){animation-delay:.24s}
-  [data-enter] .f-helt-bilde{animation-delay:.2s}
+  [data-enter] .t-skjermer{animation:none}[data-enter] .t-pc{animation:t-inn .8s var(--ro) .2s both}[data-enter] .t-tlf{animation:t-inn .8s var(--ro) .38s both}
   @keyframes t-inn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 }
 
 /* Øyeblikket: ordene i ingressen tennes mens man ruller forbi */
-.t-ord{opacity:.28;transition:opacity .35s ease-out}
+.t-ord{opacity:.4;transition:opacity .35s ease-out}
 .t-ord.paa{opacity:1}
 
 /* Knapp i bunnen på telefon, når heroens egen knapp er ute av syne */
@@ -109,5 +110,63 @@ html:root .p-helt::before{display:none}
   html:root #data .f-trygg dt{font-size:1.25rem}
   html:root #data .f-trygg dd{font-size:1.25rem}
   html:root #data .f-trygg div{padding:28px 0}
-  html:root #data{align-content:start}
 }
+
+/* ---- Jobb 1630: ekte skjermbilder i hver del, fylte flater, tydeligere første skjerm ---- */
+html:root{--t-h1:clamp(1.875rem,8.2vw,3.25rem)}
+html:root .f-helt .etikett{color:var(--merke)}
+.t-skjermer{display:flex;align-items:flex-end;gap:4%;margin-top:28px}
+.t-skjermer img{display:block;height:auto;min-width:0}
+.t-pc{width:75%;border:1px solid var(--strek);border-radius:8px}
+.t-tlf{width:21%;border-radius:9.5%/4.4%}
+@media (max-width:639px){.t-skjermer{gap:3%}.t-pc{width:72%}.t-tlf{width:25%}}
+
+html:root .f>.t-med{min-height:0}
+.t-fliser{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:24px}
+.t-sju,.t-fem{grid-column:span 12}
+@media (min-width:900px){.t-sju{grid-column:span 7}.t-fem{grid-column:span 5}}
+.t-flis{display:flex;flex-direction:column;background:var(--flate);border-radius:10px;padding:28px}
+html:root .f .t-flis p,html:root .f .t-resten p{color:var(--vent2);margin-top:6px;max-width:32em}
+.t-bilde{margin-top:auto;padding-top:28px}
+.t-bilde img{display:block;width:100%;height:auto;border:1px solid var(--strek);border-radius:6px}
+.t-bilde.t-to{display:flex;justify-content:center;gap:24px}
+.t-bilde.t-to img{width:calc(50% - 12px);max-width:200px;border:0;border-radius:9.5%/4.4%}
+.t-resten{display:flex;flex-direction:column;justify-content:center}
+.t-resten li{padding:22px 0;border-top:1px solid var(--strek)}
+.t-resten li:last-child{border-bottom:1px solid var(--strek)}
+
+html:root .p-merknad{margin-bottom:20px}
+
+.t-tilpass .t-bilde{margin-top:8px;padding-top:0}
+.t-tilpass .t-h{margin-top:40px}
+html:root .f .f-eksempel{background:var(--flate);border-radius:10px;padding:24px 28px;max-width:none}
+@media (min-width:1000px){
+  html:root .f>.t-tilpass,html:root .f>.t-trygg{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 64px;align-items:start;align-content:center}
+  html:root .t-tilpass .t-h{margin-top:0}
+  html:root .t-tilpass .f-trygg,html:root .t-trygg .f-trygg{margin-top:0}
+  html:root .t-trygg .f-hode{margin:0}
+  html:root .f>.t-kontakt{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:0 64px;align-items:center;align-content:center}
+}
+
+html:root .f .t-slutt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px;margin-top:48px;padding-top:24px;border-top:1px solid #ffffff59}
+html:root .f .t-slutt .f-pris{margin:0;font:400 1.0625rem/1.5 var(--tekst);color:inherit}
+.knapp-lys{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:11px 22px;border-radius:6px;background:#fff;color:#1f5c44;font-weight:500;text-decoration:none;transition:transform .18s var(--ro)}
+.knapp-lys:hover{transform:translateY(-1px)}.knapp-lys:active{transform:translateY(1px) scale(.985)}
+
+.t-kontakt .t-v{display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+.t-brev{margin-top:40px;background:var(--flate);border-radius:10px;padding:28px 32px 32px}
+html:root .f .t-brev dl{margin:16px 0 20px}
+.t-brev dl div{display:grid;grid-template-columns:4.5em minmax(0,1fr);padding:10px 0;border-bottom:1px solid var(--strek)}
+.t-brev dt{color:var(--vent2)}.t-brev dd{margin:0;overflow-wrap:anywhere}
+html:root .f .t-brev p:not(.etikett){font-size:1.125rem;line-height:1.55;margin-top:12px;max-width:26em}
+@media (min-width:1000px){.t-brev{margin-top:0}}
+@media (max-width:639px){.t-flis{padding:20px}.t-brev{padding:20px}html:root .f .t-slutt .knapp-lys{width:100%}}
+html:root .f-bildefelt .ramme:last-child{margin-top:0}
+html:root .f-bildefelt{align-items:center}
+html:root .f .f-eksempel h3,html:root .f-mork .f-steg h3{font-size:1.375rem;line-height:1.25}
+html:root .f-valg .f-lenke{display:inline-flex;align-items:center;min-height:44px;padding-bottom:0;background-position:0 calc(100% - 9px)}
+@media (min-width:640px){html:root .topp .logo{display:inline-flex;align-items:center;min-height:44px}}
+@media (max-width:639px){html:root .f>.f-helt{padding-top:16px;padding-bottom:16px}.t-skjermer{margin-top:16px}html:root .f-helt .f-helt-rad{gap:14px}}
+html:root .f-valg .f-lenke{gap:.3em}
+html:root{--t-h2:clamp(1.75rem,3vw,2.5rem)}
+@media (max-width:639px){html:root .fot{padding-bottom:88px}}
