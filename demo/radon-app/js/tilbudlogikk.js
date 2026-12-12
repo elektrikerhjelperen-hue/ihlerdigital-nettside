@@ -348,24 +348,39 @@ export function kundeForslag(navn, kunder = [], grense = 0.7) {
 // samme tillegg to ganger, varer som ikke står i prislisten lenger) er «ekstra»: de vises for seg og blir med uendret ved
 // lagring til brukeren fjerner dem selv. Ingen linje forsvinner stille.
 
-/** Fordeler tilbudets linjer: { pakkeId, antall: Map(vare_id → antall), ekstra: [linje …] } (ekstra i opprinnelig rekkefølge). */
+/**
+ * Fordeler tilbudets linjer: { pakkeId, antall: Map(vare_id → antall), ekstra: [linje …], juster: Map(vare_id → { pris_ore?, rabatt?, tilvalg? }) }
+ * (ekstra i opprinnelig rekkefølge; juster = egen pris, rabatt og tilvalg på pakken og tilleggene, jobb 1644).
+ */
 export function fordelLinjer(linjer = [], varer = []) {
   const vare = new Map(varer.map((v) => [v.id, v]));
   let pakkeId = null;
   const antall = new Map();
   const ekstra = [];
+  const juster = new Map();
+  const husk = (l) => { const f = linjeForm(l); const j = {}; for (const k of ['pris_ore', 'rabatt', 'tilvalg']) if (k in f) j[k] = f[k]; if (Object.keys(j).length) juster.set(l.vare_id, j); };
   for (const l of linjer) {
     const v = vare.get(l.vare_id);
-    if (v?.slag === 'pakke' && pakkeId === null && l.antall === 1) pakkeId = l.vare_id;
-    else if (v?.slag === 'tillegg' && !antall.has(l.vare_id) && l.antall >= 1) antall.set(l.vare_id, l.antall);
-    else ekstra.push(l);
+    if (v?.slag === 'pakke' && pakkeId === null && l.antall === 1) { pakkeId = l.vare_id; husk(l); } else if (v?.slag === 'tillegg' && !antall.has(l.vare_id) && l.antall >= 1) { antall.set(l.vare_id, l.antall); husk(l); } else ekstra.push(l);
   }
-  return { pakkeId, antall, ekstra };
+  return { pakkeId, antall, ekstra, juster };
 }
 
-/** Samme linjer (vare og antall), uansett rekkefølge: da trenger ikke linjene sendes på nytt. */
+/**
+ * En linje slik den sendes til serveren (jobb 1644): vare og antall, og bare når linja har det: egen pris (pris_ore + egen_pris),
+ * rabatt (1–100 %) og tilvalg. Serverens linjer (med navn, pris fra prislisten osv.) gir samme form, så de kan sammenlignes.
+ */
+export function linjeForm(l) {
+  const ut = { vare_id: l.vare_id, antall: l.antall };
+  if (l.egen_pris && Number.isInteger(l.pris_ore)) { ut.pris_ore = l.pris_ore; ut.egen_pris = true; }
+  if (Number.isInteger(l.rabatt) && l.rabatt > 0) ut.rabatt = l.rabatt;
+  if (l.tilvalg === true) ut.tilvalg = true;
+  return ut;
+}
+
+/** Samme linjer (vare, antall, egen pris, rabatt, tilvalg), uansett rekkefølge: da trenger ikke linjene sendes på nytt. */
 export function sammeLinjer(a = [], b = []) {
-  const nokkel = (ls) => ls.map((l) => `${l.vare_id}×${l.antall}`).sort().join('|');
+  const nokkel = (ls) => ls.map((l) => { const f = linjeForm(l); return `${f.vare_id}×${f.antall}×${f.pris_ore ?? ''}×${f.rabatt ?? 0}×${f.tilvalg ? 1 : 0}`; }).sort().join('|');
   return nokkel(a) === nokkel(b);
 }
 
@@ -387,7 +402,7 @@ export function prisEndringer(linjer, varer) {
   const ut = [];
   for (const l of linjer ?? []) {
     const x = (varer ?? []).find((v) => v.id === l.vare_id);
-    if (x && typeof l.pris_ore === 'number' && x.pris_ore !== l.pris_ore) ut.push({ vare_id: l.vare_id, navn: x.navn ?? l.navn, fra: l.pris_ore, til: x.pris_ore });
+    if (x && typeof l.pris_ore === 'number' && !l.egen_pris && x.pris_ore !== l.pris_ore) ut.push({ vare_id: l.vare_id, navn: x.navn ?? l.navn, fra: l.pris_ore, til: x.pris_ore });
   }
   return ut;
 }

@@ -23,6 +23,46 @@ export function bredde(tekst, str, fet = false) {
   return (w * str) / 1000;
 }
 
+// Flere standardskrifter (jobb 1644, tilbud etter mal): AFM-bredder (1/1000 em) for ASCII 32–126 og de vanligste tegnene over.
+// F1 Helvetica, F2 Helvetica-Bold, F4 Times-Roman, F5 Times-Bold, F6 Times-Italic, F7 Helvetica-Oblique. F1–F3 og bredde() over
+// er som før (eksisterende PDF-er endres ikke); breddeS() regner med de fulle tabellene. Ukjente tegn: grunnbokstaven
+// (é → e), ellers skriftens vanlige bredde.
+const ascii = (liste) => Object.fromEntries(liste.trim().split(/\s+/).map((w, i) => [String.fromCharCode(32 + i), Number(w)]));
+const ekstra = (tegn, liste) => Object.fromEntries([...tegn].map((c, i) => [c, Number(liste.trim().split(/\s+/)[i])]));
+const EKSTRA_TEGN = 'æøåÆØÅ«»–—’‘“”•…·×−°²³±µ€§\u00a0Ω≥≤';
+const SKRIFT_B = {
+  F1: { ...ascii(`278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 278 278 584 584 584 556
+    1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 278 278 278 469 556
+    333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584`),
+  ...ekstra(EKSTRA_TEGN, '889 611 556 1000 778 667 556 556 556 1000 222 222 333 333 350 1000 278 584 584 400 333 333 584 556 556 556 278 768 549 549') },
+  F2: { ...ascii(`278 333 474 556 556 889 722 238 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 333 333 584 584 584 611
+    975 722 722 722 722 667 611 778 722 278 556 722 611 833 722 778 667 778 722 667 611 722 667 944 667 667 611 333 278 333 584 556
+    333 556 611 556 611 556 333 611 611 278 278 556 278 889 611 611 611 611 389 556 333 611 556 778 556 556 500 389 280 389 584`),
+  ...ekstra(EKSTRA_TEGN, '889 611 556 1000 778 722 556 556 556 1000 278 278 500 500 350 1000 278 584 584 400 333 333 584 611 556 556 278 768 549 549') },
+  F4: { ...ascii(`250 333 408 500 500 833 778 180 333 333 500 564 250 333 250 278 500 500 500 500 500 500 500 500 500 500 278 278 564 564 564 444
+    921 722 667 667 722 611 556 722 722 333 389 722 611 889 722 722 556 722 667 556 611 722 722 944 722 722 611 333 278 333 469 500
+    333 444 500 444 500 444 333 500 500 278 278 500 278 778 500 500 500 500 333 389 278 500 500 722 500 500 444 480 200 480 541`),
+  ...ekstra(EKSTRA_TEGN, '667 500 444 889 722 722 500 500 500 1000 333 333 444 444 350 1000 250 564 564 400 300 300 564 500 500 500 250 768 549 549') },
+  F5: { ...ascii(`250 333 555 500 500 1000 833 278 333 333 500 570 250 333 250 278 500 500 500 500 500 500 500 500 500 500 333 333 570 570 570 500
+    930 722 667 722 722 667 611 778 778 389 500 778 667 944 722 778 611 778 722 556 667 722 722 1000 722 722 667 333 278 333 581 500
+    333 500 556 444 556 444 333 500 556 278 333 556 278 833 556 500 556 556 444 389 333 556 500 722 500 500 444 394 220 394 520`),
+  ...ekstra(EKSTRA_TEGN, '722 500 500 1000 778 722 500 500 500 1000 333 333 500 500 350 1000 250 570 570 400 300 300 570 556 500 500 250 768 549 549') },
+  F6: { ...ascii(`250 333 420 500 500 833 778 214 333 333 500 675 250 333 250 278 500 500 500 500 500 500 500 500 500 500 333 333 675 675 675 500
+    920 611 611 667 722 611 611 722 722 333 444 667 556 833 667 722 611 722 611 500 556 722 611 833 611 556 556 389 278 389 422 500
+    333 500 500 444 500 444 278 500 500 278 278 444 278 722 500 500 500 500 389 389 278 500 444 667 444 444 389 400 275 400 541`),
+  ...ekstra(EKSTRA_TEGN, '667 500 500 889 722 611 500 500 500 889 333 333 556 556 350 889 250 675 675 400 300 300 675 500 500 500 250 768 549 549') },
+};
+SKRIFT_B.F7 = SKRIFT_B.F1; // Helvetica-Oblique har samme bredder som Helvetica
+const SKRIFT_NAVN = { F4: 'Times-Roman', F5: 'Times-Bold', F6: 'Times-Italic', F7: 'Helvetica-Oblique' };
+/** Bredden i punkter av tekst i skriften F1, F2, F4–F7 (fulle AFM-tabeller). */
+export function breddeS(tekst, str, skrift = 'F1') {
+  const t = SKRIFT_B[skrift] ?? SKRIFT_B.F1;
+  const vanlig = skrift === 'F1' || skrift === 'F2' || skrift === 'F7' ? 556 : 500;
+  let w = 0;
+  for (const c of String(tekst)) w += t[c] ?? t[c.normalize('NFD')[0]] ?? vanlig;
+  return (w * str) / 1000;
+}
+
 // WinAnsi: Latin-1 som den er, og noen få tegn fra 0x80–0x9F.
 const WIN = { '€': 0x80, '…': 0x85, '–': 0x96, '—': 0x97, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '−': 0x2d };
 function winAnsi(tekst) {
@@ -72,8 +112,13 @@ const tall = (n) => (Math.round(n * 100) / 100).toString();
 
 /** Enkel side-bygger. y måles ovenfra (som på skjermen). */
 export class Pdf {
-  constructor() { this.sider = []; this.bilder = []; this.ny(); }
-  ny() { this.ops = []; this.sider.push(this.ops); return this; }
+  constructor() { this.sider = []; this.bilder = []; this.lenker = []; this.skrifter = new Set(); this.ny(); }
+  ny() { this.ops = []; this.sider.push(this.ops); this.lenker.push([]); return this; }
+  /** Klikkbar lenke (https) over området x, y (øvre venstre hjørne), w × h på gjeldende side. */
+  lenke(x, y, w, h, url) {
+    if (/^https:\/\/[!-~]{1,400}$/.test(url)) this.lenker[this.sider.indexOf(this.ops)]?.push([x, A4[1] - y - h, x + w, A4[1] - y, url]);
+    return this;
+  }
   /** JPEG-bilde (logoen). jpg = { data: Uint8Array (JPEG), bredde, hoyde } i piksler; tegnes w × h pt med øvre venstre hjørne i x, y. */
   bilde(x, y, w, h, jpg) {
     let i = this.bilder.indexOf(jpg);
@@ -81,9 +126,11 @@ export class Pdf {
     this.ops.push(`q ${tall(w)} 0 0 ${tall(h)} ${tall(x)} ${tall(A4[1] - y - h)} cm /Im${i + 1} Do Q`);
     return this;
   }
-  tekst(x, y, s, { str = 10, fet = false, hoyre = false, farge = null } = {}) {
-    const xx = hoyre ? x - bredde(s, str, fet) : x;
-    const biter = tekstBiter(s, fet ? 'F2' : 'F1');
+  /** skrift = 'F1' | 'F2' | 'F4'–'F7' (se SKRIFT_NAVN) i stedet for fet; uten skrift er alt som før. */
+  tekst(x, y, s, { str = 10, fet = false, hoyre = false, farge = null, skrift = null } = {}) {
+    const xx = hoyre ? x - (skrift ? breddeS(s, str, skrift) : bredde(s, str, fet)) : x;
+    if (SKRIFT_NAVN[skrift]) this.skrifter.add(skrift);
+    const biter = tekstBiter(s, skrift ?? (fet ? 'F2' : 'F1'));
     const f = farge ? `${farge.map(tall).join(' ')} rg ` : '';
     this.ops.push(`BT ${f}${biter.map(([fo, t], i) => `${i ? '' : `/${fo} ${tall(str)} Tf ${tall(xx)} ${tall(A4[1] - y)} Td `}${i ? `/${fo} ${tall(str)} Tf ` : ''}(${t}) Tj`).join(' ')} ET${farge ? ' 0 0 0 rg' : ''}`);
     return this;
@@ -102,7 +149,9 @@ export class Pdf {
     const nr = (i) => i + 1;
     // 1 katalog, 2 sider, 3 F1, 4 F2, så bildene, så side + innhold per side.
     obj.push('<< /Type /Catalog /Pages 2 0 R >>');
-    const forste = 6 + this.bilder.length;
+    // Skriftene F4–F7 kommer bare med når de er brukt (etter bildene), så PDF-er uten dem er byte for byte som før.
+    const ekstraSkrifter = Object.keys(SKRIFT_NAVN).filter((k) => this.skrifter.has(k));
+    const forste = 6 + this.bilder.length + ekstraSkrifter.length;
     const sideNr = this.sider.map((_, i) => forste + i * 2);
     obj.push(`<< /Type /Pages /Kids [${sideNr.map((n) => `${n} 0 R`).join(' ')}] /Count ${this.sider.length} >>`);
     obj.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
@@ -113,12 +162,16 @@ export class Pdf {
       for (let i = 0; i < b.data.length; i++) bin += String.fromCharCode(b.data[i]);
       obj.push(`<< /Type /XObject /Subtype /Image /Width ${b.bredde} /Height ${b.hoyde} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bin.length} >>\nstream\n${bin}\nendstream`);
     }
+    for (const k of ekstraSkrifter) obj.push(`<< /Type /Font /Subtype /Type1 /BaseFont /${SKRIFT_NAVN[k]} /Encoding /WinAnsiEncoding >>`);
+    const ekstraRef = ekstraSkrifter.map((k, i) => ` /${k} ${6 + this.bilder.length + i} 0 R`).join('');
     const xobj = this.bilder.length ? ` /XObject << ${this.bilder.map((_, i) => `/Im${i + 1} ${6 + i} 0 R`).join(' ')} >>` : '';
-    for (const ops of this.sider) {
+    this.sider.forEach((ops, si) => {
       const innhold = ops.join('\n');
-      obj.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4[0]} ${A4[1]}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >>${xobj} >> /Contents ${obj.length + 2} 0 R >>`);
+      const lenker = this.lenker[si] ?? [];
+      const annots = lenker.length ? ` /Annots [${lenker.map(([x1, y1, x2, y2, url]) => `<< /Type /Annot /Subtype /Link /Rect [${[x1, y1, x2, y2].map(tall).join(' ')}] /Border [0 0 0] /A << /S /URI /URI (${winAnsi(url)}) >> >>`).join(' ')}]` : '';
+      obj.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4[0]} ${A4[1]}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R${ekstraRef} >>${xobj} >> /Contents ${obj.length + 2} 0 R${annots} >>`);
       obj.push(`<< /Length ${innhold.length} >>\nstream\n${innhold}\nendstream`);
-    }
+    });
     let ut = '%PDF-1.4\n%âãÏÓ\n';
     const pos = [];
     obj.forEach((o, i) => { pos.push(ut.length); ut += `${nr(i)} 0 obj\n${o}\nendobj\n`; });
@@ -144,7 +197,7 @@ export function rgb(hex, reserve = [0.2, 0.2, 0.2]) {
  * Bunnteksten på hver side (jobb 1408): firmanavnet og kontaktinfoen (telefon, e-post, org.nr., adresse) i én eller to grå
  * linjer under BUNN. Tom kontaktinfo = ingen bunntekst.
  */
-function bunntekst(pdf, V, H, navn, kontakt) {
+export function bunntekst(pdf, V, H, navn, kontakt) {
   const linjer = kontaktLinjer(kontakt);
   if (!linjer.length) return;
   // Hele felt per linje (et felt deles bare når det alene er for langt), «·» mellom feltene. Høyst 3 linjer, så bunnteksten

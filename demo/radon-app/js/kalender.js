@@ -4,7 +4,9 @@ import { oppdaterGodtatt } from './godtatt.js';
 import { el, vis as melding, feiltekst, ikon, gjor } from './ui.js';
 import { typeIkon, utforerNavn } from './typer.js';
 import { TYPER, TYPE_REKKE, dagStart, pluss, ukeStart, ukeTittel, dagTittel, datoKort, klokke, minutter, vedMin, avrund, plasser, sammeDag, isoDag, fraIsoDag, fraMin, DAG, MND } from './tid.js';
-import { erPlanlegger, kanPlanlegge, kanTilbud, personer as synlige, medlem, visningsnavn, hentAvtaler, farge, hentGodtatte } from './data.js';
+import { erPlanlegger, kanPlanlegge, kanTilbud, personer as synlige, medlem, visningsnavn, hentAvtaler, farge, hentGodtatte, fravaerPa, hentFravaer, hentFravaerOppsett, fravaerTyper, kanEndreFravaer } from './data.js';
+import { fravaerDialog } from './fravaer.js';
+import { paDag, heleDagen, dagTekst, typeNavn, periodeTekst, borteVed } from './fravaerlogikk.js';
 import { apneAvtale, lagreMedSjekk, settOppTilbud } from './avtaledialog.js';
 
 const START_T = 6;
@@ -12,9 +14,9 @@ const SLUTT_T = 21;
 const PX_MIN = 54 / 60;
 const mobil = () => matchMedia('(max-width: 760px)').matches;
 
-const K = { typeFarge: false, rot: null, visning: null, dato: dagStart(new Date()), filter: null, avtaler: [], laster: 0, rullet: false };
+const K = { typeFarge: false, rot: null, visning: null, dato: dagStart(new Date()), filter: null, avtaler: [], fravaer: [], laster: 0, rullet: false };
 
-export function nullstill() { K.rot = null; K.visning = null; K.avtaler = []; K.filter = null; K.dato = dagStart(new Date()); }
+export function nullstill() { K.rot = null; K.visning = null; K.avtaler = []; K.fravaer = []; K.filter = null; K.dato = dagStart(new Date()); }
 
 export async function vis(rot) {
   if (K.rot !== rot || !rot.firstChild) {
@@ -36,12 +38,42 @@ function tidsrom() {
 async function last({ stille = false } = {}) {
   const nr = ++K.laster;
   const [fra, til] = tidsrom();
-  const [rader] = await Promise.all([hentAvtaler(fra, til), lastGodtatte()]);
+  // Fravær (jobb 1596) bare når delen er på; feiler det, vises kalenderen likevel (uten fraværet).
+  const [rader, fravaer] = await Promise.all([hentAvtaler(fra, til), lastFravaer(fra, til), lastGodtatte()]);
   if (nr !== K.laster) return;
-  const for_ = stille ? JSON.stringify(K.avtaler.map((a) => [a.id, a.versjon])) : null;
+  const merke = (a, f) => JSON.stringify([a.map((x) => [x.id, x.versjon]), f.map((x) => [x.id, x.versjon])]);
+  const for_ = stille ? merke(K.avtaler, K.fravaer) : null;
   K.avtaler = rader;
-  if (stille && for_ === JSON.stringify(rader.map((a) => [a.id, a.versjon]))) return;
+  K.fravaer = fravaer;
+  if (stille && for_ === merke(rader, fravaer)) return;
   tegn();
+}
+
+async function lastFravaer(fra, til) {
+  if (!fravaerPa()) return [];
+  try {
+    await hentFravaerOppsett(); // typenavnene (én gang per firma)
+    return await hentFravaer(fra, til);
+  } catch (e) { console.error(e); return []; }
+}
+
+// ---------------------------------------------------------------- fravær (jobb 1596): rolig i bakgrunnen, tydelig merket
+
+/** Merket for ett fravær én dag: knapp når jeg kan endre det (eget, eller lederen), ellers bare tekst. */
+function fravaerMerke(f, d) {
+  const tekst = dagTekst(f, d, fravaerTyper());
+  const tittel = `${visningsnavn(medlem(f.medlem_id))}: ${typeNavn(f, fravaerTyper())} ${periodeTekst(f)}${f.merknad ? ` – ${f.merknad}` : ''}`;
+  if (!kanEndreFravaer(f)) return el('span', { klasse: 'fravaer-merke', 'data-fravaer': f.id, title: tittel, tekst });
+  return el('button', {
+    type: 'button', klasse: 'fravaer-merke', 'data-fravaer': f.id, title: tittel, 'aria-label': `${tittel}. Endre`, tekst,
+    onclick: async (e) => { e.stopPropagation(); if (await fravaerDialog({ fravaer: f })) await last(); },
+  });
+}
+/** «Ola er borte (Ferie).» når en jobb legges eller flyttes dit den ansatte er borte (advarsel, ikke sperre). */
+export function borteTekst(f) {
+  if (!f) return '';
+  const navn = typeNavn(f, fravaerTyper());
+  return `${visningsnavn(medlem(f.medlem_id))} er borte${navn === 'Borte' ? '' : ` (${navn})`} ${periodeTekst(f)}.`;
 }
 
 // ---------------------------------------------------------------- ramme (verktøylinje)
@@ -193,7 +225,8 @@ function blink(id) {
 
 function dagVisning(ps) {
   const grid = el('div', { klasse: 'dag', stil: { '--n': String(ps.length) } });
-  grid.append(el('div', { klasse: 'hj' }), ...ps.map((m) => el('div', { klasse: 'dkh', stil: { '--c': farge(m.id) } }, el('b', { tekst: visningsnavn(m) + (m.status === 'fjernet' ? ' (fjernet)' : '') }))));
+  grid.append(el('div', { klasse: 'hj' }), ...ps.map((m) => el('div', { klasse: 'dkh', stil: { '--c': farge(m.id) } }, el('b', { tekst: visningsnavn(m) + (m.status === 'fjernet' ? ' (fjernet)' : '') }),
+    ...paDag(K.fravaer, m.id, K.dato).map((f) => fravaerMerke(f, K.dato)))));
   const tidkol = el('div', { klasse: 'tidkol' });
   for (let t = START_T; t < SLUTT_T; t++) tidkol.append(el('div', { tekst: t === START_T ? '' : `${String(t).padStart(2, '0')}:00` }));
   grid.append(tidkol);
@@ -207,6 +240,14 @@ function dagVisning(ps) {
         const min = Math.max(START_T * 60, Math.min(avrund(START_T * 60 + e.offsetY / PX_MIN - 15, 30), (SLUTT_T - 1) * 60));
         nyAvtale({ montor_id: m.id, start: vedMin(K.dato, min) });
       });
+    }
+    // Fravær: hele dagen = grå kolonne; klokkeslett = grå blokk bak jobbene i tidsrommet.
+    for (const f of paDag(K.fravaer, m.id, K.dato)) {
+      if (heleDagen(f, K.dato)) { kol.classList.add('borte'); continue; }
+      const s = Math.max(sammeDag(f.start, K.dato) ? minutter(f.start) : 0, START_T * 60);
+      const sl = Math.min(sammeDag(f.slutt, K.dato) ? minutter(f.slutt) : 24 * 60, SLUTT_T * 60);
+      if (sl <= s) continue;
+      kol.append(el('div', { klasse: 'fravaer-blokk', 'aria-hidden': 'true', stil: { top: `${(s - START_T * 60) * PX_MIN}px`, height: `${(sl - s) * PX_MIN}px` } }));
     }
     const mine = K.avtaler.filter((a) => a.montor_id === m.id);
     const plass = plasser(mine);
@@ -258,12 +299,15 @@ function ukeVisning(ps) {
       const td = el('td', { klasse: `${sammeDag(d, idag) ? 'idag' : ''}${kanPlanlegge(m.id) ? '' : ' bare-se'}`, 'data-montor': m.id, 'data-dag': isoDag(d) });
       if (kanPlanlegge(m.id)) {
         td.addEventListener('click', (e) => {
-          if ((e.target !== td && e.target !== td.firstChild) || ignorerKlikk) return;
+          if ((e.target !== td && !e.target.classList?.contains('cellebox')) || ignorerKlikk) return;
           const mine = K.avtaler.filter((a) => a.montor_id === m.id && sammeDag(a.start, d)).sort((a, b) => a.slutt - b.slutt);
           const forste = Math.max(8 * 60, mine.length ? avrund(minutter(mine[mine.length - 1].slutt), 15) : 8 * 60);
           nyAvtale({ montor_id: m.id, start: vedMin(d, Math.min(forste, 19 * 60)) });
         });
       }
+      const borte = paDag(K.fravaer, m.id, d);
+      if (borte.some((f) => heleDagen(f, d))) td.classList.add('borte');
+      for (const f of borte) td.append(fravaerMerke(f, d));
       // En person med mange avtaler en dag får en egen rulleboks, så resten av uka ikke skyves ut av skjermen (jobb 1407).
       const boks = el('div', { klasse: 'cellebox' });
       for (const a of K.avtaler.filter((x) => x.montor_id === m.id && sammeDag(x.start, d))) boks.append(avtaleKnapp(a));
@@ -283,9 +327,12 @@ function ukeListe(ps, dager = ukeDager()) {
   const boks = el('div', { klasse: 'ukeliste' });
   for (const d of dager) {
     const dagens = K.avtaler.filter((a) => ider.has(a.montor_id) && sammeDag(a.start, d)).sort((a, b) => a.start - b.start);
+    const borte = ps.flatMap((m) => paDag(K.fravaer, m.id, d).map((f) => el('div', { klasse: 'fravaer-linje' },
+      el('span', { tekst: `${visningsnavn(m)}:` }), fravaerMerke(f, d))));
     const navn = `${DAG[d.getDay()][0].toUpperCase()}${DAG[d.getDay()].slice(1)}. ${d.getDate()}. ${MND[d.getMonth()]}.`;
     boks.append(el('section', {},
       el('h3', { klasse: sammeDag(d, idag) ? 'idag' : '', tekst: navn }),
+      ...borte,
       ...(dagens.length ? dagens.map((a) => {
         const b = avtaleKnapp(a);
         b.append(el('span', { klasse: 'm', tekst: visningsnavn(medlem(a.montor_id)) }));
@@ -420,7 +467,8 @@ async function flyttAvtale(a, felt) {
     if (!lagret) { K.avtaler = gammel; tegn(); return; }
     await last();
     blink(lagret.id);
-    melding(`Flyttet: ${a.kunde_navn ?? 'avtalen'} ${datoKort(lagret.start)} ${klokke(lagret.start)} ${visningsnavn(medlem(lagret.montor_id))}.`);
+    const borte = borteVed(K.fravaer, lagret.montor_id, lagret.start, lagret.slutt);
+    melding(`Flyttet: ${a.kunde_navn ?? 'avtalen'} ${datoKort(lagret.start)} ${klokke(lagret.start)} ${visningsnavn(medlem(lagret.montor_id))}.${borte ? ` Obs: ${borteTekst(borte)}` : ''}`, borte ? { ms: 10000 } : {});
   } catch (err) {
     K.avtaler = gammel; tegn();
     melding(feiltekst(err), { feil: true });

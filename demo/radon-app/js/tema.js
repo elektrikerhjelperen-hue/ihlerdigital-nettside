@@ -1,7 +1,7 @@
 // Firmatema på siden (jobb 1217): farger, knappestil, overskrifter og logo fra firmaoppsettet.
 // Logoen er en fil i appen (web/firma/<navn>/…) som temaet peker på – aldri HTML eller SVG fra basen.
 import { el } from './ui.js';
-import { temaVariabler } from './temalogikk.js';
+import { temaVariabler, visUnder } from './temalogikk.js';
 import { FIRMA } from './firma.js';
 
 let satt = [];
@@ -37,16 +37,19 @@ export function merke(t, { bakgrunn = 'side', reserveNavn = FIRMA.navn, under = 
   const { navn, logo, logoMork } = temaVariabler(t);
   const tittel = navn ?? reserveNavn;
   const deler = [];
+  // Samme navn som merket: teksten står ikke to ganger (jobb 1638). Elementet med id beholdes, skjult, så koden som leser det virker.
+  const skjul = under != null && !visUnder(tittel, under);
+  if (skjul && !underId) under = null;
   if (logo) {
     if (bakgrunn === 'mork') deler.push(el('img', { klasse: 'logo', src: logoMork, alt: tittel }));
     else {
       deler.push(el('img', { klasse: 'logo logo-lys', src: logo, alt: tittel }));
       deler.push(el('img', { klasse: 'logo logo-mork', src: logoMork, alt: tittel }));
     }
-    if (under != null) deler.push(el('small', { klasse: 'logo-under', id: underId, tekst: under }));
+    if (under != null) deler.push(el('small', { klasse: 'logo-under', id: underId, tekst: under, hidden: skjul }));
   } else {
     deler.push(el('span', { klasse: 'prikk', tekst: tittel[0] }));
-    deler.push(el('span', {}, tittel, ...(under != null ? [el('small', { id: underId, tekst: under })] : [])));
+    deler.push(el('span', {}, tittel, ...(under != null ? [el('small', { id: underId, tekst: under, hidden: skjul })] : [])));
   }
   return deler;
 }

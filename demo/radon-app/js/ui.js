@@ -162,7 +162,7 @@ export function debounce(fn, ms = 250) {
 }
 
 // ---------------------------------------------------------------- to har rettet det samme (jobb 1404, funn M2)
-const FELTNAVN = { notat: 'Notat', punkter: 'Punkt i sjekklisten', felt: 'Felt i sjekklisten', linjer: 'Linje i tilbudet' };
+const FELTNAVN = { notat: 'Notat', punkter: 'Punkt i sjekklisten', felt: 'Felt i sjekklisten', linjer: 'Linje i tilbudet', 'innhold.blokker': 'Del av tilbudsteksten' };
 /** «Behold Marit sin» – eller «den andres» når navnet ikke er kjent. */
 export const deresTekst = (navn) => (/^En kollega$/.test(navn) ? 'den andres' : /^Du \(/.test(navn) ? 'den som ble lagret først' : `${navn} sin`);
 

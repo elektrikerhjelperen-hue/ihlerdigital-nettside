@@ -23,6 +23,17 @@ export function kontrast(a, b) {
 }
 
 /**
+ * Skal «under»-teksten (firmanavnet) stå under merket? Ikke når den bare gjentar navnet merket allerede har (jobb 1638):
+ * logoen er firmaets ordmerke og navnet er alt-teksten, så samme navn to ganger i toppen er støy. Store/små bokstaver og
+ * mellomrom teller ikke. Et firma med et annet navn enn merket (en demo, en installasjon som deles) beholder teksten.
+ */
+export function visUnder(merkenavn, under) {
+  if (under == null || under === '') return false;
+  const rens = (x) => String(x ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return rens(merkenavn) !== rens(under);
+}
+
+/**
  * Tema → { vars, data, navn, logo, logoMork }.
  * vars: CSS-variabler på <html> (gjelder lys og mørk). Lyse flater/dempet tekst settes som --tema-* og brukes bare i lys modus.
  * data: data-attributter på <html> (knapp=pille|avrundet, overskrift=serif|sans).

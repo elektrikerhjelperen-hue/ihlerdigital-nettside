@@ -7,7 +7,8 @@ import { bildeBoks, kanTaBilde } from './bilder.js';
 import { SLAG } from './sjekklogikk.js';
 import { skjemaBoks } from './skjema.js';
 import { tripletexKnapp } from './regnskap.js';
-import { S, erUtforer, kanSkrive, erPlanlegger, kanPlanlegge, planbare, medlem, visningsnavn, hentKunder, lagreKunde, hentAvtaler, lagreAvtale, slettAvtale, Dobbeltbooking, tilbudIKalender, hentTilbud } from './data.js';
+import { S, erUtforer, kanSkrive, erPlanlegger, kanPlanlegge, planbare, medlem, visningsnavn, hentKunder, lagreKunde, hentAvtaler, lagreAvtale, slettAvtale, Dobbeltbooking, tilbudIKalender, hentTilbud, fravaerPa, hentFravaer, hentFravaerOppsett, fravaerTyper } from './data.js';
+import { borteVed, typeNavn, periodeTekst } from './fravaerlogikk.js';
 import { lagreMedNett, VENT_TEKST } from './utboks.js';
 import { jobbNotatBoks } from './notat.js';
 
@@ -62,6 +63,8 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
     const montor = el('select', { id: 'a-montor', required: true, disabled: !skriv });
     const notat = el('textarea', { id: 'a-notat', maxlength: 2000, rows: 2, disabled: !skriv, verdi: avtale?.notat ?? forslag.notat ?? '' });
     const varsel = el('div', { klasse: 'varsel', role: 'alert', hidden: true });
+    // Fravær (jobb 1596): den ansatte er borte da – advarsel, ikke sperre.
+    const borteVarsel = el('div', { klasse: 'varsel borte-varsel', id: 'a-borte', role: 'status', hidden: true });
     const venter = el('p', { klasse: 'sjekktale', role: 'status', id: 'avtale-venter', hidden: true, tekst: VENT_TEKST });
     const avbryt = new AbortController();
     const nyKundeId = crypto.randomUUID(); const nyAvtaleId = crypto.randomUUID();
@@ -137,8 +140,17 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
     const sjekkKonflikt = debounce(async () => {
       const nr = ++sjekkNr;
       const s = beregnStart(); const m = Number(varighet.value);
-      if (!s || !montor.value || !skriv) { varsel.hidden = true; varsletId = null; return; }
+      if (!s || !montor.value || !skriv) { varsel.hidden = true; borteVarsel.hidden = true; varsletId = null; return; }
       const ny = { id: avtale?.id ?? 'ny', montor_id: montor.value, start: s, slutt: new Date(s.getTime() + m * 60000) };
+      if (fravaerPa()) {
+        Promise.all([hentFravaerOppsett(), hentFravaer(dagStart(s), pluss(dagStart(s), 2))]).then(([, fr]) => {
+          if (nr !== sjekkNr) return;
+          const f = borteVed(fr, ny.montor_id, ny.start, ny.slutt);
+          const navn = f ? typeNavn(f, fravaerTyper()) : '';
+          borteVarsel.replaceChildren(...(f ? [el('b', { tekst: 'Borte: ' }), `${visningsnavn(medlem(f.medlem_id))} er borte${navn === 'Borte' ? '' : ` (${navn})`} ${periodeTekst(f)}. Du kan lagre likevel.`] : []));
+          borteVarsel.hidden = !f;
+        }, () => { borteVarsel.hidden = true; });
+      }
       try {
         const rader = await hentAvtaler(dagStart(s), pluss(dagStart(s), 2));
         if (nr !== sjekkNr) return;
@@ -267,6 +279,7 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
           el('div', {}, el('label', { for: 'a-dag', tekst: 'Dag' }), dag),
           el('div', {}, el('label', { for: 'a-fra', tekst: 'Fra' }), fra)),
         varsel,
+        borteVarsel,
         forslagInfo,
         el('div', { klasse: 'to-felt' },
           el('div', {}, el('label', { for: 'a-varighet', tekst: 'Varighet' }), varighet),

@@ -3,12 +3,16 @@
 // SMS (sms:), e-post (mailto:) og Del (navigator.share) fra montørens egen telefon, så kunden faktisk får lenken (jobb 1337).
 import { $, el, vis as melding, feiltekst, bekreft, debounce, ikon, erIos } from './ui.js';
 import { SERVER } from './config.js';
-import { S, hentKunder, lagreKunde, hentPrisliste, hentVilkar, hentKontakt, firmaKontakt, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud } from './data.js';
+import { S, hentKunder, lagreKunde, hentPrisliste, hentVilkar, hentKontakt, firmaKontakt, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud, medlem, visningsnavn } from './data.js';
 import { tilbudFirma } from './demo.js';
-import { kr, tolkTale, isoIdag, plussDager, tilbudDager, tilbudTekstForslag, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, prisEndringer } from './tilbudlogikk.js';
+import { kr, tolkTale, isoIdag, plussDager, tilbudDager, tilbudTekstForslag, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, prisEndringer, linjeForm } from './tilbudlogikk.js';
+import { sumTilbud, malForPakke, nyttInnhold, medBlokk, REDIGER, tilSkjema, fraSkjema, bildevalg, ukjentePlasser, plassVerdier, fyllInn, renTekst } from './tilbudmal.js';
+import { blokkNavn } from './tilbuddok.js';
+import { lagreMedNett, VENT_TEKST } from './utboks.js';
+import { meldPa } from './ulagret.js';
 import { smsLenke, smsTekst, sjekkTelefon, epostLenke, epostEmne, epostTekst } from './billogikk.js';
 import { fullAdresse } from './tid.js';
-import { tilbudArk, arkData, pdfKnapp } from './tilbudvis.js';
+import { visTilbud, arkData, pdfKnapp, lagPdf } from './tilbudvis.js';
 import { adresseForslag, varmAdresser, kunderSomLigner } from './taleretting.js';
 import { hintTekst } from './adresselogikk.js';
 
@@ -25,6 +29,8 @@ export async function lastVarer() {
   [varer, vilkarNa] = await Promise.all([hentPrisliste(), hentVilkar().catch(() => vilkarNa), hentKontakt().catch(() => {})]);
   return varer;
 }
+/** Firmabytte/utlogging: prisliste og vilkår fra forrige firma skal ikke bli stående. */
+export function glemVarer() { varer = null; vilkarNa = ''; }
 export const prisliste = () => varer ?? [];
 /** Er prislisten hentet? (Mens den hentes, skal den ikke se tom ut.) */
 export const prislisteLastet = () => varer !== null;
@@ -99,6 +105,10 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
   let pakkeId = fordelt.pakkeId;
   const antall = fordelt.antall;
   const ekstra = fordelt.ekstra;
+  // Egen pris, rabatt og tilvalg per vare (jobb 1644): Map(vare_id → { pris_ore?, rabatt?, tilvalg? }).
+  const juster = fordelt.juster;
+  // Firmaets tilbudsmaler (jobb 1644). «enkelt» = det enkle arket uten mal.
+  const maler = tilbudFirma().tilbudmaler ?? [];
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
 
   // ---- tale
@@ -217,11 +227,66 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
   const tilleggBoks = el('div', { klasse: 'tillegg' });
   const ekstraBoks = el('div', { klasse: 'tillegg ekstralinjer', id: 't-ekstra' });
   const sumTekst = el('b', { id: 't-sum' });
-  const linjer = () => [...(pakkeId ? [{ vare_id: pakkeId, antall: 1 }] : []), ...ekstra.map((l) => ({ vare_id: l.vare_id, antall: l.antall })), ...tillegg.filter((x) => antall.get(x.id) > 0).map((x) => ({ vare_id: x.id, antall: antall.get(x.id) }))];
+  const justerBoks = el('div', { klasse: 'juster', id: 't-juster' });
+  let visJuster = [...juster.values()].some((j) => Object.keys(j).length);
+  const kroner = (o) => (Number.isInteger(o) ? String(o / 100).replace('.', ',') : '');
+  const tegnJuster = () => {
+    const valgte = [...(pakkeId ? [pakker.find((p) => p.id === pakkeId)] : []), ...tillegg.filter((x) => antall.get(x.id) > 0)].filter(Boolean);
+    if (!valgte.length) { justerBoks.replaceChildren(); return; }
+    const knapp = el('button', { type: 'button', klasse: 'lenke', id: 't-juster-knapp', 'aria-expanded': String(visJuster), tekst: visJuster ? 'Skjul pris, rabatt og tilvalg' : 'Endre pris, rabatt eller tilvalg',
+      onclick: () => { visJuster = !visJuster; tegnJuster(); } });
+    if (!visJuster) { justerBoks.replaceChildren(knapp); return; }
+    justerBoks.replaceChildren(knapp, ...valgte.map((x) => {
+      const j = juster.get(x.id) ?? {};
+      const sett = (k, verdi) => { const n = { ...(juster.get(x.id) ?? {}) }; if (verdi === undefined) delete n[k]; else n[k] = verdi; juster.set(x.id, n); oppdaterSum(); };
+      const pris = el('input', { id: `tj-pris-${x.id}`, inputmode: 'decimal', autocomplete: 'off', verdi: kroner(j.pris_ore), placeholder: kroner(x.pris_ore), 'aria-label': `Pris inkl. mva for ${x.navn}`, 'data-juster-pris': x.navn });
+      pris.addEventListener('input', () => {
+        const t2 = pris.value.replace(/\s/g, '').replace(',', '.');
+        const o = t2 === '' ? undefined : Math.round(Number(t2) * 100);
+        pris.setCustomValidity(o === undefined || (Number.isFinite(o) && o >= 0 && o <= 10_000_000_000) ? '' : 'Sjekk prisen');
+        sett('pris_ore', Number.isFinite(o) && o >= 0 && o <= 10_000_000_000 ? o : (o === undefined ? undefined : NaN));
+      });
+      const rabatt = el('input', { id: `tj-rabatt-${x.id}`, inputmode: 'numeric', autocomplete: 'off', verdi: j.rabatt ? String(j.rabatt) : '', placeholder: '0', 'aria-label': `Rabatt i prosent for ${x.navn}`, 'data-juster-rabatt': x.navn });
+      rabatt.addEventListener('input', () => {
+        const r = rabatt.value.trim() === '' ? 0 : Number(rabatt.value.replace('%', '').trim());
+        const ok = Number.isInteger(r) && r >= 0 && r <= 100;
+        rabatt.setCustomValidity(ok ? '' : 'Rabatt 0–100 %');
+        sett('rabatt', ok ? (r || undefined) : NaN);
+      });
+      const tilvalg = el('input', { type: 'checkbox', id: `tj-tilvalg-${x.id}`, 'data-juster-tilvalg': x.navn });
+      tilvalg.checked = j.tilvalg === true;
+      tilvalg.addEventListener('change', () => sett('tilvalg', tilvalg.checked || undefined));
+      return el('div', { klasse: 'justerrad', 'data-juster': x.navn },
+        el('b', { tekst: x.navn }),
+        el('div', { klasse: 'to-felt' },
+          el('div', {}, el('label', { for: `tj-pris-${x.id}`, tekst: 'Pris inkl. mva (kr)' }), pris),
+          el('div', {}, el('label', { for: `tj-rabatt-${x.id}`, tekst: 'Rabatt %' }), rabatt)),
+        el('label', { klasse: 'avkryss', for: `tj-tilvalg-${x.id}` }, tilvalg, ' Tilvalg – kunden velger selv, ikke med i summen'));
+    }));
+  };
+  const oppdaterSum = () => {
+    const sum = sumTilbud(prisa().map((l) => ({ ...l, pris_ore: Number.isFinite(l.pris_ore) ? l.pris_ore : 0, rabatt: Number.isInteger(l.rabatt) ? l.rabatt : 0 })));
+    sumTekst.textContent = kr(sum);
+    const fh = d.querySelector('#t-forhandsvis');
+    if (fh) fh.textContent = sum ? `Forhåndsvis · ${kr(sum)}` : 'Forhåndsvis';
+  };
+  /** Egen pris / rabatt / tilvalg for en vare, slik serveren vil ha dem. */
+  const justert = (id) => {
+    const j = juster.get(id) ?? {};
+    const ut = {};
+    // Ugyldig verdi (NaN) blir med, så lagringen stopper med en melding i stedet for å sende tilbudet uten rabatten/prisen.
+    if (j.pris_ore !== undefined) { ut.pris_ore = j.pris_ore; ut.egen_pris = true; }
+    if (j.rabatt !== undefined && j.rabatt !== 0) ut.rabatt = j.rabatt;
+    if (j.tilvalg === true) ut.tilvalg = true;
+    return ut;
+  };
+  const linjer = () => [...(pakkeId ? [{ vare_id: pakkeId, antall: 1, ...justert(pakkeId) }] : []), ...ekstra.map(linjeForm), ...tillegg.filter((x) => antall.get(x.id) > 0).map((x) => ({ vare_id: x.id, antall: antall.get(x.id), ...justert(x.id) }))];
+  /** Linjene med pris (egen pris, ellers prislisten, ellers prisen i tilbudet) – til summen i skjemaet. */
+  const prisa = () => linjer().map((l) => ({ ...l, pris_ore: l.egen_pris ? l.pris_ore : (v.find((x) => x.id === l.vare_id)?.pris_ore ?? ekstra.find((e) => e.vare_id === l.vare_id)?.pris_ore ?? 0) }));
   const tegnVarer = () => {
     pakkeBoks.replaceChildren(...pakker.map((p) => el('button', {
       type: 'button', 'aria-pressed': String(p.id === pakkeId), 'data-vare': p.navn,
-      onclick: () => { pakkeId = p.id === pakkeId ? null : p.id; tegnVarer(); },
+      onclick: () => { pakkeId = p.id === pakkeId ? null : p.id; foreslaMal(); tegnVarer(); },
     }, el('b', { tekst: p.navn }), el('span', { tekst: kr(p.pris_ore) }))));
     tilleggBoks.replaceChildren(...tillegg.map((x) => {
       const n = antall.get(x.id) ?? 0;
@@ -245,12 +310,8 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
           el('button', { type: 'button', klasse: 'knapp lys liten', 'aria-label': `Fjern ${navn}`, tekst: 'Fjern', onclick: () => { ekstra.splice(ekstra.indexOf(l), 1); tegnVarer(); } }));
       })] : []));
     ekstraBoks.hidden = !ekstra.length;
-    const pris = (l) => v.find((x) => x.id === l.vare_id)?.pris_ore ?? l.pris_ore ?? 0; // utgått vare: prisen i tilbudet
-    const sum = [...(pakkeId ? [{ vare_id: pakkeId, antall: 1 }] : []), ...ekstra, ...tillegg.filter((x) => antall.get(x.id) > 0).map((x) => ({ vare_id: x.id, antall: antall.get(x.id) }))]
-      .reduce((s, l) => s + l.antall * pris(l), 0);
-    sumTekst.textContent = kr(sum);
-    const fh = d.querySelector('#t-forhandsvis');
-    if (fh) fh.textContent = sum ? `Forhåndsvis · ${kr(sum)}` : 'Forhåndsvis';
+    tegnJuster();
+    oppdaterSum();
   };
   tegnVarer();
 
@@ -274,10 +335,27 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
       }
     }
     const p = r.linjer.find((l) => v.find((x) => x.id === l.vare_id)?.slag === 'pakke');
-    if (p) pakkeId = p.vare_id;
+    if (p) { pakkeId = p.vare_id; foreslaMal(); }
     for (const l of r.linjer) if (v.find((x) => x.id === l.vare_id)?.slag === 'tillegg') antall.set(l.vare_id, l.antall);
     tegnVarer();
   }
+
+  // ---- mal (jobb 1644): foreslås ut fra pakken til selgeren velger selv
+  let malValgt = false;
+  const malVelger = el('select', { id: 't-mal', 'aria-label': 'Oppsett' },
+    ...maler.map((m) => el('option', { value: m.id, tekst: m.navn })), el('option', { value: 'enkelt', tekst: 'Enkelt tilbud (uten mal)' }));
+  malVelger.value = t ? (t.innhold?.mal && maler.some((m) => m.id === t.innhold.mal) ? t.innhold.mal : (t.innhold ? 'beholde' : 'enkelt')) : 'enkelt';
+  if (t?.innhold && !maler.some((m) => m.id === t.innhold.mal)) {
+    malVelger.prepend(el('option', { value: 'beholde', tekst: t.innhold.navn || 'Malen tilbudet ble laget med' }));
+    malVelger.value = 'beholde';
+  }
+  malVelger.addEventListener('change', () => { malValgt = true; });
+  function foreslaMal() {
+    if (malValgt || !maler.length || t?.innhold) return;
+    const p = pakker.find((x) => x.id === pakkeId);
+    malVelger.value = (p && malForPakke(maler, p.navn)?.id) || 'enkelt';
+  }
+  if (!t) foreslaMal();
 
   const gyldig = el('input', { id: 't-gyldig', type: 'date', verdi: t?.gyldig_til ?? plussDager(isoIdag(), tilbudDager(tilbudFirma())), min: isoIdag(), max: plussDager(isoIdag(), 365) }); // høyst ett år fram, som serveren (B4)
   const merknad = el('textarea', { id: 't-merknad', rows: 2, maxlength: 2000, verdi: t ? (t.notat ?? '') : tilbudTekstForslag(tilbudFirma()) }); // nytt tilbud: firmaets forslag til merknad
@@ -295,8 +373,18 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     }
     const l = linjer();
     if (!l.length) throw new Error('Velg en pakke eller et tillegg.');
+    const feilJ = l.find((x) => (x.egen_pris && !Number.isInteger(x.pris_ore)) || (x.rabatt !== undefined && !Number.isInteger(x.rabatt)));
+    if (feilJ) { visJuster = true; tegnJuster(); throw new Error(`Sjekk prisen og rabatten på ${v.find((x) => x.id === feilJ.vare_id)?.navn ?? 'linja'} (rabatt 0–100 %).`); }
     const alle = { kunde_id: valgt.id, linjer: l, notat: merknad.value.trim(), gyldig_til: gyldig.value || plussDager(isoIdag(), tilbudDager(tilbudFirma())) };
+    // Malen: nytt innhold når tilbudet får en mal (eller en annen), null når det blir et enkelt tilbud. Ellers står innholdet.
+    const mal = maler.find((m) => m.id === malVelger.value);
+    if (mal && t?.innhold?.mal !== mal.id) alle.innhold = nyttInnhold(mal);
+    else if (malVelger.value === 'enkelt' && t?.innhold) alle.innhold = null;
     if (!t) return lagreTilbud(null, alle, 0, { id: nyTilbudId });
+    if ('innhold' in alle && t.innhold && !await bekreft(alle.innhold ? 'Bytte mal?' : 'Fjerne malen?', 'Tekstene du har endret i tilbudet, blir borte.', alle.innhold ? 'Bytt' : 'Fjern', 'Avbryt', { fare: true })) {
+      malVelger.value = t.innhold.mal && maler.some((m) => m.id === t.innhold.mal) ? t.innhold.mal : 'beholde';
+      throw new Error('Malen er ikke byttet.');
+    }
     // Bare det som er endret.
     const endret = {};
     if (alle.kunde_id !== t.kunde_id) endret.kunde_id = alle.kunde_id;
@@ -308,6 +396,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     }
     if (alle.notat !== t.notat) endret.notat = alle.notat;
     if (alle.gyldig_til !== t.gyldig_til) endret.gyldig_til = alle.gyldig_til;
+    if ('innhold' in alle) endret.innhold = alle.innhold;
     // Prisen endret i prislisten siden utkastet ble laget (jobb 1404): si det, og spør om tilbudet skal få ny pris.
     const naa = await hentPrisliste().catch(() => v);
     const prisNy = prisEndringer(t.linjer, naa).filter((p) => !beholdPris.has(`${p.vare_id}:${p.til}`));
@@ -342,7 +431,9 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     pakker.length ? el('label', { tekst: 'Pakke' }) : '', pakkeBoks,
     tillegg.length ? el('label', { tekst: 'Tillegg' }) : '', tilleggBoks,
     ekstraBoks,
+    justerBoks,
     !v.length ? el('p', { klasse: 'varsel', tekst: 'Prislisten er tom.' }) : '',
+    maler.length ? el('div', {}, el('label', { for: 't-mal', tekst: 'Oppsett' }), malVelger) : '',
     el('div', { klasse: 'to-felt' },
       el('div', {}, el('label', { for: 't-gyldig', tekst: 'Gyldig til' }), gyldig),
       el('div', { klasse: 'sumboks' }, el('label', { tekst: 'Sum inkl. mva' }), sumTekst)),
@@ -372,7 +463,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
   }
   tegnVarer();
   // «Avbryt» (og Esc) spør når noe er fylt ut eller snakket inn (M4). Ellers lukkes det som før.
-  const tilstand = () => JSON.stringify([tale.value.trim(), valgt?.id ?? null, Object.values(kf).map((i) => i.value.trim()), linjer(), merknad.value.trim(), gyldig.value]);
+  const tilstand = () => JSON.stringify([tale.value.trim(), valgt?.id ?? null, Object.values(kf).map((i) => i.value.trim()), linjer(), merknad.value.trim(), gyldig.value, malVelger.value]);
   const start = tilstand();
   const endret = () => !!utfylt || tilstand() !== start;
   skjemaEl.vaktUlagret = endret; // felles vakt: også det som er snakket inn (jobb 1405)
@@ -398,6 +489,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
 // ---------------------------------------------------------------- forhåndsvisning og send
 
 function forhandsvis(d, t) {
+  if (t.innhold) { forhandsvisMal(d, t); return; }
   d.oncancel = null; // Esc lukker som før (utkastet er lagret)
   // Vilkårene kan være endret siden prislisten ble lastet: hent på nytt, så forhåndsvisningen viser det «Send» kopierer.
   hentVilkar().then((v) => { if (v !== vilkarNa) { vilkarNa = v ?? ''; if (d.open && d.querySelector('[data-ark]')) forhandsvis(d, t); } }).catch(() => {});
@@ -406,7 +498,7 @@ function forhandsvis(d, t) {
   d.replaceChildren(
     el('div', { klasse: 'innhold' },
       el('h2', { tekst: 'Forhåndsvisning' }),
-      tilbudArk(data),
+      visTilbud(data),
       feil),
     el('div', { klasse: 'knapper' },
       el('button', { type: 'button', klasse: 'knapp lys venstre', tekst: '‹ Endre', onclick: () => skjema(d, t, {}) }),
@@ -422,6 +514,189 @@ function forhandsvis(d, t) {
         },
       })));
   d.scrollTop = 0;
+}
+
+/** Navnet på den som laget tilbudet («Vår ref.person» i malen). */
+const selgerNavn = (t) => visningsnavn(medlem(t.laget_av));
+
+/**
+ * Lagring av innholdet (jobb 1644): hver endring legges i kø og sendes etter hverandre med versjon (siste endring vinner aldri
+ * over en annens uten fletting, se lagreTilbud). Uten nett venter den og sender selv når nettet er tilbake (utboks); mens noe
+ * venter, advarer appen før siden lukkes. Ingenting lagres på enheten.
+ */
+function innholdLagring(t) {
+  const st = { lagret: t, inn: t.innhold };
+  // o.vis = statuslinja på skjermen som vises nå (forhåndsvisningen eller skjemaet for en del); settes av den som viser.
+  let o = null;
+  const vis = (...a) => o?.vis?.(...a);
+  let neste = null; let kjorer = null; let feil = null;
+  const avmeld = meldPa('tilbudsinnhold', () => (neste || kjorer ? 1 : 0), () => 'tekst i tilbudet som ikke er lagret');
+  async function kjor() {
+    while (neste) {
+      const inn = neste; neste = null;
+      vis('Lagrer …');
+      try {
+        st.lagret = await lagreMedNett(() => lagreTilbud(st.lagret, { innhold: inn }), { vedVent: () => vis(VENT_TEKST, true) });
+        if (!neste) st.inn = st.lagret.innhold;
+        feil = null;
+        vis(neste ? 'Lagrer …' : 'Lagret');
+      } catch (e) {
+        neste ??= inn; feil = e; // også ved avbrutt (utlogget/annet firma): ikke si «lagret» om det som ikke er det
+        if (e?.avbrutt) return;
+        vis(`Ikke lagret: ${feiltekst(e)}`, true);
+        return;
+      }
+    }
+  }
+  o = {
+    vis: () => {},
+    get t() { return { ...st.lagret, innhold: st.inn }; },
+    get lagret() { return st.lagret; },
+    sett(inn) { st.inn = inn; neste = inn; if (!kjorer) kjorer = kjor().finally(() => { kjorer = null; if (neste && !feil) this.sett(neste); }); },
+    /** Venter til alt er lagret. Kaster hvis siste lagring feilet (da er det ikke trygt å sende). */
+    async ferdig() { if (neste && !kjorer) this.sett(neste); while (kjorer) await kjorer; if (feil || neste) throw feil ?? new Error('Tilbudet er ikke lagret ennå.'); return st.lagret; },
+    avmeld,
+  };
+  return o;
+}
+
+/** Forhåndsvisning av et tilbud med mal: dokumentet som kunden får, med «Endre» og «Skjul/Vis» på hver del. */
+function forhandsvisMal(d, t, { lagring = null, rull = null } = {}) {
+  d.oncancel = null;
+  const status = el('p', { klasse: 'lagrestatus muted liten', id: 't-lagrestatus', role: 'status' });
+  const vis = (tekst, varsel = false) => { status.textContent = tekst; status.classList.toggle('varsel', varsel); };
+  const lg = lagring ?? innholdLagring(t);
+  lg.vis = vis;
+  d.addEventListener('close', () => lg.avmeld(), { once: true });
+  hentVilkar().then((v) => { if (v !== vilkarNa) { vilkarNa = v ?? ''; if (d.open && d.querySelector('[data-tilbuddok]') && !d.querySelector('#t-blokkskjema')) tegn(); } }).catch(() => {});
+  const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
+  const visning = el('div', { id: 't-dok' });
+  const veksle = (b) => {
+    const naa = lg.t.innhold.blokker.find((x) => x.id === b.id) ?? b;
+    lg.sett(medBlokk(lg.t.innhold, b.id, { ...naa, av: !naa.av }));
+    tegn(b.id);
+  };
+  function tegn(rullTil = null) {
+    const naa = lg.t;
+    const data = arkData({ ...naa, vilkar: vilkarNa }, { firmaNavn: S.firma.firma_navn, kontakt: firmaKontakt(), selger: selgerNavn(naa) });
+    visning.replaceChildren(visTilbud(data, { rediger: { endre: (b) => blokkSkjema(d, lg, b), veksle } }));
+    if (rullTil) visning.querySelector(`[data-blokk="${CSS.escape(rullTil)}"]`)?.scrollIntoView({ block: 'start' });
+  }
+  d.replaceChildren(
+    el('div', { klasse: 'innhold' },
+      el('h2', { tekst: 'Forhåndsvisning' }),
+      el('p', { klasse: 'muted', tekst: 'Slik ser kunden tilbudet. Trykk «Endre» for å skrive om en del, «Skjul» for å ta den bort fra dette tilbudet.' }),
+      status,
+      visning,
+      feil),
+    el('div', { klasse: 'knapper' },
+      el('button', { type: 'button', klasse: 'knapp lys venstre', id: 't-tilbake-skjema', tekst: '‹ Kunde og priser', onclick: async () => {
+        try { const rad = await lg.ferdig(); lg.avmeld(); skjema(d, rad, {}); } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
+      } }),
+      el('button', { type: 'button', klasse: 'knapp lys', 'data-pdf': '', tekst: 'PDF', onclick: async () => {
+        try {
+          const rad = await lg.ferdig();
+          const data = arkData({ ...rad, vilkar: vilkarNa }, { firmaNavn: S.firma.firma_navn, kontakt: firmaKontakt(), selger: selgerNavn(rad) });
+          const url = URL.createObjectURL(new Blob([await lagPdf(data)], { type: 'application/pdf' }));
+          const a = el('a', { href: url, download: `tilbud-${rad.nummer ?? 'utkast'}.pdf`, target: '_blank', rel: 'noopener' });
+          document.body.append(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
+      } }),
+      el('button', {
+        type: 'button', klasse: 'knapp gul lagre hel', id: 't-send', tekst: 'Lag lenke og send',
+        onclick: async (ev) => {
+          const knapp = ev.currentTarget; knapp.disabled = true; feil.hidden = true;
+          try {
+            const rad = await lg.ferdig(); // ingenting sendes før alt er lagret
+            const sendt = await sendTilbud(rad);
+            lg.avmeld();
+            visSendt(sendt, d);
+          } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { knapp.disabled = false; }
+        },
+      })));
+  tegn(rull);
+  if (!rull) d.scrollTop = 0;
+}
+
+/** Skjemaet for én del av tilbudet. Lagres fortløpende (litt etter at du slutter å skrive), så ingenting går tapt. */
+function blokkSkjema(d, lg, b) {
+  const start = structuredClone(b);
+  const arbeid = structuredClone(b);
+  const valg = bildevalg(tilbudFirma().tilbudmaler ?? [], lg.t.innhold);
+  const naa = lg.t;
+  const verdier = plassVerdier(arkData(naa, { selger: selgerNavn(naa) }));
+  const status = el('p', { klasse: 'lagrestatus muted liten', id: 't-lagrestatus', role: 'status' });
+  lg.vis = (tekst, varsel = false) => { status.textContent = tekst; status.classList.toggle('varsel', varsel); };
+  const advarsel = el('p', { klasse: 'feltmerk', id: 't-plassmerk', role: 'status', hidden: true });
+  let tid = null;
+  const lagreNa = () => { clearTimeout(tid); tid = null; lg.sett(medBlokk(lg.t.innhold, b.id, structuredClone(arbeid))); };
+  const endret = () => {
+    clearTimeout(tid); tid = setTimeout(lagreNa, 1200);
+    const ukjente = [...new Set(ukjentePlasser(JSON.stringify(arbeid), verdier, naa.linjer ?? []))];
+    advarsel.textContent = ukjente.length ? `Fylles ikke ut: ${ukjente.join(', ')} (finnes ikke i tilbudet).` : '';
+    advarsel.hidden = !ukjente.length;
+  };
+  const felt = [];
+  let nr = 0;
+  const lagFelt = (obj, [nokkel, navn, slag], forelder = '') => {
+    if (Array.isArray(slag)) {
+      if (!Array.isArray(obj[nokkel])) return;
+      obj[nokkel].forEach((x, i) => {
+        if (!x || typeof x !== 'object') return;
+        felt.push(el('h3', { klasse: 'liten muted blokkgruppe', tekst: `${navn} ${i + 1}` }));
+        for (const f of slag) if (f[0] in x || ['tittel', 'tekst'].includes(f[0])) lagFelt(x, f, `${forelder}${nokkel}-${i}-`);
+      });
+      return;
+    }
+    if (!(nokkel in obj) && !['bilde', 'bildetekst'].includes(nokkel)) return;
+    if (nokkel === 'bildetekst' && !('bilde' in obj) && !('bildetekst' in obj)) return;
+    const id = `tb-${forelder}${nokkel}-${nr++}`;
+    let inp;
+    if (slag === 'bilde') {
+      if (!valg.length && !obj.bilde) return;
+      inp = el('select', { id }, el('option', { value: '', tekst: 'Uten bilde' }), ...valg.map((x) => el('option', { value: x.bilde, tekst: x.alt })));
+      inp.value = obj.bilde ?? '';
+      inp.addEventListener('change', () => {
+        if (inp.value) { obj.bilde = inp.value; const v = valg.find((x) => x.bilde === inp.value); if (v && !obj.alt) obj.alt = v.alt; } else obj.bilde = null;
+        endret();
+      });
+    } else {
+      const lang = slag !== 'linje';
+      inp = el(lang ? 'textarea' : 'input', { id, verdi: tilSkjema(obj[nokkel], slag), maxlength: slag === 'avsnitt' || slag === 'linjer' ? 20000 : 5000, autocomplete: 'off', spellcheck: 'true', 'data-felt': `${forelder}${nokkel}` });
+      if (lang) inp.rows = Math.min(14, Math.max(slag === 'avsnitt' ? 6 : 3, Math.ceil(tilSkjema(obj[nokkel], slag).length / 45)));
+      // Kunden ser plassholderne fylt ut («Hei {fornavn}» → «Hei Kari»): vis det under feltet så selgeren slipper å gjette.
+      const ser = el('p', { klasse: 'muted liten kunden-ser', 'data-ser': `${forelder}${nokkel}` });
+      const visSer = () => {
+        const t = [].concat(obj[nokkel] ?? []).join(' ');
+        const ut = renTekst(fyllInn(t, verdier, naa.linjer ?? []));
+        ser.textContent = /\{[a-z_]+(:[^{}]*)?\}/.test(t) ? `Kunden ser: ${ut.length > 140 ? `${ut.slice(0, 138)}…` : ut}` : '';
+        ser.hidden = !ser.textContent;
+      };
+      visSer();
+      inp.addEventListener('input', () => { obj[nokkel] = fraSkjema(inp.value, slag); endret(); visSer(); });
+      felt.push(el('label', { for: id, tekst: navn }), inp, ser);
+      return;
+    }
+    felt.push(el('label', { for: id, tekst: navn }), inp);
+  };
+  for (const f of REDIGER[b.type] ?? []) lagFelt(arbeid, f);
+  const tilbake = (rull) => { forhandsvisMal(d, lg.t, { lagring: lg, rull }); };
+  const skjemaEl = el('div', { klasse: 'innhold', id: 't-blokkskjema', 'data-blokkskjema': b.id },
+    el('h2', { tekst: blokkNavn(b) }),
+    el('p', { klasse: 'muted liten', tekst: 'Lagres mens du skriver. Der det står {fornavn} eller {pris}, setter verktøyet inn kundens fornavn og prisen. Fet skrift: to stjerner på hver side, **slik**.' }),
+    status, advarsel, ...felt);
+  skjemaEl.vaktUlagret = () => tid !== null;
+  d.replaceChildren(skjemaEl,
+    el('div', { klasse: 'knapper' },
+      el('button', { type: 'button', klasse: 'knapp lys', id: 't-angre', tekst: 'Angre endringene', onclick: () => {
+        clearTimeout(tid); tid = null;
+        lg.sett(medBlokk(lg.t.innhold, b.id, start));
+        tilbake(b.id);
+      } }),
+      el('button', { type: 'button', klasse: 'knapp gul', id: 't-blokk-ferdig', tekst: 'Ferdig', onclick: () => { if (tid !== null) lagreNa(); tilbake(b.id); } })));
+  d.scrollTop = 0;
+  skjemaEl.querySelector('textarea, input, select')?.focus({ preventScroll: true });
 }
 
 /**
@@ -472,7 +747,7 @@ function visSendt(t, dEnd = null, { beskjed = 'Lenken er laget.' } = {}) {
     d.addEventListener('close', () => { if (ferdigSvar === los) { ferdigSvar = null; los(null); } }, { once: true });
   }) : null;
   const lenke = t.token ? kundeLenke(t.token) : '';
-  const data = arkData(t, { firmaNavn: S.firma.firma_navn, lenke, kontakt: firmaKontakt() });
+  const data = arkData(t, { firmaNavn: S.firma.firma_navn, lenke, kontakt: firmaKontakt(), selger: selgerNavn(t) });
   const st = tilbudStatus(t);
   const lenkeFelt = el('input', { id: 't-lenke', readonly: true, verdi: lenke, 'aria-label': 'Lenken til kunden' });
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
@@ -480,7 +755,7 @@ function visSendt(t, dEnd = null, { beskjed = 'Lenken er laget.' } = {}) {
   d.replaceChildren(
     el('div', { klasse: 'innhold' },
       el('h2', {}, `Tilbud ${t.nummer} `, el('span', { klasse: `status ${st}`, tekst: STATUS[st] })),
-      el('p', { klasse: 'muted', tekst: `${t.kunde_navn ?? ''} · ${kr(t.sum_ore)}` }),
+      el('p', { klasse: 'muted', tekst: `${data.kunde_navn ?? ''} · ${kr(t.sum_ore)}` }),
       trukket ? el('p', { klasse: 'varsel', id: 't-trukket', tekst: `Trukket ${datoNorskKort(t.trukket_tid)}. Kunden ser at tilbudet er trukket.` }) : '',
       lenke && !trukket && ['sendt', 'apnet'].includes(st) ? el('div', { klasse: 'lenkeboks' },
         el('h3', { klasse: 'sendtittel', id: 't-sendtittel', tekst: 'Lenken er laget – send den til kunden' }),
@@ -500,7 +775,7 @@ function visSendt(t, dEnd = null, { beskjed = 'Lenken er laget.' } = {}) {
           }),
           pdfKnapp(data))) : '',
       trukket ? el('div', { klasse: 'handlinger' }, pdfKnapp(data)) : '',
-      tilbudArk(data),
+      visTilbud(data),
       feil,
       t.status === 'sendt' && kanTilbud() ? el('button', {
         type: 'button', klasse: 'lenke fare-lenke', id: 't-trekk', tekst: 'Trekk tilbake',

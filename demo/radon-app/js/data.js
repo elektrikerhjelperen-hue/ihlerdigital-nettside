@@ -6,6 +6,8 @@ import { klargjor, DEL_GRENSE } from './bildefil.js';
 import { FIRMA } from './firma.js';
 import { brukEndringer, flettFelt, brukValg, sammeSomServer, hentSti } from './flett.js';
 import { medDatoer } from './tid.js';
+import { linjeForm } from './tilbudlogikk.js';
+import { medTider } from './fravaerlogikk.js';
 import { settTyper, settRoller } from './typer.js';
 import { settSlagNavn } from './sjekklogikk.js';
 
@@ -25,7 +27,7 @@ export class UtenFirma extends Error {
 const F = () => { if (!S.firma) throw new UtenFirma(); return S.firma.firma_id; };
 
 // ---------------------------------------------------------------- samtidige endringer (jobb 1404, funn M2 og B6)
-const HVA = { avtale: 'Avtalen', kunde: 'Kunden', tilbud: 'Tilbudet' };
+const HVA = { avtale: 'Avtalen', kunde: 'Kunden', tilbud: 'Tilbudet', fravaer: 'Fraværet' };
 /** Raden er slettet av en annen mens vi skrev: «Avtalen er slettet av Marit.» Det som er skrevet, står (dialogen lukkes ikke). */
 export class Slettet extends Error {
   constructor(hva, navn) {
@@ -93,9 +95,20 @@ async function flettMedSporsmal(hva, id, grunnlag, felt, fersk, regler) {
   const ferskForm = Object.fromEntries(Object.keys(ut).map((sti) => [sti, form(sti, hentSti(fersk, sti))]));
   return sammeSomServer(Object.fromEntries(Object.entries(ut).map(([sti, v]) => [sti, form(sti, v)])), ferskForm) ? null : ut;
 }
+// Formen er den samme som tilbudskjemaet sender: vare og antall, og egen pris / rabatt / tilvalg når linja har det (jobb 1644).
 const LINJER = {
-  nokkel: (l) => l.vare_id, form: (l) => ({ vare_id: l.vare_id, antall: l.antall }),
+  nokkel: (l) => l.vare_id, form: linjeForm,
   vis: (l, fersk) => (l ? `${l.antall} × ${fersk.linjer?.find((x) => x.vare_id === l.vare_id)?.navn ?? 'vare'}` : '(tatt bort)'),
+};
+
+// Delene i et tilbud etter mal (jobb 1644): nøkkel = blokkens id; vises i spørsmålet med overskrift og begynnelsen av teksten.
+const BLOKKER = {
+  nokkel: (b) => b.id,
+  vis: (b) => {
+    if (!b) return '(tatt bort)';
+    const tekst = [b.tittel, b.hilsen, ...(b.avsnitt ?? []), ...(b.punkter ?? []).map((p) => (typeof p === 'string' ? p : p.tittel))].filter((x) => typeof x === 'string' && x.trim()).join(' – ').replace(/\*\*|==/g, '');
+    return `${b.av ? '(skjult) ' : ''}${tekst.length > 300 ? `${tekst.slice(0, 298)}…` : tekst || b.type}`;
+  },
 };
 
 // Tilgangen følger firmaoppsettet (roller, deler av/på) og er regnet ut på serveren (niva i firmaskjemaet). Serveren
@@ -155,7 +168,9 @@ export async function hentOppsett() {
 export const lagFirma = (navn, mittNavn) => rpc('lag_firma', { p_navn: navn, p_mitt_navn: mittNavn });
 
 export async function hentMedlemmer() {
-  S.medlemmer = await rpc('medlemmer', { p_firma: F() });
+  const firma = F();
+  const m = await rpc('medlemmer', { p_firma: firma });
+  if (S.firma?.firma_id === firma) S.medlemmer = m; // byttet firma mens svaret var på vei: det hører ikke hjemme her
   return S.medlemmer;
 }
 
@@ -327,6 +342,67 @@ export async function lagrePrisvare(gammel, felt, { id = null } = {}) {
   }
 }
 
+/** Kalenderabonnement (jobb 1593): min lenke (status, aldri nøkkelen), ny lenke (nøkkelen gis bare nå), slå av, lederens valg av innhold. */
+// ---------------------------------------------------------------- fravær (jobb 1596)
+// Den ansatte styrer sitt eget, lederen alles; andre får bare «borte» (uten type og merknad) fra serveren.
+
+/** Er delen «fravaer» på for firmaet (av som standard)? */
+export const fravaerPa = () => S.firma?.oppsett?.moduler?.fravaer === true;
+let fravaerOppsettNa = { firma: null, o: null };
+/** { pa, typer: [{ nokkel, navn }], leder, medlem_id } – hentes én gang per firma. */
+export async function hentFravaerOppsett() {
+  if (fravaerOppsettNa.firma === F() && fravaerOppsettNa.o) return fravaerOppsettNa.o;
+  const o = await rpc('fravaer_oppsett', { p_firma: F() });
+  fravaerOppsettNa = { firma: S.firma?.firma_id, o };
+  return o;
+}
+export const fravaerTyper = () => (fravaerOppsettNa.firma === S.firma?.firma_id ? fravaerOppsettNa.o?.typer ?? [] : []);
+/** Kan jeg endre dette fraværet? (eget, eller lederen) – serveren sjekker det samme. */
+export const kanEndreFravaer = (f) => !!S.firma && !!f && (f.medlem_id === S.firma.medlem_id || erLeder());
+
+export async function hentFravaer(fra, til) {
+  if (!fravaerPa()) return [];
+  return (await rpc('fravaer', { p_firma: F(), p_fra: fra.toISOString(), p_til: til.toISOString() })).map(medTider);
+}
+export async function hentFravaerEn(id) {
+  const f = await rpc('fravaer_en', { p_firma: F(), p_id: id });
+  return f ? medTider(f) : null;
+}
+/**
+ * Nytt fravær (gammel null, fast id så et nytt forsøk etter nettbrudd ikke lager to) eller endring av feltene i `felt`.
+ * Ved 409 (endret av en annen/fra en annen enhet): hent fersk og flett – merknaden endret av begge gir spørsmål.
+ */
+export async function lagreFravaer(gammel, felt, { id = null, forsok = 0 } = {}) {
+  const pid = gammel?.id ?? id ?? crypto.randomUUID();
+  try {
+    return medTider(await rpc('lagre_fravaer', { p_firma: F(), p_id: pid, p_felt: felt, p_versjon: gammel?.versjon ?? null }));
+  } catch (e) {
+    if (gammel && forsok < 3 && e instanceof ApiFeil && e.kode === 'PT409' && e.message === 'versjon') {
+      const fersk = await hentFravaerEn(gammel.id);
+      if (!fersk) throw new Error('Fraværet er slettet av en annen. Det du har skrevet, står her – kopier det om du trenger det.');
+      const ut = await flettMedSporsmal('fravaer', gammel.id, gammel, felt, fersk, { tekst: ['merknad'], maks: { merknad: 300 } });
+      return ut ? lagreFravaer(fersk, ut, { forsok: forsok + 1 }) : fersk;
+    }
+    if (!gammel && !(e instanceof ApiFeil && e.kode === 'nett')) {
+      const fins = await hentFravaerEn(pid).catch(() => null);
+      // forrige forsøk kom fram, bare svaret ble borte (samme person og type – ellers er det ikke vårt)
+      if (fins && fins.medlem_id === (felt.medlem_id ?? S.firma?.medlem_id) && (!fins.full || fins.type === felt.type)) return fins;
+    }
+    throw await forklar(e);
+  }
+}
+export async function slettFravaer(f) {
+  try { await rpc('slett_fravaer', { p_firma: F(), p_id: f.id, p_versjon: f.versjon }); } catch (e) {
+    if (e instanceof ApiFeil && e.kode === 'PT409') throw new Error('Fraværet er endret av en annen i mellomtiden. Lukk og åpne det på nytt.');
+    if (e instanceof ApiFeil && e.kode === 'P0002') return; // allerede slettet
+    throw await forklar(e);
+  }
+}
+
+export const hentKalenderlenke = () => rpc('kalenderlenke', { p_firma: F() });
+export const nyKalenderlenke = () => rpc('ny_kalenderlenke', { p_firma: F() });
+export const stoppKalenderlenke = () => rpc('stopp_kalenderlenke', { p_firma: F() });
+export const lagreKalenderabo = (innhold) => rpc('lagre_kalenderabo', { p_firma: F(), p_innhold: innhold });
 /** Firmaets vilkårstekst for tilbud (tom = ingen). Lederen retter den; «Send» kopierer den til tilbudet. */
 export const hentVilkar = () => rpc('vilkar', { p_firma: F() });
 export const lagreVilkar = (tekst) => rpc('lagre_vilkar', { p_firma: F(), p_tekst: tekst });
@@ -377,7 +453,13 @@ export async function lagreTilbud(gammel, felt, forsok = 0, { id = null } = {}) 
       const fersk = await hentTilbud(gammel.id);
       if (!fersk) throw await forklar(new ApiFeil(409, 'P0002', 'fant ikke tilbudet'), ['tilbud', gammel.id]);
       // Linjene flettes per vare (begge la til hver sin: begge står), merknaden endret av begge gir spørsmål (jobb 1404).
-      const ut = await flettMedSporsmal('tilbud', gammel.id, gammel, felt, fersk, { tekst: ['notat'], lister: { linjer: LINJER }, maks: { notat: 2000 } });
+      // Tilbudets tekst etter malen (jobb 1644) flettes per del (blokk-id): to som endrer hver sin del, får begge med; samme del gir
+      // spørsmål. Har malen byttet (eller er tatt bort) på den ene siden, er det hele innholdet ett felt som før.
+      const perDel = felt.innhold && gammel.innhold && fersk.innhold && felt.innhold.mal === gammel.innhold.mal && fersk.innhold.mal === gammel.innhold.mal;
+      const { innhold: _inn, ...uten } = felt;
+      const fFelt = perDel ? { ...uten, 'innhold.blokker': felt.innhold.blokker } : felt;
+      const ut = await flettMedSporsmal('tilbud', gammel.id, gammel, fFelt, fersk, { tekst: ['notat'], lister: { linjer: LINJER, 'innhold.blokker': BLOKKER }, maks: { notat: 2000 } });
+      if (ut && 'innhold.blokker' in ut) { ut.innhold = { ...fersk.innhold, blokker: ut['innhold.blokker'] }; delete ut['innhold.blokker']; }
       return ut ? lagreTilbud(fersk, ut, forsok + 1) : fersk;
     }
     throw await forklar(e, ['tilbud', gammel?.id], ['kunde', felt.kunde_id ?? gammel?.kunde_id]);

@@ -4,8 +4,8 @@
 import { SERVER } from './config.js';
 import { FIRMA } from './firma.js';
 import { $, el, bekreft, vis as melding } from './ui.js';
-import { tilbudArk, arkData, pdfKnapp, kontaktBoks } from './tilbudvis.js';
-import { datoNorsk, kr } from './tilbudlogikk.js';
+import { visTilbud, arkData, pdfKnapp, kontaktBoks, belopFor } from './tilbudvis.js';
+import { datoNorsk } from './tilbudlogikk.js';
 import { brukTema, merke, folgSystemetsModus } from './tema.js';
 import { temaVariabler } from './temalogikk.js';
 
@@ -40,19 +40,18 @@ function vis(t) {
   if (t.tilgjengelig === false) { visUtilgjengelig(t); return; }
   const data = arkData(t, { lenke: location.href });
   let topp;
+  let bunn = ''; // tilbud med mal er langt: «Godta» også nederst, etter prisene
   if (t.status === 'akseptert') {
     topp = el('div', { klasse: 'kvittering', id: 'godtatt' }, el('b', { tekst: '✓ Tilbudet er godtatt' }),
       el('span', { tekst: `${datoNorsk(t.akseptert_tid)}. ${t.firma_navn} tar kontakt for å avtale tid.` }));
   } else if (t.utlopt) {
     topp = el('div', { klasse: 'varsel', tekst: `Tilbudet gikk ut ${datoNorsk(t.gyldig_til)}. Kontakt ${t.firma_navn} for et nytt.` });
   } else {
-    topp = el('button', {
-      type: 'button', klasse: 'knapp gul stor-knapp', id: 'godta', tekst: 'Godta tilbudet',
-      onclick: async (ev) => {
+    const godta = async (ev) => {
         const knapp = ev.currentTarget;
         // Nummer og sum står i spørsmålet (jobb 1408, B3), så kunden ser hva som godtas.
-        if (!await bekreft('Godta tilbudet?', `Tilbud nr. ${t.nummer} på ${kr(t.sum_ore ?? 0)} inkl. mva. ${t.firma_navn} tar kontakt for å avtale tid.`, 'Godta', 'Avbryt', t.vilkar ? { avkryss: 'Jeg har lest vilkårene' } : {})) return;
-        knapp.disabled = true;
+        if (!await bekreft('Godta tilbudet?', `Tilbud nr. ${t.nummer} på ${belopFor(t, t.sum_ore ?? 0)} inkl. mva. ${t.firma_navn} tar kontakt for å avtale tid.`, 'Godta', 'Avbryt', t.vilkar ? { avkryss: 'Jeg har lest vilkårene' } : {})) return;
+        for (const k of document.querySelectorAll('[data-godta]')) k.disabled = true;
         try { vis(await rpc('godta_tilbud', { p_token: token })); } catch (e) {
           if (e.message === 'tilbudet er trukket tilbake') { vis({ ...t, status: 'trukket', tilgjengelig: false }); return; }
           // Svaret kan ha blitt borte selv om «Godta» kom fram (jobb 1403, B7): hent tilbudet på nytt før kunden får feil.
@@ -61,21 +60,24 @@ function vis(t) {
           const nett = !!e.nett;
           melding(e.message === 'tilbudet er utløpt' ? 'Tilbudet er utløpt.'
             : nett ? 'Får ikke kontakt. Sjekk nettet og trykk «Godta tilbudet» igjen.' : 'Det gikk ikke. Prøv igjen.', { feil: true });
-          knapp.disabled = false;
+          for (const k of document.querySelectorAll('[data-godta]')) k.disabled = false;
+          knapp.focus?.();
         }
-      },
-    });
+    };
+    topp = el('button', { type: 'button', klasse: 'knapp gul stor-knapp', id: 'godta', 'data-godta': '', tekst: 'Godta tilbudet', onclick: godta });
+    if (t.innhold) bunn = el('button', { type: 'button', klasse: 'knapp gul stor-knapp', id: 'godta-nederst', 'data-godta': '', tekst: 'Godta tilbudet', onclick: godta });
   }
   hoved.replaceChildren(
     ...kundetopp(t),
     topp,
-    tilbudArk(data),
+    visTilbud(data),
+    bunn,
     el('div', { klasse: 'handlinger' }, pdfKnapp(data, { tekst: 'Last ned PDF' })));
 }
 
-/** Firmaets merke øverst (og testmerket på testbasen). */
+/** Firmaets merke øverst (og testmerket på testbasen). Tilbud med mal har firmaets egen topp med logo i dokumentet (jobb 1644). */
 const kundetopp = (t) => [
-  el('div', { klasse: 'kundetopp' }, ...(temaVariabler(tema).logo ? merke(tema, { bakgrunn: 'mork', under: t.firma_navn }) : merke(null, { bakgrunn: 'mork', reserveNavn: t.firma_navn ?? 'Tilbud' }))),
+  t.innhold && t.tilgjengelig !== false ? '' : el('div', { klasse: 'kundetopp' }, ...(temaVariabler(tema).logo ? merke(tema, { bakgrunn: 'mork', under: t.firma_navn }) : merke(null, { bakgrunn: 'mork', reserveNavn: t.firma_navn ?? 'Tilbud' }))),
   SERVER.test ? el('p', { klasse: 'testmerke', tekst: 'Testbasen – bare oppdiktede data' }) : '',
 ];
 

@@ -9,6 +9,8 @@ import { varsel as oktVarsel, sammeBruker, LAAS_MAKS_MS } from './oktlogikk.js';
 import { brukTema, merke } from './tema.js';
 import { demoRoller, knappTekst, DEMO_KODE, DEMO_FEIL } from './demoinnlogging.js';
 import { regnskapDialog, visTilbakemelding } from './regnskap.js';
+import { kalenderlenkeDialog, kalenderlenkePa } from './kalenderlenke.js';
+import { fravaerListe, fravaerPa } from './fravaer.js';
 import { claudeDialog, visForesporsel, claudePa, antallVenter, vedEndring as claudeVedEndring } from './claude.js';
 import { S, hentMaler, hentRegnskap, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanSkrive, kanTilbud, erLeder, erMontor, visningsnavn, medlem, settKonfliktVelger, rolleNavn } from './data.js';
 import { $, el, ikon, vis, feiltekst, gjor, bekreft, velgKonflikt } from './ui.js';
@@ -21,6 +23,8 @@ import * as tilbud from './tilbud.js';
 import * as bil from './bil.js';
 import { startTilbake } from './tilbake.js';
 import * as demo from './demo.js';
+import * as bytt from './byttfirma.js';
+import { glemVarer } from './tilbudskjema.js';
 import * as maler from './maler.js';
 import * as oversikt from './oversikt.js';
 import * as avvik from './avvik.js';
@@ -223,9 +227,10 @@ function tomTilstand({ behold = false } = {}) {
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   document.body.classList.remove('bilmodus');
   bil.settPa(false); // neste som logger inn på samme telefon starter i vanlig visning
-  glemBilder(); glemMaler(); glemUtboks(); glemSjekklister(); if (!behold) glemBildeko();
+  glemBilder(); glemMaler(); glemUtboks(); glemSjekklister(); glemVarer(); if (!behold) glemBildeko();
   for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
   demo.glem(); // startpakke-demoen og forhåndsvisningen (bare i minnet)
+  bytt.glem(); bytt.tegnDemoMerke(false);
   nullstillGodtatt(); $('godtatt-linje')?.remove();
   for (const sek of document.querySelectorAll('main .visning')) sek.replaceChildren(); // ingen kundedata igjen i siden (heller ikke skjult)
   $('faner').replaceChildren(); $('meny-hvem').replaceChildren();
@@ -400,9 +405,14 @@ function byggMeny() {
   const mr = document.getElementById('meny-regnskap'); // Tripletex: bare når delen er på (G4)
   if (mr) { mr.hidden = !S.regnskap?.pa; mr.textContent = mr.hidden ? '' : 'Tripletex'; } // ingen tekst i DOM-en når delen er av
   oppdaterClaudeMeny();
+  const mk = document.getElementById('meny-kalenderlenke'); // kalenderabonnement (jobb 1593): bare når delen er på
+  if (mk) { mk.hidden = !kalenderlenkePa(); mk.textContent = mk.hidden ? '' : 'Jobbene i min kalender'; }
+  const mf = document.getElementById('meny-fravaer'); // fravær (jobb 1596): bare når delen er på
+  if (mf) { mf.hidden = !fravaerPa(); mf.textContent = mf.hidden ? '' : 'Fravær og fri'; }
   tegnGodtatt(aktiv);
-  $('meny-firma').hidden = liste.length < 2;
-  $('meny-firma').replaceChildren(...liste.map((m) => el('option', { value: m.firma_id, tekst: m.firma_navn, selected: m.firma_id === S.firma.firma_id })));
+  bytt.tegnMenyknapp($('meny-firma'), liste);
+  bytt.tegnDemoMerke(demo.erDemo()); // «Demo» øverst så ingen legger ekte data i et demofirma (eller omvendt)
+  bytt.markerLastet(S.firma.firma_id);
 }
 
 /** «Claude (n)» i menyen: bare når delen er på for rollen; n = utkast som venter (jobb 1277). */
@@ -434,19 +444,39 @@ function kobleMeny() {
   $('meny-maler').addEventListener('click', () => { lukkMeny(); location.hash = 'maler'; });
   document.getElementById('meny-regnskap')?.addEventListener('click', () => { lukkMeny(); gjor(regnskapDialog); });
   document.getElementById('meny-claude')?.addEventListener('click', () => { lukkMeny(); gjor(claudeDialog); });
+  document.getElementById('meny-kalenderlenke')?.addEventListener('click', () => { lukkMeny(); gjor(kalenderlenkeDialog); });
+  document.getElementById('meny-fravaer')?.addEventListener('click', () => { lukkMeny(); gjor(() => fravaerListe({ vedEndring: () => { if (aktiv) VISNINGER[aktiv].modul.oppfrisk?.(); } })); });
   document.getElementById('dialog-claude')?.addEventListener('close', () => { oppdaterClaudeMeny(); });
   claudeVedEndring(async () => { aktiv && await VISNINGER[aktiv].modul.oppfrisk?.(); });
   $('meny-avvik').addEventListener('click', () => { lukkMeny(); gjor(async () => { if (await avvik.meldAvvikDialog() && aktiv === 'avvik') await oppfrisk(); }); });
   for (const b of document.querySelectorAll('[data-tema-knapp]')) b.addEventListener('click', () => { byttTema(); lukkMeny(); });
-  $('meny-firma').addEventListener('change', async (e) => {
-    lukkMeny();
-    if (!await slippUsendte('Bytte firma')) { e.target.value = S.firma.firma_id; return; } // bildene hører til dette firmaet
-    S.firma = S.oppsett.medlemskap.find((m) => m.firma_id === e.target.value) ?? S.firma;
-    demo.glem();
-    for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
-    glemBilder(); glemMaler(); glemUtboks(); glemSjekklister(); glemBildeko();
-    await gjor(async () => { await hentMedlemmer(); await hentRegnskap(); await demo.hent(); byggMeny(); aktiv = null; await visRute(); });
+  $('meny-firma').addEventListener('click', () => { lukkMeny(); gjor(bytt.byttFirmaDialog); });
+  bytt.kobl({
+    ventende: () => ({ lagringer: antallLagringer(), notater: antallNotater(), bilder: antallUsendte() - antallAvvist(), avvist: antallAvvist() }), // avviste bilder venter ikke på nett: de spørres det om
+    bytt: byttTilFirma,
   });
+}
+
+/** Bytter til et annet firma brukeren er med i: alt i minnet fra det forrige firmaet glemmes, og visningene henter på nytt med det nye firmaet. */
+let byttPagar = false;
+async function byttTilFirma(id) {
+  if (byttPagar) return;
+  byttPagar = true;
+  try { await byttTilFirmaInn(id); } finally { byttPagar = false; }
+}
+async function byttTilFirmaInn(id) {
+  const ny = S.oppsett.medlemskap.find((m) => m.firma_id === id);
+  if (!ny || ny.firma_id === S.firma?.firma_id) return;
+  S.firma = ny;
+  S.medlemmer = [];
+  demo.glem();
+  for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
+  glemBilder(); glemMaler(); glemUtboks(); glemSjekklister(); glemBildeko(); glemVarer();
+  history.replaceState(history.state, '', location.pathname + location.search); // en lenke til en kunde i det andre firmaet gjelder ikke her
+  // Uten nett (bare til firma som er lastet i økta, byttfirmalogikk.js): firmaoppsettet ligger i minnet, så toppen og menyen tegnes;
+  // visningene henter selv og viser «ingen nett» som ellers.
+  const utenNett = async (fn) => { try { await fn(); } catch (e) { if (!(e instanceof ApiFeil && e.status === 0)) throw e; } };
+  await gjor(async () => { await utenNett(hentMedlemmer); await utenNett(hentRegnskap); await demo.hent(); byggMeny(); aktiv = null; await visRute(); });
 }
 
 // ---------------------------------------------------------------- visninger og ruter

@@ -4,20 +4,39 @@ import { el } from './ui.js';
 import { kr, mvaAv, datoNorsk, isoIdag, kontaktLinjer } from './tilbudlogikk.js';
 import { tilbudPdf } from './pdf.js';
 import { pdfUtseende } from './tema.js';
+import { tilbudDokument } from './tilbuddok.js';
+import { krTekst } from './tilbudmal.js';
 
 /** Data til arket/PDF fra en tilbudsrad (appen) eller kundens svar. */
 /** kontakt = firmaets kontaktinfo (appen: data.firmaKontakt(); kundesiden får den med tilbudet som firma_kontakt). */
-export function arkData(t, { firmaNavn, lenke, kontakt } = {}) {
+/** selger = navnet på den som laget tilbudet (appen: visningsnavn; kundesiden får det som selger_navn). */
+export function arkData(t, { firmaNavn, lenke, kontakt, selger } = {}) {
+  // Sendt tilbud: kunden slik den var da tilbudet ble sendt (kunde_kopi, jobb 1644) – det kunden fikk, endres ikke etterpå.
+  const k = t.kunde_kopi ?? {};
+  const kf = (n) => k[n] ?? t[`kunde_${n}`];
   return {
     firma_navn: t.firma_navn ?? firmaNavn ?? '', nummer: t.nummer,
     // Norsk dato (ikke UTC-dagen i tidsstempelet)
     dato: isoIdag(new Date(t.sendt_tid ?? t.opprettet ?? Date.now())), gyldig_til: t.gyldig_til,
-    kunde_navn: t.kunde_navn, kunde_adresse: t.kunde_adresse, kunde_postnr: t.kunde_postnr, kunde_poststed: t.kunde_poststed,
-    kunde_telefon: t.kunde_telefon, kunde_epost: t.kunde_epost,
+    kunde_navn: kf('navn'), kunde_adresse: kf('adresse'), kunde_postnr: kf('postnr'), kunde_poststed: kf('poststed'),
+    kunde_telefon: kf('telefon'), kunde_epost: kf('epost'),
     linjer: t.linjer ?? [], sum_ore: t.sum_ore ?? 0, notat: t.notat ?? '', vilkar: t.vilkar ?? '', lenke: lenke ?? null,
     status: t.status ?? null, akseptert_tid: t.akseptert_tid ?? null, trukket_tid: t.trukket_tid ?? null, firma_kontakt: t.firma_kontakt ?? kontakt ?? {},
+    innhold: t.innhold ?? null, selger_navn: t.selger_navn ?? selger ?? '',
   };
 }
+
+/** Tilbudet slik kunden ser det: firmaets mal (innhold) når tilbudet har en, ellers det enkle arket. rediger: se tilbudDokument. */
+export function visTilbud(d, { rediger = null } = {}) {
+  if (!d.innhold) return tilbudArk(d);
+  return tilbudDokument(d, { rediger, etter: [
+    d.notat ? el('section', { klasse: 'td-b' }, el('p', { klasse: 'td-brod merknad', tekst: d.notat })) : '',
+    d.vilkar ? el('section', { klasse: 'vilkar', 'data-vilkar': '' }, el('h3', { tekst: 'Vilkår' }), el('p', { tekst: d.vilkar })) : '',
+    kontaktBoks(d.firma_navn, d.firma_kontakt)] });
+}
+
+/** Beløpet i firmaets form: «Kr 33 500,-» i tilbud med mal, ellers «33 500 kr» som før. */
+export const belopFor = (d, ore) => (d?.innhold ? krTekst(ore) : kr(ore));
 
 export function tilbudArk(d) {
   const tr = (l) => el('tr', {},
@@ -56,12 +75,20 @@ export function kontaktBoks(navn, k) {
     s(k.adresse) ? rad('Adresse', s(k.adresse)) : '');
 }
 
+/** PDF-fila for tilbudet: malen (med bildene, lastes her) eller det enkle arket. */
+export async function lagPdf(d) {
+  if (!d.innhold) return tilbudPdf(d, pdfUtseende());
+  const { tilbudMalPdf, lastPdfBilder, bildeBredder } = await import('./tilbudpdf.js');
+  const bilder = await lastPdfBilder(bildeBredder(d.innhold));
+  return tilbudMalPdf(d, bilder, pdfUtseende());
+}
+
 /** «PDF»-knapp: lager fila i nettleseren og åpner/laster den ned. */
 export function pdfKnapp(d, { klasse = 'knapp lys', tekst = 'PDF' } = {}) {
   return el('button', {
     type: 'button', klasse, tekst, 'data-pdf': '',
-    onclick: () => {
-      const url = URL.createObjectURL(new Blob([tilbudPdf(d, pdfUtseende())], { type: 'application/pdf' }));
+    onclick: async () => {
+      const url = URL.createObjectURL(new Blob([await lagPdf(d)], { type: 'application/pdf' }));
       const a = el('a', { href: url, download: `tilbud-${d.nummer ?? 'utkast'}.pdf`, target: '_blank', rel: 'noopener' });
       document.body.append(a);
       a.click();

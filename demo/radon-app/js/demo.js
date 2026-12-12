@@ -65,9 +65,8 @@ export function tegn() {
   if (!D.demo) return;
   const d = D.demo;
   const linje = el('div', { id: 'demolinje', klasse: 'demolinje', role: 'region', 'aria-label': 'Demo av startpakken' },
-    el('div', { klasse: 'demo-rad' },
-      el('span', { klasse: 'demo-merke', tekst: 'Demo' }),
-      bryter(d.utgaver ?? [], D.forhand ? null : d.utgave, 'Utgave', byttUtgave)),
+    // Én utgave (Ihler Digital demo): ingenting å bytte mellom, og ingen rad. «Demo» står i toppen (byttfirma.js).
+    (d.utgaver ?? []).length > 1 ? el('div', { klasse: 'demo-rad' }, bryter(d.utgaver, D.forhand ? null : d.utgave, 'Utgave', byttUtgave)) : null,
     el('div', { klasse: 'demo-rad' },
       (d.roller ?? []).length > 1 ? el('span', { klasse: 'demo-etikett', tekst: 'Vis som' }) : null,
       (d.roller ?? []).length > 1 ? bryter(d.roller, d.rolle, 'Vis som', byttRolle) : null,

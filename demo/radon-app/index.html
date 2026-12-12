@@ -26,19 +26,22 @@
 <header class="topp" id="topp" hidden>
   <div class="merke" id="merke-topp"><span class="prikk">R</span><span>Radoninspektøren<small id="firmanavn"></small></span></div>
   <nav class="faner" id="faner" aria-label="Meny"></nav>
+  <span id="demo-merke-topp" class="demo-topp" hidden>Demo</span>
   <span id="testmerke-topp" class="testmerke" hidden>Test</span>
   <button type="button" id="bil-knapp" class="topp-bil" aria-label="Bil-modus" hidden></button>
   <div class="brukermeny">
     <button type="button" id="meny-knapp" class="menyknapp" aria-haspopup="true" aria-expanded="false" aria-label="Meny"></button>
     <div id="meny" class="meny" hidden>
       <div id="meny-hvem" class="meny-hvem"></div>
-      <select id="meny-firma" hidden aria-label="Firma"></select>
+      <button type="button" id="meny-firma" class="meny-firma" hidden></button>
       <button type="button" data-tema-knapp>Lys / mørk</button>
       <button type="button" id="meny-avvik">Meld avvik</button>
       <button type="button" id="meny-bil">Bil-modus</button>
       <button type="button" id="meny-maler" hidden>Sjekklister</button>
       <button type="button" id="meny-regnskap" hidden></button>
       <button type="button" id="meny-claude" hidden></button>
+      <button type="button" id="meny-kalenderlenke" hidden></button>
+      <button type="button" id="meny-fravaer" hidden></button>
       <button type="button" id="logg-ut">Logg ut</button>
       <button type="button" id="meny-slett-konto" class="meny-fare">Slett kontoen min</button>
     </div>
@@ -89,7 +92,12 @@
 <dialog id="dialog-bilde" class="dialog bildedialog"></dialog>
 <dialog id="dialog-avvik" class="dialog avvikdialog"></dialog>
 <dialog id="dialog-claude" class="dialog"></dialog>
+<dialog id="dialog-kalenderlenke" class="dialog"></dialog>
+<dialog id="dialog-fravaerliste" class="dialog"></dialog>
+<dialog id="dialog-fravaer" class="dialog"></dialog>
+<dialog id="dialog-bytt-firma" class="dialog"></dialog>
 <dialog id="dialog-bekreft" class="dialog liten-dialog"></dialog>
+<div id="demo-merke-bil" class="demo-bil" hidden>Demo</div>
 <div id="melding" class="toast" role="status" hidden></div>
 </body>
 </html>
