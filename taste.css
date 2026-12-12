@@ -1,4 +1,4 @@
-/* Forslag etter Taste Skill (jobb 1628). Bare forhåndsvisning, noindex. Legges oppå /style.css og /prov/prov.css.
+/* Utseendet etter Taste Skill (Kristians valg 12.12.2026, jobb 1628/1630/1631). Legges oppå /style.css og /prov/prov.css.
    Følger skillens regler: lik venstre og høyre kant, én seksjon per skjerm, hero alene på første skjerm,
    overskrifter i vekt 500 med stram sporing, etiketter i vanlig tegnstørrelse (13 px), ingen harde skygger,
    hero som kommer inn ved lasting, ett «øyeblikk» (ord som tennes), små hover-bevegelser og knapp i bunn på telefon. */
@@ -7,7 +7,7 @@ html:root{--inn:20px;--hoyre:20px;--x:20px;--pad:120px;--padb:72px;
   --ro:cubic-bezier(.2,.7,.2,1)}
 @media (min-width:640px) and (max-width:1023px){html:root{--inn:48px;--hoyre:48px;--x:48px}}
 @media (min-width:1024px){html:root{--inn:80px;--hoyre:80px;--x:80px}}
-html:root{scroll-padding-top:0}
+html:root{scroll-padding-top:calc(var(--topp,91px) + 12px)}
 html.taste-still{scroll-behavior:auto}
 
 /* Topp: ugjennomsiktig, tynn linje, samme kant som siden */

@@ -1,4 +1,4 @@
-// Forslag etter Taste Skill (jobb 1628, 1630): toppens høyde måles så heroen fyller nøyaktig én skjerm, ordene i ett avsnitt tennes ved rulling, og telefonlinjen vises når heroens knapp er borte. Ingen sporing.
+// Forsiden og /prov/ (jobb 1628, 1630, 1631): toppens høyde måles så heroen fyller nøyaktig én skjerm, ordene i ett avsnitt tennes ved rulling, og telefonlinjen vises når heroens knapp er borte. Ingen sporing.
 (() => {
   const topp = document.querySelector('.topp'), maal = () => document.documentElement.style.setProperty('--topp', topp.offsetHeight + 'px');
   if (topp) { maal(); addEventListener('resize', maal); }

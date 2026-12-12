@@ -11,6 +11,16 @@ Skjermbilder og tekst fra Panic, Teenage Engineering, Playdate, Lux (Halide) og 
 
 Fellesnevner for de særegne: ett eget *system* hentet fra det de faktisk driver med, ikke en stil.
 
+## Utseende nå: Taste Skill (Kristians valg 12.12.2026, jobb 1628/1630/1631)
+Forsiden og /prov/ er håndskrevne (`index.html`, `prov/index.html`) og bygges ikke av `_bygg/bygg.mjs`; `taste.css` og `taste.js` ligger i roten, bildene i `bilder/forside/`. Alle sider bruker `style.css` + `taste.css`, så meny og bunn er like overalt. Det betyr:
+- Én seksjon per skjerm, hero alene på første skjerm med ekte skjermbilder av kalenderen og telefonen, lik venstre og høyre kant.
+- Overskrifter i Schibsted Grotesk vekt 500 med stram sporing; små etiketter i vanlig skrift (ingen versaler).
+- Mørk grangrønn som eneste farge, lys og mørk følger enheten. Ingen harde skygger.
+- Bevegelse: hero kommer inn ved lasting og ett avsnitt der ordene tennes ved rulling; små hover-effekter. Alt av når enheten ber om redusert bevegelse.
+- Telefonlinje med «Be om demo» nederst på telefon etter heroen.
+- Under «Fagmannens brev» og eldre avsnitt står historikk; der det er uenig, gjelder dette avsnittet.
+- `test-forside.mjs` og `test-prov.mjs` forventer to skript på forsiden (`/prov/prov.js`, `/taste.js`) og tre på /prov/ (også `/skript.js`).
+
 ## Utseende: «Fagmannens brev» (fra 10.12.2026, jobb 1548/1550)
 Kristian valgte forslag 3 (fasit: `~/Apper-filer/Grunnmur/ihler-digital-design/stilvalg/forslag-3.png`, `VALG.md`). Dette er nå Ihler Digitals utseende på nett; logoen (femlederen) er uendret.
 - **Skrift:** Source Serif 4 (vanlig vekt) i overskrifter, Schibsted Grotesk ellers. Ingen versaler, smal skrift eller skrivemaskinskrift.

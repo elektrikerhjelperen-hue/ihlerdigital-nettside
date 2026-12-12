@@ -7,7 +7,6 @@ import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import { firma, apper } from './data.mjs';
 import { TRINN, trinnSvg, SNITT } from './tegninger.mjs';
-import { provSide, provKompakt, PROV_HODE } from './prov.mjs';
 
 const ROT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const les = (p) => fs.readFileSync(path.join(ROT, p), 'utf8');
@@ -42,7 +41,8 @@ const HODE = (o) => `<!doctype html>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonter/sourceserif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonter/schibsted.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">${o.stil ? `\n<style>${o.stil}</style>` : ''}
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/taste.css">${o.stil ? `\n<style>${o.stil}</style>` : ''}
 <script src="/skript.js" defer></script>${o.ekstra ? '\n' + o.ekstra : ''}
 </head>
 <body class="${o.klasse || ''}">
@@ -78,122 +78,9 @@ const navnH = (ap) => ap.deler.map((x) => `<span>${x}</span>`).join(' ');
 const akse = () => '';
 const abonnement = (ap) => ap.abonnement ? `<dl class="abo">${ap.abonnement.map(([n, t]) => `<div><dt>${n}</dt><dd>${t}</dd></div>`).join('')}</dl>` : '';
 
-// ---- Forsiden (designpakken, jobb 1381; løftet i jobb 1463; uten ledninger fra jobb 1471) ----
-// Utseendet «Fagmannens brev» (jobb 1550). Hver del har en liten etikett over overskriften. En kompakt utgave av prøveutgaven (prov.mjs) er midtpunktet. «vis» = fases rolig inn ved rulling.
-const TILBUD = [
-  ['A', 'Oversikt over jobbene', 'Kalender, kunder, jobber og dokumenter på ett sted. Alle ser hvem som skal hvor, og hva som er gjort.'],
-  ['B', 'Tilbud og skjema', 'Deres tilbudsmal og skjemaer, med bilder og signatur. Kunden får en ryddig PDF.'],
-  ['C', 'AI der det sparer tid', 'Snakk inn et notat eller et tilbud i stedet for å skrive. Dere ser over før noe sendes.'],
-  ['D', 'E-post og forespørsler', 'Forespørsler fra kunder samlet på ett sted, med faste svar dere kan bruke om igjen.'],
-  ['E', 'Kobling til det dere har fra før', 'Slipp å føre ting to ganger. Vi kobler verktøyet til regnskapet, for eksempel Tripletex. Andre systemer ser vi på sammen.'],
-  ['F', 'Telefon og PC', 'Samme innhold ute på jobb og inne på kontoret.'],
-];
-const TILPASS = [
-  ['utseende', 'Utseende', 'Logo, farger og navn. Det ser ut som deres eget verktøy.'],
-  ['skjema', 'Skjemaer og maler', 'Sjekklister, tilbud og rapporter slik dere allerede skriver dem.'],
-  ['ord', 'Ordene dere bruker', 'Oppdrag, jobb eller prosjekt. Dere velger hva ting skal hete.'],
-  ['rolle', 'Roller og tilganger', 'Hvem som ser hva, fra lærling til daglig leder.'],
-  ['deler', 'Hvilke deler som er med', 'Dere velger hvilke deler som skal være med.'],
-  ['egen', 'Egne funksjoner', 'Trenger faget deres noe spesielt, bygger vi det.'],
-];
-// Påstandene sjekket i jobb 1381: firmaene kan ikke hente ut alt selv ennå (eksport er planlagt), derfor «vi leverer dem ut».
-// Jobb 1477: ingen «ingen binding» (vilkår er ikke bestemt) og ingen «gjennomprøvd» (ingen firma er i drift ennå).
-// Jobb 1583: hvordan vi tilpasser, og ett eksempel (tale-retting, jobb 1485). Ingen pris, ingen kundenavn.
-const PROSESS = [
-  ['Vi går gjennom arbeidsdagen', 'Vi setter oss ned med dere og går gjennom en vanlig dag: hvem som gjør hva, og hvor tid og papir går med i dag.'],
-  ['Vi setter det opp etter den', 'Felter, skjemaer, ord og arbeidsflyt tilpasses slik dere faktisk jobber.'],
-  ['Vi kobler på systemene dere har', 'Dere slipper å føre ting to ganger. Regnskap i Tripletex har vi laget kobling til. Andre systemer ser vi på sammen.'],
-  ['Vi justerer etter at dere har tatt det i bruk', 'Etter noen uker går vi gjennom hva som fungerer og hva som mangler, og retter.'],
-];
-const STEG = [
-  ['Dere sender en e-post', 'Firmanavn og hva dere driver med. Mer trenger vi ikke for å starte.'],
-  ['Dere får en demo å prøve', 'Med deres navn og farger, og eksempeldata.'],
-  ['Vi tilpasser sammen', 'Dere svarer på et kort skjema om hvordan dere jobber, og sier hva som mangler. Vi retter.'],
-  ['Dere tar det i bruk', 'Egen innlogging for alle ansatte.'],
-];
-const TRYGG = [
-  ['Egne data', 'Hvert firma har sine egne data. Ingen andre firmaer ser dem.'],
-  ['Dere eier dataene', 'Vi leverer dem ut når dere ber om det.'],
-  ['Egen innlogging', 'Hver ansatt logger inn selv. Dere styrer hvem som ser hva.'],
-  ['Avtale', 'Vi skriver databehandleravtale før dere tar verktøyet i bruk.'],
-];
-const ehBilde = (i) => `<div class="ramme">${bilde('elektrikerhjelpen', EH.bilder[i][0], EH.bilder[i][1], '(min-width: 900px) 200px, 38vw', true)}</div>`;
-// Merket over en del: nummer og navn. Nummeret står også i margen på PC (.marg), der det følger med ned gjennom delen.
-const merke = (nr, navn) => `<p class="etikett">${navn}</p>`;
-const marg = () => '';
+// Forsiden (index.html) og /prov/ er håndskrevne etter Taste Skill (jobb 1631) og bygges ikke herfra.
 
-const forside = HODE({ tittel: 'Ihler Digital – prosjekteringsverktøy for håndverksbedrifter', beskrivelse: 'Kalender, kunder, tilbud og skjema i én app og én nettside, satt opp med firmaets logo, skjemaer og måte å jobbe på. Ihler Digital, Ål i Hallingdal.', klasse: 'hjem', ekstra: PROV_HODE }) + `<main id="innhold" class="f ark" style="--ant:' / 06'">
-<section class="f-helt" aria-labelledby="h1">
-<p class="etikett">Prosjekteringsverktøy <span class="nb">· app og nettside</span></p>
-<h1 id="h1"><span>Verktøyet</span> <span>firmaet deres</span> <span>mangler</span></h1>
-<div class="f-helt-rad">
-<p class="f-ingress">Kalender, kunder, tilbud og skjema i én app og én nettside. Vi setter det opp med deres logo, skjemaer og måte å jobbe på.</p>
-<p class="f-valg"><a class="knapp-merke" href="${DEMO}">Be om demo på e-post</a><a class="f-lenke" href="#startpakken">Se hva vi kan lage</a></p>
-<p class="f-epost">Eller skriv til <b>support@ihlerdigital.no</b></p>
-</div>
-<img class="f-helt-bilde" src="/prov/bilder/kontor.webp" alt="Kalenderen på kontoret, hentet fra prøveutgaven: uka med ansatte og jobbene deres, dag for dag." width="1200" height="983" loading="lazy" decoding="async">
-</section>
-<section class="f-tilbud" id="startpakken" aria-labelledby="h-tilbud">
-${marg('01')}
-<div class="f-hode">${merke('01', 'Dette kan vi tilby')}<h2 id="h-tilbud">Bygget rundt måten dere jobber på</h2><p>Vi starter med det dere bruker mest tid på i dag, og bygger videre derfra.</p></div>
-<ol class="f-kurs">
-${TILBUD.map(([b, t, x], i) => `<li class="vis" style="--i:${i % 3}"><b aria-hidden="true">${b}</b><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
-</ol>
-</section>
-<section class="f-skredder prov p-kompakt" id="skreddersydd" aria-labelledby="h-tilpass">
-${marg('02')}
-<div class="f-hode">${merke('02', 'Skreddersydd')}<h2 id="h-tilpass"><span>Deres navn.</span> <span>Deres farger.</span> <span>Deres skjemaer.</span></h2><p>Alle starter med den samme startpakken. Så tilpasser vi den til firmaet. Prøv selv: skriv firmanavnet, og flytt en jobb i kalenderen.</p></div>
-${provKompakt({ DEMO })}
-<p class="p-merknad">Dette er et utvalg. Oppsettet til hvert firma lager vi sammen med dere.</p>
-<ul class="f-punkter">
-${TILPASS.map(([k, t, x]) => `<li class="p-${k}"><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
-</ul>
-</section>
-<section class="f-data f-tilpass" id="tilpasning" aria-labelledby="h-tilpasning">
-<div class="f-hode"><p class="etikett">Slik tilpasser vi</p><h2 id="h-tilpasning">Vi tilpasser verktøyet til arbeidsdagen deres</h2><p>Verktøyet er satt sammen av ferdige deler som vi har testet: kalender, kunder, tilbud, skjema og innlogging. Det gjør at dere kommer raskere i gang, og at det er færre feil. Det som er spesielt for dere, bygger vi på toppen.</p></div>
-<dl class="f-trygg">
-${PROSESS.map(([t, x], i) => `<div class="vis" style="--i:${i}"><dt>${t}</dt><dd>${x}</dd></div>`).join('\n')}
-</dl>
-<div class="f-eksempel"><h3>Et eksempel: adresser som blir hørt feil</h3><p>De ansatte i et firma snakker inn tilbud fra bilen, og talen hører gatenavn og kundenavn feil. Vi laget en kontroll i nettversjonen. Finnes ikke adressen, foreslår verktøyet en ekte adresse fra Kartverket. Ligner navnet på en kunde firmaet har fra før, foreslås den kunden. Ingenting byttes før den ansatte trykker på forslaget.</p></div>
-</section>
-<section class="f-mork" id="slik" aria-labelledby="h-slik">
-${marg('03')}
-<div class="f-hode">${merke('03', 'Slik går det til')}<h2 id="h-slik">Fra første e-post til ferdig verktøy</h2></div>
-<ol class="f-steg">
-${STEG.map(([t, x], i) => `<li class="vis" style="--i:${i}"><b class="f-nr" aria-hidden="true">${i + 1}</b><h3>${t}</h3><p>${x}</p></li>`).join('\n')}
-</ol>
-<p class="f-pris">Pris får dere på e-post.</p>
-</section>
-<section class="f-data" id="data" aria-labelledby="h-data">
-${marg('04')}
-<div class="f-hode">${merke('04', 'Trygghet')}<h2 id="h-data">Deres data er deres</h2><p>Kundeopplysningene deres skal være trygge. Spør oss gjerne om detaljene på e-post.</p></div>
-<dl class="f-trygg">
-${TRYGG.map(([t, x], i) => `<div class="vis" style="--i:${i}"><dt>${t}</dt><dd>${x}</dd></div>`).join('\n')}
-</dl>
-</section>
-<section class="f-gul" id="elektrikerhjelpen" aria-labelledby="h-eh">
-${marg('05')}
-<div class="f-eh-tekst">
-${merke('05', 'Vår egen app')}
-<h2 id="h-eh">Elektrikerhjelpen</h2>
-<p>Appen for elektrikere og lærlinger: kalkulatorer, kursfortegnelse, romkart og skjemaer. Laget av en elektriker.</p>
-<p class="f-valg"><a class="knapp-sort" href="${EH.store}">App Store</a><a class="knapp-sort" href="${EH.play}">Google Play</a><a class="f-lenke" href="/elektrikerhjelpen/">Les mer om appen<span aria-hidden="true"> →</span></a></p>
-</div>
-<figure class="f-bildefelt">${ehBilde(0)}${ehBilde(4)}</figure>
-</section>
-<section class="f-kontakt" id="kontakt" aria-labelledby="h-kontakt">
-${marg('06')}
-${merke('06', 'Kontakt')}
-<h2 id="h-kontakt">Se det med deres egen logo</h2>
-<p class="f-kontakt-tekst">Send oss en e-post med firmanavnet og hva dere driver med. Så sender vi en demo dere kan prøve selv.</p>
-<p class="f-klemme"><a class="knapp-merke f-stor" href="${DEMO}">${firma.epost}</a></p>
-</section>
-</main>
-` + FOT();
-skriv('index.html', forside);
 
-// ---- Prøveutgaven (jobb 1480): kontor og telefon side om side. Innholdet lages i prov.mjs. ----
-skriv('prov/index.html', HODE({ tittel: 'Prøv verktøyet – Ihler Digital', beskrivelse: 'Prøv en forenklet utgave av prosjekteringsverktøyet: kontor og telefon side om side, satt opp med deres firmanavn, fag og farge. Oppdiktede data.', klasse: 'hjem', ekstra: PROV_HODE }) + provSide({ merke, marg, DEMO, epost: firma.epost }) + FOT());
 
 // ---- Alle apper (lite synlig, bare fra footeren) ------------------------------
 const harPersonvern = (slug) => finnes(`${slug}/personvern/index.html`);

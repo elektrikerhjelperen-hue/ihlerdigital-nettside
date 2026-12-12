@@ -19,7 +19,7 @@ const krev = (ok, m) => { if (!ok) feil.push(m); };
 // ---- Del 1 ----------------------------------------------------------------------------
 for (const [navn, h] of [['/prov/', html], ['forsiden', forside]]) {
   const skript = [...h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-  krev(skript.length === 2 && skript.every((x) => /\ssrc="\/(skript|prov\/prov)\.js"/.test(x[1]) && /\sdefer\b/.test(x[1]) && !x[2].trim()), navn + ' skal ha nøyaktig to skript: /skript.js og /prov/prov.js, begge med defer og uten innhold');
+  krev(skript.length === (navn === "forsiden" ? 2 : 3) && skript.every((x) => /\ssrc="\/(skript|prov\/prov|taste)\.js"/.test(x[1]) && /\sdefer\b/.test(x[1]) && !x[2].trim()), navn + ' skal ha nøyaktig to (forsiden) eller tre (/prov/) skript fra /skript.js, /prov/prov.js og /taste.js, alle med defer og uten innhold');
   krev(!/\son[a-z]+\s*=/i.test(h), navn + ': innebygd hendelseskode (onclick o.l.)');
   krev(!/javascript:/i.test(h), navn + ': javascript:-lenke');
   for (const t of h.matchAll(/<(?:script|img|source|link|iframe|video|audio|use|embed|object)\b[^>]*>/gi)) {
