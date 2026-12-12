@@ -1,0 +1,113 @@
+/* Forslag etter Taste Skill (jobb 1628). Bare forhåndsvisning, noindex. Legges oppå /style.css og /prov/prov.css.
+   Følger skillens regler: lik venstre og høyre kant, én seksjon per skjerm, hero alene på første skjerm,
+   overskrifter i vekt 500 med stram sporing, etiketter i vanlig tegnstørrelse (13 px), ingen harde skygger,
+   hero som kommer inn ved lasting, ett «øyeblikk» (ord som tennes), små hover-bevegelser og knapp i bunn på telefon. */
+html:root{--inn:20px;--hoyre:20px;--x:20px;--pad:120px;--padb:72px;
+  --t-h1:clamp(1.875rem,8.2vw,3.5rem);--t-h2:clamp(1.875rem,3.4vw,3rem);
+  --ro:cubic-bezier(.2,.7,.2,1)}
+@media (min-width:640px) and (max-width:1023px){html:root{--inn:48px;--hoyre:48px;--x:48px}}
+@media (min-width:1024px){html:root{--inn:80px;--hoyre:80px;--x:80px}}
+html:root{scroll-padding-top:0}
+html.taste-still{scroll-behavior:auto}
+
+/* Topp: ugjennomsiktig, tynn linje, samme kant som siden */
+html:root .topp{position:sticky;top:0;z-index:10;background:var(--papir);padding-inline:max(var(--x),calc((100vw - 1280px)/2 + var(--x)))}
+html:root .topp nav a{position:relative;text-decoration:none}
+html:root .topp nav a:not(.knapp-merke)::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:1.5px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .25s var(--ro)}
+html:root .topp nav a:not(.knapp-merke):hover::after{transform:scaleX(1)}
+
+/* Typografi: Schibsted i vekt 500, stram sporing; etiketter 13 px i vanlig skrift */
+html:root .f-helt h1,html:root .p-helt h1{font:500 var(--t-h1)/1.04 var(--tekst);letter-spacing:-.035em;max-width:12em;text-wrap:balance;hyphens:auto;overflow-wrap:break-word}
+html:root .f h2,html:root .f .f-kontakt h2{font:500 var(--t-h2)/1.08 var(--tekst);letter-spacing:-.03em;text-wrap:balance}
+html:root .f .f-kurs h3,html:root .f h3{font:500 1.375rem/1.25 var(--tekst);letter-spacing:-.012em}
+html:root .f-trygg dt,html:root .f-eksempel h3{font:500 1.0625rem/1.4 var(--tekst);letter-spacing:0}
+html:root .f-nr{font:400 3rem/1 var(--tekst);letter-spacing:-.04em}
+html:root .etikett,html:root .f-trygg dt{text-transform:none;letter-spacing:0;font-size:.8125rem;font-weight:500}
+html:root .f-trygg dt{font-size:1.0625rem}
+html:root .f-ingress,html:root .f-hode>p:last-child:not(.etikett){font-size:1.25rem;line-height:1.5;max-width:34em}
+html:root .f p,html:root .f li,html:root .f dd{font-size:1.0625rem}
+html:root .f .p-liten,html:root .p-liten{font-size:.8125rem}
+
+/* Seksjonene: minst én skjerm, innholdet fra toppen, samme innrykk begge sider */
+html:root .f>section{padding:var(--pad) var(--hoyre) var(--padb) var(--inn);min-height:100svh;box-sizing:border-box}
+@media (max-width:639px){html:root{--pad:96px;--padb:72px}}
+html:root .f-hode{margin-bottom:clamp(32px,4vw,48px);gap:16px}
+
+/* Hero: alene på første skjerm, produktet stort */
+html:root .f>.f-helt,html:root .f>.p-helt{min-height:calc(100svh - 72px);padding-top:clamp(40px,7vh,88px);padding-bottom:clamp(32px,6vh,64px);justify-content:center}
+@media (min-width:1100px){
+  html:root .f>.f-helt{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);column-gap:64px;align-items:center;align-content:center}
+  html:root .f>.f-helt>.etikett,html:root .f>.f-helt>h1,html:root .f>.f-helt>.f-helt-rad{grid-column:1}
+  html:root .f>.f-helt>.f-helt-bilde{grid-column:2;grid-row:1 / span 3;align-self:center;width:100%}
+}
+html:root .f-helt-bilde{display:block;width:100%;height:auto;margin-top:8px;border:1px solid var(--strek);border-radius:8px;box-shadow:none}
+html:root .f-helt-rad{gap:20px}
+html:root .f-epost{font-size:.9375rem;color:var(--dempet)}
+
+/* Knapper: én fylt, 44 px høy, hjørner som resten */
+html:root .knapp-merke,html:root .knapp-sort{border-radius:6px;min-height:44px;padding:11px 22px;font-weight:500;transition:background-color .18s,color .18s,transform .18s var(--ro)}
+html:root .knapp-merke:hover,html:root .knapp-sort:hover{transform:translateY(-1px)}
+html:root .knapp-merke:active,html:root .knapp-sort:active{transform:translateY(1px) scale(.985)}
+html:root .f-lenke{text-decoration:none;background:linear-gradient(currentColor,currentColor) 0 100%/0 1.5px no-repeat;transition:background-size .25s var(--ro);padding-bottom:2px}
+html:root .f-lenke:hover{background-size:100% 1.5px}
+
+/* Delene på forsiden */
+html:root .f-kurs li{transition:transform .2s var(--ro)}
+html:root .f-kurs li:hover{transform:translateY(-2px)}
+html:root .f-kurs{gap:8px 64px}
+html:root .f-kurs li{padding:22px 0 26px}
+html:root .f-kurs b{display:block;font:500 .8125rem/1 var(--tekst);color:var(--merke);margin-bottom:10px}
+html:root .f-steg li{border-top:1px solid #ffffff59}
+html:root .f-mork:not(.p-scene) .f-hode h2{max-width:14em}
+@media (min-width:1000px){html:root .f>.f-mork{display:flex;flex-direction:column;justify-content:space-between}}
+
+/* Elektrikerhjelpen: mobilene uten hard skygge og uten gul flate */
+html:root .f-gul{--bg:var(--flate);color:var(--blekk);--blekk:var(--l1);--merke:var(--gran);--vent2:var(--dempet);--strek:var(--skjermkant);align-items:center}
+html:root .f-gul .etikett{color:var(--dempet)}
+html:root .f-gul .f-lenke{color:var(--blekk)}
+html:root .f-bildefelt .ramme{box-shadow:none;border:1px solid var(--strek);background:var(--papir)}
+html:root .f-bildefelt .ramme{flex-basis:240px}
+html:root .knapp-sort{background:var(--l1);color:var(--papir)}
+html:root .knapp-sort:hover{background:var(--gran);color:#fff}
+
+/* Kontakt og bunn */
+html:root .f .f-kontakt h2{font-size:var(--t-h2);line-height:1.08}
+html:root .f-stor{font-size:1.125rem;padding:14px 26px}
+html:root .fot{padding-inline:max(var(--x),calc((100vw - 1280px)/2 + var(--x)))}
+
+/* Prøveutgaven: samme kant og hero som forsiden */
+html:root .f>.p-helt{display:flex;flex-direction:column;justify-content:flex-start;min-height:0}
+html:root .f>.prov>section:not(.p-helt),html:root .f>.p-scene{min-height:0}
+html:root .p-helt::before{display:none}
+
+/* Hero kommer inn én gang ved lasting */
+@media (prefers-reduced-motion:no-preference){
+  [data-enter]>*{animation:t-inn .8s var(--ro) both}
+  [data-enter]>*:nth-child(2){animation-delay:.08s}[data-enter]>*:nth-child(3){animation-delay:.16s}[data-enter]>*:nth-child(4){animation-delay:.24s}
+  [data-enter] .f-helt-bilde{animation-delay:.2s}
+  @keyframes t-inn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+}
+
+/* Øyeblikket: ordene i ingressen tennes mens man ruller forbi */
+.t-ord{opacity:.28;transition:opacity .35s ease-out}
+.t-ord.paa{opacity:1}
+
+/* Knapp i bunnen på telefon, når heroens egen knapp er ute av syne */
+.telefonlinje{display:none}
+@media (max-width:639px){
+  .telefonlinje{display:block;position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px var(--x) calc(10px + env(safe-area-inset-bottom));background:var(--papir);border-top:1px solid var(--strek);transform:translateY(110%);transition:transform .3s var(--ro)}
+  .telefonlinje.synlig{transform:none}
+  .telefonlinje .knapp-merke{display:block;text-align:center;min-height:48px}
+}
+
+/* Seksjoner med lite innhold fyller skjermen med større tekst, ikke tom luft */
+@media (min-width:1000px){
+  html:root .f-mork .f-nr{font-size:6rem;margin-bottom:24px}
+  html:root .f-mork .f-steg h3{font-size:1.625rem;margin-bottom:8px}
+  html:root .f-mork .f-steg p{font-size:1.1875rem}
+  html:root .f-mork .f-pris{font-size:1.0625rem}
+  html:root #data .f-trygg dt{font-size:1.25rem}
+  html:root #data .f-trygg dd{font-size:1.25rem}
+  html:root #data .f-trygg div{padding:28px 0}
+  html:root #data{align-content:start}
+}
