@@ -401,6 +401,59 @@ export function sammeLinjer(a = [], b = []) {
   return nokkel(a) === nokkel(b);
 }
 
+/**
+ * En linje i spørsmålet «Dette ble endret mens du skrev» (jobb 1658): med egen pris, rabatt og tilvalg, ellers ser to ulike
+ * linjer like ut («1 × Pakke» mot «1 × Pakke») og selgeren vet ikke hva hen velger. l = linjeForm, navn = varens navn.
+ */
+export function linjeBeskrivelse(l, navn = 'vare') {
+  if (!l) return '(tatt bort)';
+  const f = linjeForm(l);
+  return [`${f.antall} × ${navn}`, f.egen_pris ? `egen pris ${kr(f.pris_ore)}` : '', f.rabatt ? `${f.rabatt} % rabatt` : '', f.tilvalg ? 'tilvalg' : '']
+    .filter(Boolean).join(', ');
+}
+
+/**
+ * Fast id for det nye tilbudet når et sendt tilbud endres (jobb 1658): avledet av det gamles id, så et nytt trykk etter at
+ * svaret ble borte (dårlig dekning) finner utkastet som alt er laget, i stedet for å lage ett til.
+ */
+export async function kopiId(gammelId) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`tilbudkopi:${gammelId}`))).slice(0, 16);
+  h[6] = (h[6] & 0x0f) | 0x40; h[8] = (h[8] & 0x3f) | 0x80; // form som en vanlig uuid (v4)
+  const x = [...h].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+
+// ---------------------------------------------------------------- når det skjedde (jobb 1658)
+
+const OSLO = 'Europe/Oslo';
+const del = (d, valg) => Object.fromEntries(new Intl.DateTimeFormat('nb-NO', { timeZone: OSLO, ...valg }).formatToParts(d).map((p) => [p.type, p.value]));
+/** «13.12» (samme år som `na`) eller «13.12.2025». */
+export function datoKortOslo(iso, na = new Date()) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const x = del(d, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const iAar = x.year === del(na, { year: 'numeric' }).year;
+  return `${Number(x.day)}.${Number(x.month)}${iAar ? '' : `.${x.year}`}`;
+}
+/** «kl. 14.05» i norsk tid. */
+export function klokkeOslo(iso) {
+  if (!iso) return '';
+  const x = del(new Date(iso), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return `kl. ${x.hour}.${x.minute}`;
+}
+/** Det som har skjedd med tilbudet, i rekkefølge: [{ hva: 'Sendt' | 'Åpnet' | 'Godtatt' | 'Trukket', tid }]. */
+export function hendelser(t) {
+  return [['Sendt', t?.sendt_tid], ['Åpnet', t?.apnet_tid], ['Godtatt', t?.akseptert_tid], ['Trukket', t?.trukket_tid]]
+    .filter(([, tid]) => tid).map(([hva, tid]) => ({ hva, tid }));
+}
+/** Hele linja i det åpnede tilbudet: «Sendt 13.12 kl. 14.02 · Åpnet 13.12 kl. 14.10 · Godtatt 13.12 kl. 14.12». */
+export const hendelseTekst = (t, na = new Date()) => hendelser(t).map((h) => `${h.hva} ${datoKortOslo(h.tid, na)} ${klokkeOslo(h.tid)}`).join(' · ');
+/** Det siste som skjedde, kort til lista og kundekortet: «godtatt 13.12», «sendt 13.12», ellers «laget 13.12». */
+export function sisteHendelse(t, na = new Date()) {
+  const h = hendelser(t).at(-1);
+  return h ? `${h.hva.toLowerCase()} ${datoKortOslo(h.tid, na)}` : (t?.opprettet ? `laget ${datoKortOslo(t.opprettet, na)}` : '');
+}
+
 // ---------------------------------------------------------------- «ikke åpnet» (jobb 1337)
 
 /** Sendt for minst `dager` døgn siden, ikke åpnet, ikke utløpt eller trukket: oversikten spør «sendt på nytt?» (bare visning). */

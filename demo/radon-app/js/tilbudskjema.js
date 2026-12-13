@@ -5,13 +5,13 @@ import { $, el, vis as melding, feiltekst, bekreft, debounce, ikon, erIos } from
 import { SERVER } from './config.js';
 import { S, hentKunder, lagreKunde, hentPrisliste, hentVilkar, hentKontakt, firmaKontakt, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud, medlem, visningsnavn } from './data.js';
 import { tilbudFirma } from './demo.js';
-import { kr, tolkTale, isoIdag, plussDager, tilbudDager, tilbudTekstForslag, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, prisEndringer, linjeForm, lesPris } from './tilbudlogikk.js';
+import { kr, tolkTale, isoIdag, plussDager, tilbudDager, tilbudTekstForslag, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, prisEndringer, linjeForm, lesPris, hendelser, hendelseTekst, kopiId } from './tilbudlogikk.js';
 import { sumTilbud, malForPakke, nyttInnhold, medBlokk, paLagret, REDIGER, tilSkjema, fraSkjema, bildevalg, ukjentePlasser, plassVerdier, fyllInn, renTekst } from './tilbudmal.js';
 import { blokkNavn } from './tilbuddok.js';
 import { lagreMedNett, VENT_TEKST } from './utboks.js';
 import { meldPa } from './ulagret.js';
 import { smsLenke, smsTekst, sjekkTelefon, epostLenke, epostEmne, epostTekst } from './billogikk.js';
-import { fullAdresse } from './tid.js';
+import { fullAdresse, gyldigEpost } from './tid.js';
 import { visTilbud, arkData, pdfKnapp, lagPdf } from './tilbudvis.js';
 import { adresseForslag, varmAdresser, kunderSomLigner } from './taleretting.js';
 import { hintTekst } from './adresselogikk.js';
@@ -153,15 +153,20 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
   const adrForslag = el('div', { klasse: 'kjentkunde', id: 't-adresse-forslag', hidden: true });
   // Telefonen sjekkes (8 sifre, mobil for SMS), men stopper ingenting (M4).
   const tlfMerk = el('p', { klasse: 'feltmerk', id: 't-tlf-merk', role: 'status', hidden: true });
+  // E-posten sjekkes før tilbudet lages (jobb 1658): «Send på e-post» til en feil adresse kommer aldri fram.
+  const epostMerk = el('p', { klasse: 'feltmerk', id: 't-epost-merk', role: 'status', hidden: true });
   const nyFelt = el('div', { klasse: 'nykunde' },
     el('div', { klasse: 'kundevalg' }, felt('navn', 'Kunde', { maxlength: 160, required: true, enterkeyhint: 'next' }), forslag),
     kjent,
     felt('adresse', 'Adresse', { maxlength: 200 }),
     el('div', { klasse: 'to-felt' }, felt('postnr', 'Postnr', { inputmode: 'numeric', maxlength: 4 }), felt('poststed', 'Poststed', { maxlength: 80 })),
     adrForslag,
-    el('div', { klasse: 'to-felt' }, felt('telefon', 'Telefon', { type: 'tel', maxlength: 40 }, tlfMerk), felt('epost', 'E-post', { type: 'email', maxlength: 200, inputmode: 'email' })));
+    el('div', { klasse: 'to-felt' }, felt('telefon', 'Telefon', { type: 'tel', maxlength: 40 }, tlfMerk), felt('epost', 'E-post', { type: 'email', maxlength: 200, inputmode: 'email' }, epostMerk)));
   const sjekkTlf = () => { const m = sjekkTelefon(kf.telefon.value, { sms: true }); tlfMerk.textContent = m; tlfMerk.hidden = !m; };
   kf.telefon.addEventListener('input', sjekkTlf);
+  const sjekkEpost = () => { const v = kf.epost.value.trim(); const m = v && !gyldigEpost(v) ? 'Sjekk e-postadressen (som navn@firma.no).' : ''; epostMerk.textContent = m; epostMerk.hidden = !m; return !m; };
+  kf.epost.addEventListener('blur', sjekkEpost);
+  kf.epost.addEventListener('input', () => { if (!epostMerk.hidden) sjekkEpost(); });
   let alleKunder = null; // hentes én gang (for nesten likt navn), bare når talen har gitt et navn
   let forslagNr = 0;
   const visKjent = async () => {
@@ -373,6 +378,10 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
       const k = Object.fromEntries(Object.entries(kf).map(([n, i]) => [n, i.value.trim()]));
       if (!k.navn) throw new Error('Skriv kundens navn.');
       if (k.postnr && !/^\d{4}$/.test(k.postnr)) throw new Error('Postnummer er fire siffer.');
+      if (!sjekkEpost()) {
+        kf.epost.scrollIntoView({ block: 'center' }); kf.epost.focus({ preventScroll: true });
+        throw Object.assign(new Error(epostMerk.textContent), { vedFeltet: true });
+      }
       const { rad } = await lagreKunde(null, k, { id: nyKundeId });
       valgt = rad; tegnKunde();
     }
@@ -526,10 +535,20 @@ function forhandsvis(d, t) {
             if (!await nullprisOk(t)) return;
             const sendt = await sendTilbud(t);
             visSendt(sendt, d);
-          } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { knapp.disabled = false; }
+          } catch (e) { sendFeil(feil, e); } finally { knapp.disabled = false; }
         },
       })));
   d.scrollTop = 0;
+}
+
+/**
+ * Sendingen feilet (uten nett o.l.): meldingen står under dokumentet, men det er langt (tilbud med mal), så på telefonen ville
+ * selgeren aldri sett den. Den vises derfor også øverst på skjermen (jobb 1658).
+ */
+function sendFeil(feil, e) {
+  const tekst = feiltekst(e);
+  feil.textContent = tekst; feil.hidden = false;
+  melding(tekst, { feil: true, ms: 10000 });
 }
 
 /** Prisen er 0 kr (jobb 1655): spør før sending, men stopp ikke – det kan være riktig (gratis kontroll o.l.). true = send. */
@@ -635,7 +654,7 @@ function forhandsvisMal(d, t, { lagring = null, rull = null } = {}) {
             const sendt = await sendTilbud(rad);
             lg.avmeld();
             visSendt(sendt, d);
-          } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { knapp.disabled = false; }
+          } catch (e) { sendFeil(feil, e); } finally { knapp.disabled = false; }
         },
       })));
   tegn(rull);
@@ -760,6 +779,13 @@ export function sendKnapper(t, lenke, lenkeFelt, firmaNavn = S.firma.firma_navn)
   return el('div', { klasse: 'sendvalg', id: 't-sendvalg' }, ...knapper);
 }
 
+/** Nytt utkast med det samme som `t` (kunde, linjer, merknad, innholdet etter malen), ny gyldighet fra i dag (jobb 1658). */
+function kopiAv(t) {
+  const felt = { kunde_id: t.kunde_id, linjer: (t.linjer ?? []).map(linjeForm), notat: t.notat ?? '', gyldig_til: plussDager(isoIdag(), tilbudDager(tilbudFirma())) };
+  if (t.innhold) felt.innhold = t.innhold;
+  return kopiId(t.id).then((id) => lagreTilbud(null, felt, 0, { id }));
+}
+
 /** Sendt/åpnet/akseptert/trukket tilbud: send-knappene (sendt/åpnet), lenken, PDF, arket og «Trekk tilbake» (sendt, ikke godtatt). */
 function visSendt(t, dEnd = null, { beskjed = 'Lenken er laget.' } = {}) {
   const d = dEnd ?? dialog();
@@ -775,17 +801,43 @@ function visSendt(t, dEnd = null, { beskjed = 'Lenken er laget.' } = {}) {
   const lenkeFelt = el('input', { id: 't-lenke', readonly: true, verdi: lenke, 'aria-label': 'Lenken til kunden' });
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
   const trukket = t.status === 'trukket';
+  // Endre pris/innhold etter sending (jobb 1658): et sendt tilbud kan ikke endres, så det trekkes og blir et nytt utkast med det
+  // samme (kunde, linjer med egen pris/rabatt/tilvalg, tekstene i malen). Kunden får ny lenke når det nye sendes.
+  const endreKnapp = (t.status === 'sendt' || trukket) && kanTilbud() ? el('button', {
+    type: 'button', klasse: 'knapp lys', id: trukket ? 't-kopier-tilbud' : 't-endre-sendt', tekst: trukket ? 'Lag nytt tilbud med samme innhold' : 'Endre tilbudet',
+    onclick: async (ev) => {
+      const knapp = ev.currentTarget;
+      if (!trukket && !await bekreft('Endre tilbudet?', 'Et sendt tilbud kan ikke endres. Det trekkes tilbake, og du får et nytt utkast med det samme innholdet. Kunden får en ny lenke når du sender det nye.', 'Trekk og endre', 'Avbryt')) return;
+      knapp.disabled = true; feil.hidden = true;
+      let gammel = t;
+      try {
+        if (!trukket) gammel = await trekkTilbud(t);
+        const ny = await kopiAv(gammel);
+        if (ny.status === 'utkast') skjema(d, ny, {});
+        else visSendt(ny, d, { beskjed: 'Det nye tilbudet er alt laget.' }); // laget og sendt før (samme faste id)
+      } catch (e) {
+        const tekst = e?.message === 'Kunden har alt godtatt tilbudet' ? 'Kunden har alt godtatt tilbudet. Det kan ikke endres.'
+          : gammel !== t ? `Tilbudet er trukket, men det nye ble ikke laget. ${feiltekst(e)} Trykk «Lag nytt tilbud med samme innhold».` : feiltekst(e);
+        if (gammel !== t) visSendt(gammel, d, { beskjed: 'Tilbudet er trukket tilbake.' }); // nå med knappen som lager kopien
+        const f = d.querySelector('.innhold > .feiltekst') ?? feil;
+        f.textContent = tekst; f.hidden = false;
+        melding(tekst, { feil: true, ms: 10000 });
+        knapp.disabled = false;
+      }
+    },
+  }) : '';
   d.replaceChildren(
     el('div', { klasse: 'innhold' },
       el('h2', {}, `Tilbud ${t.nummer} `, el('span', { klasse: `status ${st}`, tekst: STATUS[st] })),
       el('p', { klasse: 'muted', tekst: `${data.kunde_navn ?? ''} · ${kr(t.sum_ore)}` }),
+      hendelser(t).length ? el('p', { klasse: 'muted liten', id: 't-hendelser', tekst: hendelseTekst(t) }) : '', // når (jobb 1658)
       trukket ? el('p', { klasse: 'varsel', id: 't-trukket', tekst: `Trukket ${datoNorskKort(t.trukket_tid)}. Kunden ser at tilbudet er trukket.` }) : '',
       lenke && !trukket && ['sendt', 'apnet'].includes(st) ? el('div', { klasse: 'lenkeboks' },
         el('h3', { klasse: 'sendtittel', id: 't-sendtittel', tekst: 'Lenken er laget – send den til kunden' }),
         SERVER.test ? el('span', { klasse: 'testmerke', tekst: 'Test' }) : '',
         sendKnapper(t, lenke, lenkeFelt),
         lenkeFelt,
-        el('div', { klasse: 'handlinger' }, pdfKnapp(data))) : '',
+        el('div', { klasse: 'handlinger' }, pdfKnapp(data), endreKnapp)) : '',
       lenke && !trukket && !['sendt', 'apnet'].includes(st) ? el('div', { klasse: 'lenkeboks' },
         SERVER.test ? el('span', { klasse: 'testmerke', tekst: 'Test' }) : '',
         lenkeFelt,
@@ -797,7 +849,7 @@ function visSendt(t, dEnd = null, { beskjed = 'Lenken er laget.' } = {}) {
             },
           }),
           pdfKnapp(data))) : '',
-      trukket ? el('div', { klasse: 'handlinger' }, pdfKnapp(data)) : '',
+      trukket ? el('div', { klasse: 'handlinger' }, pdfKnapp(data), endreKnapp) : '',
       visTilbud(data),
       feil,
       t.status === 'sendt' && kanTilbud() ? el('button', {

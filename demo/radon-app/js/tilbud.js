@@ -2,7 +2,7 @@
 // «Sett opp» for godtatte, og prislisten (bare admin).
 import { $, el, vis as melding, feiltekst, ikon, bekreft, gjor } from './ui.js';
 import { erLeder, erPlanlegger, hentVilkar, lagreVilkar, hentKontakt, lagreKontakt, hentTilbudListe, eksempelPrisliste, lagrePrisvare, medlem, visningsnavn, farge } from './data.js';
-import { kr, status, utloperSnart, STATUS, datoNorsk, ikkeApnet } from './tilbudlogikk.js';
+import { kr, status, utloperSnart, STATUS, datoNorsk, ikkeApnet, sisteHendelse } from './tilbudlogikk.js';
 import { TYPER, TYPE_REKKE } from './tid.js';
 import { arbeidsType } from './typer.js';
 import { nyttTilbud, apneTilbud, lastVarer, prisliste, prislisteLastet, kanLytte } from './tilbudskjema.js';
@@ -86,6 +86,7 @@ function linje(t) {
         el('b', { tekst: t.kunde_navn ?? 'Kunde' }),
         el('span', { klasse: 'muted', tekst: `${t.nummer} · ${pakke?.navn ?? ''}` }),
         el('span', { klasse: 'muted liten' }, el('i', { klasse: 'fargeprikk' }), visningsnavn(medlem(t.laget_av)),
+          sisteHendelse(t) ? ` · ${sisteHendelse(t)}` : '', // når det ble sendt / åpnet / godtatt (jobb 1658)
           ['sendt', 'apnet'].includes(s) ? ` · til ${datoNorsk(t.gyldig_til)}` : '')),
       el('div', { klasse: 'hoyre' },
         el('b', { tekst: kr(t.sum_ore) }),

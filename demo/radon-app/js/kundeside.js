@@ -5,7 +5,7 @@ import { SERVER } from './config.js';
 import { FIRMA } from './firma.js';
 import { $, el, bekreft, vis as melding } from './ui.js';
 import { visTilbud, arkData, pdfKnapp, kontaktBoks, belopFor } from './tilbudvis.js';
-import { datoNorsk } from './tilbudlogikk.js';
+import { datoNorsk, klokkeOslo } from './tilbudlogikk.js';
 import { brukTema, merke, folgSystemetsModus } from './tema.js';
 import { temaVariabler } from './temalogikk.js';
 
@@ -43,7 +43,9 @@ function vis(t) {
   let bunn = ''; // tilbud med mal er langt: «Godta» også nederst, etter prisene
   if (t.status === 'akseptert') {
     topp = el('div', { klasse: 'kvittering', id: 'godtatt' }, el('b', { tekst: '✓ Tilbudet er godtatt' }),
-      el('span', { tekst: `${datoNorsk(t.akseptert_tid)}. ${t.firma_navn} tar kontakt for å avtale tid.` }));
+      // Nummer, sum og når (jobb 1658): kunden skal kunne se nøyaktig hva som ble godtatt, også senere fra samme lenke.
+      el('span', { tekst: `Tilbud nr. ${t.nummer} på ${belopFor(t, t.sum_ore ?? 0)} inkl. mva. Godtatt ${datoNorsk(new Date(t.akseptert_tid).toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' }))} ${klokkeOslo(t.akseptert_tid)}.` }),
+      el('span', { tekst: `${t.firma_navn} tar kontakt for å avtale tid.` }));
   } else if (t.utlopt) {
     topp = el('div', { klasse: 'varsel', tekst: `Tilbudet gikk ut ${datoNorsk(t.gyldig_til)}. Kontakt ${t.firma_navn} for et nytt.` });
   } else {

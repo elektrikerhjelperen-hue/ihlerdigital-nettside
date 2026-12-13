@@ -6,7 +6,7 @@ import { klargjor, DEL_GRENSE } from './bildefil.js';
 import { FIRMA } from './firma.js';
 import { brukEndringer, flettFelt, brukValg, sammeSomServer, hentSti, utdragForskjell } from './flett.js';
 import { medDatoer } from './tid.js';
-import { linjeForm } from './tilbudlogikk.js';
+import { linjeForm, linjeBeskrivelse } from './tilbudlogikk.js';
 import { fyllInn, plassVerdier } from './tilbudmal.js';
 import { medTider } from './fravaerlogikk.js';
 import { settTyper, settRoller } from './typer.js';
@@ -100,7 +100,7 @@ async function flettMedSporsmal(hva, id, grunnlag, felt, fersk, regler) {
 // Formen er den samme som tilbudskjemaet sender: vare og antall, og egen pris / rabatt / tilvalg når linja har det (jobb 1644).
 const LINJER = {
   nokkel: (l) => l.vare_id, form: linjeForm,
-  vis: (l, fersk) => (l ? `${l.antall} × ${fersk.linjer?.find((x) => x.vare_id === l.vare_id)?.navn ?? 'vare'}` : '(tatt bort)'),
+  vis: (l, fersk) => linjeBeskrivelse(l, fersk.linjer?.find((x) => x.vare_id === l?.vare_id)?.navn ?? 'vare'),
 };
 
 // Delene i et tilbud etter mal (jobb 1644): nøkkel = blokkens id. I spørsmålet vises teksten slik kunden leser den ({fornavn} → navnet),

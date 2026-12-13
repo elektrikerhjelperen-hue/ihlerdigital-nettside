@@ -486,6 +486,8 @@ body.kundeside main{max-width:720px;padding:16px 16px 40px}
   .stor-dialog{width:100vw;max-width:100vw}
 }
 
+/* Jobb 1658: kunden skriver ut tilbudet (Skriv ut → Lagre som PDF): knappene hører ikke hjemme på papiret. */
+@media print{body.kundeside [data-godta],body.kundeside .handlinger{display:none}}
 /* Bil-modus: alltid mørk bakgrunn og høy kontrast, 3–4 kjempestore knapper, ingen meny (jobb 1174) */
 html:has(body.bilmodus),body.bilmodus{background:#000}
 body.bilmodus .topp,body.bilmodus .bunnmeny{display:none!important}

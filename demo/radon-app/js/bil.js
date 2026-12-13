@@ -20,6 +20,7 @@ import { stillhetsvakt } from './talestopp.js';
 import { leggTilLag } from './tilbake.js';
 import { FIRMA } from './firma.js';
 import { tilbudFirma } from './demo.js';
+import { malForPakke, nyttInnhold } from './tilbudmal.js';
 const SR = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition ?? null;
 const B = { rot: null, steg: 'hjem', jobb: null, notatKunde: null, nokkel: '', vanlig: null, gang: 0 };
 /** Er brukeren fortsatt på samme sted som da et kall startet? (Avbryt/Vanlig visning/utlogging øker B.gang.) */
@@ -329,7 +330,10 @@ async function send(knapp, forsok, tolket, linjer, navn) {
   const g = B.gang;
   try {
     forsok.k ??= (await lagreKunde(null, kundefelt(tolket), { id: forsok.kid })).rad;
-    forsok.t ??= await lagreTilbud(null, { kunde_id: forsok.k.id, linjer: linjer.map((l) => ({ vare_id: l.vare_id, antall: l.antall })), notat: tilbudTekstForslag(tilbudFirma()), gyldig_til: plussDager(isoIdag(), tilbudDager(tilbudFirma())) }, 0, { id: forsok.tid });
+    // Firmaets mal for pakken, som når tilbudet lages i skjemaet (jobb 1658: fra bilen fikk kunden før det enkle arket).
+    const pakke = linjer.find((l) => l.vare?.slag === 'pakke')?.vare;
+    const mal = pakke ? malForPakke(tilbudFirma().tilbudmaler ?? [], pakke.navn) : null;
+    forsok.t ??= await lagreTilbud(null, { kunde_id: forsok.k.id, linjer: linjer.map((l) => ({ vare_id: l.vare_id, antall: l.antall })), notat: tilbudTekstForslag(tilbudFirma()), gyldig_til: plussDager(isoIdag(), tilbudDager(tilbudFirma())), ...(mal ? { innhold: nyttInnhold(mal) } : {}) }, 0, { id: forsok.tid });
     const sendt = await sendTilbud(forsok.t);
     if (gjeldende(g)) sendtSkjerm(sendt, forsok.k, navn);
   } catch (e) { knapp.disabled = false; lyd(false); melding(feiltekst(e), { feil: true }); }

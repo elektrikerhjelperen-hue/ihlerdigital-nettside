@@ -7,7 +7,7 @@ import { apneAvtale } from './avtaledialog.js';
 import { nyttTilbud, apneTilbud } from './tilbudskjema.js';
 import { arkData, pdfKnapp } from './tilbudvis.js';
 import { SLAG } from './sjekklogikk.js';
-import { kr, status as tilbudStatus, STATUS as TILBUDSTATUS, datoNorsk } from './tilbudlogikk.js';
+import { kr, status as tilbudStatus, STATUS as TILBUDSTATUS, datoNorsk, sisteHendelse } from './tilbudlogikk.js';
 import { bildeBoks } from './bilder.js';
 import { sjekklisteBoks } from './sjekkliste.js';
 import { notatBoks, lastNedKundekort, glemNotater } from './notat.js';
@@ -241,7 +241,7 @@ async function visKunde(id, { stille = false } = {}) {
       el('h2', { tekst: 'Tilbud' }),
       el('div', { klasse: 'liste' }, ...tilbudene.map((t) => el('div', { klasse: 'tilbudlinje', 'data-tilbud': t.id, 'data-nummer': String(t.nummer) },
         el('button', { type: 'button', klasse: 'linje', onclick: () => gjor(async () => { await apneTilbud(t); await visKunde(id); }) },
-          el('div', {}, el('b', { tekst: `Tilbud ${t.nummer}` }), el('span', { klasse: 'muted', tekst: TILBUDSTATUS[tilbudStatus(t)] ?? '' })),
+          el('div', {}, el('b', { tekst: `Tilbud ${t.nummer}` }), el('span', { klasse: 'muted', tekst: [TILBUDSTATUS[tilbudStatus(t)] ?? '', sisteHendelse(t)].filter(Boolean).join(' · ') })),
           el('div', { klasse: 'hoyre' }, el('b', { tekst: kr(t.sum_ore) }), el('span', { klasse: 'muted liten', tekst: 'Åpne' }))),
         pdfKnapp(arkData(t, { firmaNavn: S.firma?.firma_navn, kontakt: firmaKontakt() }), { klasse: 'knapp lys liten' }))))) : '',
     el('div', { klasse: 'kundegrid' },
