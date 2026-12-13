@@ -1104,7 +1104,6 @@ body.i-demo #testmerke-topp{display:none}
 .td .td-type-topp .td-verktoy{margin:8px 22px 0}
 .td .td-panel{margin:26px 22px 0}
 .td .td-panel .td-b{padding:26px 18px 0}
-.td .td-h1{font-size:27px;line-height:35px}
 .td .td-pris{font-size:37px;line-height:43px}
 .td .td-prisboks{grid-template-columns:1fr;padding:22px 20px}
 .td .td-pris-h{max-width:none}
@@ -1135,3 +1134,48 @@ body.kundeside .td{margin-left:-16px;margin-right:-16px;border-left:0;border-rig
 #dialog-tilbud .knapper .hel{flex:1 1 100%;order:9}
 .kunden-ser{margin:4px 0 0}
 .justerrad input:invalid{border-color:var(--rod);box-shadow:inset 0 0 0 1px var(--rod)}
+/* Jobb 1655: overskriftene i dokumentet følger malen, ikke appens tema (:root[data-overskrift] :is(h1,h2) i 72-firmatema er
+   sterkere enn .td .td-h). Tittelen beholder 35 px på telefon, som firmaets original viser den. */
+:root .td :is(.td-h,.td-h1){font-family:var(--td-skrift-o);font-weight:700;letter-spacing:normal}
+:root .td .td-h-del{font-family:var(--td-skrift)}
+/* Svært lange ord (lenker o.l.) brytes i stedet for å stikke ut av arket; tall og varelinjer brytes ikke midt i ord. */
+.td{overflow-wrap:anywhere}
+.td .td-varer :is(th,td),.td .tall{overflow-wrap:normal}
+/* Henvendelse fra publikum (jobb 1657): skjemaet (h.html) og kontorets liste i appen. */
+body.henvendelseside main{max-width:560px}
+.hv-boks h1{font-size:1.45rem;margin:6px 0 6px}
+.hv-boks h2{font-size:1.05rem;margin:18px 0 8px}
+.hv-ingress{margin:0 0 4px;line-height:1.45}
+.hv-valg{display:grid;gap:6px}
+.hv-valg button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:50px;padding:8px 14px;font-size:1.02rem;font-weight:700;
+  border:1px solid var(--felt-ramme);border-radius:var(--r-felt,10px);background:var(--kortflate);color:var(--tekst)}
+.hv-valg button::before{content:"";flex:0 0 auto;width:20px;height:20px;border-radius:50%;border:2px solid var(--gra);background:var(--kortflate)}
+.hv-valg button[aria-checked=true]{border-color:var(--tekst);box-shadow:inset 0 0 0 1px var(--tekst);background:var(--dempet)}
+.hv-valg button[aria-checked=true]::before{border-color:var(--tekst);box-shadow:inset 0 0 0 4px var(--kortflate);background:var(--tekst)}
+.hv-valgfritt{font-weight:400;color:var(--gra)}
+.hv-boks textarea{min-height:84px;resize:vertical}
+.hv-boks .feiltekst{margin:6px 0 0}
+#hv-sendfeil{margin-top:14px}
+.hv-hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+.hv-personvern{font-size:.85rem;color:var(--gra);margin-top:16px;line-height:1.4}
+.hv-annet{margin-top:10px}
+
+/* Kontorets liste */
+.hv-liste{list-style:none;margin:10px 0 0;padding:0}
+.hv-rad{border-top:1px solid var(--linje);padding:12px 0}
+.hv-rad:last-child{border-bottom:1px solid var(--linje)}
+.hv-hode{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.hv-hode b{font-size:1.05rem}
+.hv-linje,.hv-tekst,.hv-kunde{margin:4px 0 0}
+.hv-hva{font-weight:700}
+.hv-tekst{white-space:pre-wrap;overflow-wrap:anywhere}
+.hv-knapper{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hv-ferdig{color:var(--gra)}
+.hv-ferdige{margin-top:16px}
+.hv-ferdige summary{cursor:pointer;font-weight:700;min-height:44px;display:list-item;padding-top:10px}
+.hv-knapper [data-ferdig]{margin-left:auto}
+.hv-lenke{margin-top:20px;border-top:1px solid var(--linje);padding-top:12px}
+.hv-lenke h3{font-size:1rem;margin:0 0 4px}
+@media (max-width:760px){
+  .hv-knapper .knapp{flex:1 1 auto}
+}

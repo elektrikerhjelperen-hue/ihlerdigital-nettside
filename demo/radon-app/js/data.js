@@ -4,9 +4,10 @@ import { KREVER_MIGRERING } from './basekrav.js';
 import { baseForGammel } from './baselogikk.js';
 import { klargjor, DEL_GRENSE } from './bildefil.js';
 import { FIRMA } from './firma.js';
-import { brukEndringer, flettFelt, brukValg, sammeSomServer, hentSti } from './flett.js';
+import { brukEndringer, flettFelt, brukValg, sammeSomServer, hentSti, utdragForskjell } from './flett.js';
 import { medDatoer } from './tid.js';
 import { linjeForm } from './tilbudlogikk.js';
+import { fyllInn, plassVerdier } from './tilbudmal.js';
 import { medTider } from './fravaerlogikk.js';
 import { settTyper, settRoller } from './typer.js';
 import { settSlagNavn } from './sjekklogikk.js';
@@ -77,8 +78,9 @@ async function flettMedSporsmal(hva, id, grunnlag, felt, fersk, regler) {
     const info = await endretInfo(hva, id);
     for (const k of konflikter) {
       k.maks = regler.maks?.[k.sti] ?? null;
-      const vis = regler.lister?.[k.sti]?.vis;
-      if (vis) { k.visMin = vis(k.min, fersk); k.visDeres = vis(k.deres, fersk); }
+      const { vis, visPar } = regler.lister?.[k.sti] ?? {};
+      if (visPar) [k.visMin, k.visDeres] = visPar(k.min, k.deres, fersk);
+      else if (vis) { k.visMin = vis(k.min, fersk); k.visDeres = vis(k.deres, fersk); }
       if (k.slag === 'element' && !regler.lister?.[k.sti]?.nyId) k.begge = false; // f.eks. én linje per vare
     }
     const navn = info?.meg ? 'Du (et tidligere lagringsforsøk)' : info?.navn || 'En kollega'; // navn kan mangle (eldre server / uten nett)
@@ -101,13 +103,21 @@ const LINJER = {
   vis: (l, fersk) => (l ? `${l.antall} × ${fersk.linjer?.find((x) => x.vare_id === l.vare_id)?.navn ?? 'vare'}` : '(tatt bort)'),
 };
 
-// Delene i et tilbud etter mal (jobb 1644): nøkkel = blokkens id; vises i spørsmålet med overskrift og begynnelsen av teksten.
+// Delene i et tilbud etter mal (jobb 1644): nøkkel = blokkens id. I spørsmålet vises teksten slik kunden leser den ({fornavn} → navnet),
+// og er den lang, vises begge fra der de begynner å bli ulike (jobb 1655), så forskjellen synes.
+const blokkTekst = (b, fersk) => {
+  if (!b) return '(tatt bort)';
+  const selger = medlem(fersk?.laget_av);
+  const v = plassVerdier({ ...fersk, selger_navn: selger ? visningsnavn(selger) : '' });
+  const tekst = [b.tittel, b.hilsen, ...(b.avsnitt ?? []), ...(b.punkter ?? []).map((p) => (typeof p === 'string' ? p : p.tittel))]
+    .filter((x) => typeof x === 'string' && x.trim()).map((x) => fyllInn(x, v, fersk?.linjer ?? [])).join(' – ').replace(/\*\*|==/g, '');
+  return tekst || b.type;
+};
 const BLOKKER = {
   nokkel: (b) => b.id,
-  vis: (b) => {
-    if (!b) return '(tatt bort)';
-    const tekst = [b.tittel, b.hilsen, ...(b.avsnitt ?? []), ...(b.punkter ?? []).map((p) => (typeof p === 'string' ? p : p.tittel))].filter((x) => typeof x === 'string' && x.trim()).join(' – ').replace(/\*\*|==/g, '');
-    return `${b.av ? '(skjult) ' : ''}${tekst.length > 300 ? `${tekst.slice(0, 298)}…` : tekst || b.type}`;
+  visPar: (min, deres, fersk) => {
+    const [a, b] = utdragForskjell(blokkTekst(min, fersk), blokkTekst(deres, fersk), 300);
+    return [`${min?.av ? '(skjult) ' : ''}${a}`, `${deres?.av ? '(skjult) ' : ''}${b}`];
   },
 };
 
@@ -717,3 +727,13 @@ export const claudeBekreft = (u, tillat = false) => rpc('claude_bekreft', { p_fi
 export const claudeForkast = (u) => rpc('claude_forkast', { p_firma: F(), p_id: u.id, p_versjon: u.versjon });
 export const claudeKoblinger = () => rpc('claude_koblinger', { p_firma: F() });
 export const claudeKobleFra = (id) => rpc('claude_koble_fra', { p_firma: F(), p_id: id });
+
+// ---------------------------------------------------------------- henvendelser fra skjemaet (jobb 1657)
+/** Er delen på og ser rollen henvendelsene? (serveren regner nivået ut) */
+export const henvendelsePa = () => niva('henvendelse') >= 1;
+export const hentHenvendelser = () => rpc('henvendelser', { p_firma: F() });
+export const hentHenvendelserNye = () => rpc('henvendelser_nye', { p_firma: F() });
+export const henvendelseFerdig = (id, ferdig = true) => rpc('henvendelse_ferdig', { p_firma: F(), p_id: id, p_ferdig: ferdig });
+/** Legg i kunden: kunde = id til en kjent kunde, eller null for ny kunde. */
+export const henvendelseTilKunde = (id, kunde = null) => rpc('henvendelse_til_kunde', { p_firma: F(), p_id: id, p_kunde: kunde });
+export const henvendelseNyLenke = () => rpc('henvendelse_ny_lenke', { p_firma: F() });

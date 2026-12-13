@@ -7,7 +7,7 @@
 // skrift og linjehøyde 0,68 pt per px (16 px brødtekst ≈ 10,9 pt). Overskrifter (Georgia på skjermen) er Times-Bold, prisen
 // og hilsenen Times-Roman, undertittelen Times-Italic, «gyldig til» Helvetica-Oblique.
 import { Pdf, breddeS, rgb, bunntekst } from './pdf.js';
-import { biter, fyllInn, plassVerdier, krTekst, belop, prisTabell, oppsummeringRader, synlige, BILDE_RE, LENKE_RE } from './tilbudmal.js';
+import { biter, fyllInn, plassVerdier, krTekst, belop, prisTabell, oppsummeringRader, synlige, brevHarTekst, BILDE_RE, LENKE_RE } from './tilbudmal.js';
 import { datoNorsk } from './tilbudlogikk.js';
 
 const A4 = [595.28, 841.89];
@@ -484,7 +484,7 @@ export function tilbudMalPdf(d, bilder = new Map(), utseende = {}) {
       }
     },
     brev: (b) => {
-      if (har(b.hilsen)) p(b.hilsen, ST.hilsen, { mb: px(16), hode: true });
+      if (har(b.hilsen) && brevHarTekst(b)) p(b.hilsen, ST.hilsen, { mb: px(16), hode: true });
       avsnitt(b.avsnitt, ST.brod, 15);
       if (b.bilde) figur(b, { mt: px(24) });
     },
@@ -649,7 +649,7 @@ export function tilbudMalPdf(d, bilder = new Map(), utseende = {}) {
     }),
     pristabell: (b) => {
       overskrift(b);
-      const pt = prisTabell(linjerT);
+      const pt = prisTabell(linjerT, b);
       const Hd = b.hoder ?? ['Varer', 'Antall', 'Pris pr. stk', 'Rabatt', 'Sum inkl. mva'];
       const Sm = b.summer ?? ['Sum rabatter', 'Sum ekskl. mva', 'Mva', 'Sum total'];
       // Felttabellen: navn (40 %) og verdi.
@@ -782,7 +782,7 @@ export function tilbudMalPdf(d, bilder = new Map(), utseende = {}) {
       cx = V; cw = B;
     }
     // Overskriften og det første etter den skal få plass sammen (sammen med luften og streken over blokka).
-    const harHode = b.type !== 'topp' && (har(b.etikett) || har(b.tittel) || (b.type === 'brev' && har(b.hilsen)));
+    const harHode = b.type !== 'topp' && (har(b.etikett) || har(b.tittel) || (b.type === 'brev' && har(b.hilsen) && brevHarTekst(b)));
     if (harHode && innholdPaSide) {
       const kol = b.panel ? [V + px(30), B - px(60)] : [V, B];
       let h = 0;

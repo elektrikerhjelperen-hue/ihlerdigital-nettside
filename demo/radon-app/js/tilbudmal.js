@@ -46,9 +46,11 @@ export const eksMva = (inkl) => inkl - mvaDel(inkl);
 /**
  * Pristabellen («Produktbeskrivelse»): linjene som ikke er tilvalg, med pris per stk uten mva, rabatt og sum inkl. mva,
  * og summene under. { rader: [{ navn, antall, pris_eks, rabatt, sum }], rabatter (eks. mva), eks, mva, total }.
+ * b = pristabell-blokka: { pakke_sist: true } setter pakken etter de andre linjene (jobb 1655, som firmaets egen tabell).
  */
-export function prisTabell(linjer = []) {
-  const med = linjer.filter((l) => !l?.tilvalg);
+export function prisTabell(linjer = [], b = {}) {
+  let med = linjer.filter((l) => !l?.tilvalg);
+  if (b?.pakke_sist === true) med = [...med.filter((l) => l?.slag !== 'pakke'), ...med.filter((l) => l?.slag === 'pakke')];
   const rader = med.map((l) => ({ navn: l.navn ?? '', antall: l.antall, pris_eks: eksMva(Number(l.pris_ore) || 0), rabatt: rabattAv(l), sum: linjeSum(l) }));
   const total = sumTilbud(med);
   const rabattInkl = med.reduce((s, l) => s + (Number(l.antall) || 0) * (Number(l.pris_ore) || 0) - linjeSum(l), 0);
@@ -213,11 +215,31 @@ export function malForPakke(maler = [], pakkeNavn = '') {
     ?? maler.find((m) => !Array.isArray(m.pakker) || !m.pakker.length) ?? null;
 }
 
-/** Synlige blokker (de som ikke er slått av i dette tilbudet). */
-export const synlige = (inn) => (inn?.blokker ?? []).filter((b) => !b.av);
+/** Har brevet tekst (avsnitt med noe i)? Uten tekst vises ikke hilsenen («Hei Ola») alene (jobb 1655). */
+export const brevHarTekst = (b) => (Array.isArray(b?.avsnitt) ? b.avsnitt : []).some((t) => renTekst(t).trim());
+/** Brevet uten tekst og uten bilde: hele brevet er borte for kunden. Med bilde vises bildet, men ikke hilsenen. */
+export const tomtBrev = (b) => b?.type === 'brev' && !brevHarTekst(b) && !b.bilde;
+
+/** Synlige blokker (de som ikke er slått av i dette tilbudet, og ikke et tomt brev). */
+export const synlige = (inn) => (inn?.blokker ?? []).filter((b) => !b.av && !tomtBrev(b));
 
 /** Bytter én blokk i innholdet (ny kopi). */
 export const medBlokk = (inn, id, ny) => ({ ...inn, blokker: inn.blokker.map((b) => (b.id === id ? ny : b)) });
+
+/**
+ * Lagringskøen (jobb 1645): `neste` ble laget mens `sendt` var på vei til serveren. Har serveren flettet inn en annens endring
+ * (409 → fletting), ville neste sending ellers lagt de gamle delene tilbake uten ny 409 og skrevet over kollegaen.
+ * Gir `neste` bygget på `lagret`: delene vi selv har endret etter `sendt` beholdes, resten tas fra `lagret`.
+ * Byttet mal eller uten blokker: `neste` som den er.
+ */
+export function paLagret(neste, sendt, lagret) {
+  if (!Array.isArray(neste?.blokker) || !Array.isArray(sendt?.blokker) || !Array.isArray(lagret?.blokker)
+    || neste.mal !== lagret.mal || sendt.mal !== lagret.mal) return neste;
+  const lik = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const forSendt = new Map(sendt.blokker.map((b) => [b?.id, b]));
+  const mine = new Map(neste.blokker.filter((b) => !lik(b, forSendt.get(b?.id))).map((b) => [b?.id, b]));
+  return { ...lagret, ...neste, blokker: lagret.blokker.map((b) => mine.get(b?.id) ?? b) };
+}
 
 /**
  * Alle tekstene i et innhold slik kunden leser dem (plassholdere fylt ut, merking tatt bort), i rekkefølge, med blokk-id.
@@ -227,13 +249,13 @@ export function alleTekster(inn, d = {}) {
   const v = plassVerdier(d);
   const ut = [];
   const legg = (blokk, t) => { const s = renTekst(fyllInn(t, v, d.linjer ?? [])).trim(); if (s) ut.push({ blokk, tekst: s }); };
-  const IKKE_TEKST = ['id', 'type', 'av', 'bilde', 'bredde', 'url', 'kolonner', 'oppsett', 'stil', 'plass', 'strek', 'panel', 'storrelse', 'tilvalgtekst', 'pakketekst', 'alt'];
+  const IKKE_TEKST = ['id', 'type', 'av', 'bilde', 'bredde', 'url', 'kolonner', 'oppsett', 'stil', 'plass', 'strek', 'panel', 'storrelse', 'tilvalgtekst', 'pakketekst', 'alt', 'pakke_sist'];
   const gaa = (x, blokk) => {
     if (typeof x === 'string') legg(blokk, x);
     else if (Array.isArray(x)) for (const y of x) gaa(y, blokk);
     else if (x && typeof x === 'object') for (const [k, y] of Object.entries(x)) if (!IKKE_TEKST.includes(k)) gaa(y, blokk);
   };
-  for (const b of synlige(inn)) gaa(b, b.id);
+  for (const b of synlige(inn)) gaa(b.type === 'brev' && !brevHarTekst(b) ? { ...b, hilsen: '' } : b, b.id);
   return ut;
 }
 

@@ -10,6 +10,23 @@ export function kr(ore) {
   return `${neg ? '−' : ''}${hele}${rest ? `,${String(rest).padStart(2, '0')}` : ''} kr`;
 }
 
+/** Høyeste egne pris på en tilbudslinje (øre) – samme grense som serveren (lagre_tilbud). */
+export const MAKS_PRIS_ORE = 10_000_000_000;
+
+/**
+ * Egen pris skrevet i skjemaet («33 500», «450,50») → { ore } (undefined = tomt felt: prislistens pris) eller { feil } med en
+ * melding selgeren forstår (jobb 1655: en for høy pris skal ikke gi en melding om rabatt).
+ */
+export function lesPris(tekst) {
+  const t = String(tekst ?? '').replace(/\s/g, '').replace(/kr$/i, '').replace(',', '.');
+  if (t === '') return { ore: undefined };
+  const ore = Math.round(Number(t) * 100);
+  if (!Number.isFinite(ore)) return { feil: 'skriv prisen i kroner, bare tall' };
+  if (ore < 0) return { feil: 'prisen kan ikke være under 0' };
+  if (ore > MAKS_PRIS_ORE) return { feil: `prisen er for høy (høyst ${kr(MAKS_PRIS_ORE)})` };
+  return { ore };
+}
+
 /** Mva-delen av en pris inkl. 25 % mva (= 1/5 av prisen). */
 export const mvaAv = (oreInklMva) => Math.round(oreInklMva / 5);
 

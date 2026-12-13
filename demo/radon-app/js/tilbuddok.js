@@ -2,7 +2,7 @@
 // får lenke til, og (med redigering) selgerens skjerm. PDF-en lages av samme innhold i tilbudpdf.js.
 // All tekst settes med textContent (biter fra tilbudmal.js); bilder bare fra firmaets egne filer (BILDE_RE), lenker bare https.
 import { el } from './ui.js';
-import { biter, fyllInn, plassVerdier, krTekst, belop, prisTabell, oppsummeringRader, synlige, BILDE_RE, LENKE_RE } from './tilbudmal.js';
+import { biter, fyllInn, plassVerdier, krTekst, belop, prisTabell, oppsummeringRader, synlige, tomtBrev, brevHarTekst, BILDE_RE, LENKE_RE } from './tilbudmal.js';
 
 // Fargene og skriftene i malen → CSS-variabler på dokumentet (CSSOM, CSP-en tillater ikke style-attributt).
 const VAR = { aksent: '--td-aksent', aksent_lys: '--td-aksent-lys', mork: '--td-mork', tekst: '--td-tekst', dempet: '--td-dempet', etikett: '--td-etikett', linje: '--td-linje', flate: '--td-flate', svak: '--td-svak', skrift_overskrift: '--td-skrift-o', skrift_tekst: '--td-skrift' };
@@ -65,7 +65,7 @@ export function tilbudDokument(d, { rediger = null, etter = [] } = {}) {
         har(x.tittel) ? tx('p', x.tittel, { klasse: 'td-felt-t' }) : '', har(x.tekst) ? tx('p', x.tekst, { klasse: 'td-liten' }) : ''))) : '')],
     liste: (b) => [...overskrift(b), el('ul', { klasse: `td-liste${b.kolonner === 1 ? ' en' : ''}` },
       ...(b.punkter ?? []).filter(har).map((p) => el('li', {}, el('span', { klasse: 'td-hake', 'aria-hidden': 'true', tekst: '✓' }), tx('span', p))))],
-    brev: (b) => [har(b.hilsen) ? tx('p', b.hilsen, { klasse: 'td-hilsen' }) : '', ...avsnitt(b.avsnitt, 'td-brod'),
+    brev: (b) => [har(b.hilsen) && brevHarTekst(b) ? tx('p', b.hilsen, { klasse: 'td-hilsen' }) : '', ...avsnitt(b.avsnitt, 'td-brod'),
       b.bilde ? el('figure', { klasse: 'td-figur' }, bilde(b), har(b.bildetekst) ? tx('figcaption', b.bildetekst) : '') : ''],
     tekst: (b) => {
       const priser = (b.priser ?? []).filter((p) => har(p.pris));
@@ -101,7 +101,7 @@ export function tilbudDokument(d, { rediger = null, etter = [] } = {}) {
         har(b.tekst) ? tx('p', b.tekst, { klasse: 'td-liten l' }) : '')];
     },
     pristabell: (b) => {
-      const p = prisTabell(linjer);
+      const p = prisTabell(linjer, b);
       const H = b.hoder ?? ['Varer', 'Antall', 'Pris pr. stk', 'Rabatt', 'Sum inkl. mva'];
       const S = b.summer ?? ['Sum rabatter', 'Sum ekskl. mva', 'Mva', 'Sum total'];
       return [...overskrift(b),
@@ -132,11 +132,11 @@ export function tilbudDokument(d, { rediger = null, etter = [] } = {}) {
   for (const b of blokker) {
     const lag = LAG[b.type];
     if (!lag) continue;
-    const sek = el('section', { klasse: `td-b td-type-${b.type}${b.stil ? ` td-stil-${b.stil}` : ''}${b.strek ? ' td-skille' : ''}${b.av ? ' td-av' : ''}`, 'data-blokk': b.id, 'data-type': b.type },
+    const sek = el('section', { klasse: `td-b td-type-${b.type}${b.stil ? ` td-stil-${b.stil}` : ''}${b.strek ? ' td-skille' : ''}${b.av || tomtBrev(b) ? ' td-av' : ''}`, 'data-blokk': b.id, 'data-type': b.type },
       ...(b.stil === 'kant' ? [el('div', { klasse: 'td-kant' }, ...lag(b).flat())] : lag(b).flat()));
     if (rediger) {
       sek.prepend(el('div', { klasse: 'td-verktoy' },
-        el('span', { klasse: 'td-verktoy-navn', tekst: blokkNavn(b) + (b.av ? ' · skjult for kunden' : '') }),
+        el('span', { klasse: 'td-verktoy-navn', tekst: blokkNavn(b) + (b.av ? ' · skjult for kunden' : (tomtBrev(b) ? ' · uten tekst, vises ikke for kunden' : '')) }),
         el('button', { type: 'button', klasse: 'knapp lys liten', 'data-veksle': b.id, tekst: b.av ? 'Vis' : 'Skjul', onclick: () => rediger.veksle(b) }),
         ['topp', 'oppsummering'].includes(b.type) ? '' : el('button', { type: 'button', klasse: 'knapp lys liten', 'data-endre': b.id, tekst: 'Endre', onclick: () => rediger.endre(b) })));
     }

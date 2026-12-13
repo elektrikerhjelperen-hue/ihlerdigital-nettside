@@ -5,8 +5,8 @@ import { $, el, vis as melding, feiltekst, bekreft, debounce, ikon, erIos } from
 import { SERVER } from './config.js';
 import { S, hentKunder, lagreKunde, hentPrisliste, hentVilkar, hentKontakt, firmaKontakt, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud, medlem, visningsnavn } from './data.js';
 import { tilbudFirma } from './demo.js';
-import { kr, tolkTale, isoIdag, plussDager, tilbudDager, tilbudTekstForslag, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, prisEndringer, linjeForm } from './tilbudlogikk.js';
-import { sumTilbud, malForPakke, nyttInnhold, medBlokk, REDIGER, tilSkjema, fraSkjema, bildevalg, ukjentePlasser, plassVerdier, fyllInn, renTekst } from './tilbudmal.js';
+import { kr, tolkTale, isoIdag, plussDager, tilbudDager, tilbudTekstForslag, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, prisEndringer, linjeForm, lesPris } from './tilbudlogikk.js';
+import { sumTilbud, malForPakke, nyttInnhold, medBlokk, paLagret, REDIGER, tilSkjema, fraSkjema, bildevalg, ukjentePlasser, plassVerdier, fyllInn, renTekst } from './tilbudmal.js';
 import { blokkNavn } from './tilbuddok.js';
 import { lagreMedNett, VENT_TEKST } from './utboks.js';
 import { meldPa } from './ulagret.js';
@@ -229,6 +229,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
   const sumTekst = el('b', { id: 't-sum' });
   const justerBoks = el('div', { klasse: 'juster', id: 't-juster' });
   let visJuster = [...juster.values()].some((j) => Object.keys(j).length);
+  let justerFeil = null; // { id, tekst }: meldingen står under linja den gjelder (jobb 1655), ikke bare nederst i skjemaet
   const kroner = (o) => (Number.isInteger(o) ? String(o / 100).replace('.', ',') : '');
   const tegnJuster = () => {
     const valgte = [...(pakkeId ? [pakker.find((p) => p.id === pakkeId)] : []), ...tillegg.filter((x) => antall.get(x.id) > 0)].filter(Boolean);
@@ -238,14 +239,17 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     if (!visJuster) { justerBoks.replaceChildren(knapp); return; }
     justerBoks.replaceChildren(knapp, ...valgte.map((x) => {
       const j = juster.get(x.id) ?? {};
-      const sett = (k, verdi) => { const n = { ...(juster.get(x.id) ?? {}) }; if (verdi === undefined) delete n[k]; else n[k] = verdi; juster.set(x.id, n); oppdaterSum(); };
-      const pris = el('input', { id: `tj-pris-${x.id}`, inputmode: 'decimal', autocomplete: 'off', verdi: kroner(j.pris_ore), placeholder: kroner(x.pris_ore), 'aria-label': `Pris inkl. mva for ${x.navn}`, 'data-juster-pris': x.navn });
+      const radFeil = justerFeil?.id === x.id ? el('p', { klasse: 'feiltekst', role: 'alert', 'data-juster-feil': x.navn, tekst: justerFeil.tekst }) : '';
+      const sett = (k, verdi) => { const n = { ...(juster.get(x.id) ?? {}) }; if (verdi === undefined) delete n[k]; else n[k] = verdi; juster.set(x.id, n); if (radFeil) radFeil.hidden = true; oppdaterSum(); };
+      const pris = el('input', { id: `tj-pris-${x.id}`, inputmode: 'decimal', autocomplete: 'off', verdi: j.pris_feil ? (j.pris_tekst ?? '') : kroner(j.pris_ore), placeholder: kroner(x.pris_ore), 'aria-label': `Pris inkl. mva for ${x.navn}`, 'data-juster-pris': x.navn });
       pris.addEventListener('input', () => {
-        const t2 = pris.value.replace(/\s/g, '').replace(',', '.');
-        const o = t2 === '' ? undefined : Math.round(Number(t2) * 100);
-        pris.setCustomValidity(o === undefined || (Number.isFinite(o) && o >= 0 && o <= 10_000_000_000) ? '' : 'Sjekk prisen');
-        sett('pris_ore', Number.isFinite(o) && o >= 0 && o <= 10_000_000_000 ? o : (o === undefined ? undefined : NaN));
+        const { ore, feil: pf } = lesPris(pris.value);
+        pris.setCustomValidity(pf ? `Sjekk prisen: ${pf}` : '');
+        sett('pris_feil', pf);
+        sett('pris_tekst', pf ? pris.value : undefined); // det som ble skrevet, står igjen når skjemaet tegnes på nytt
+        sett('pris_ore', pf ? NaN : ore);
       });
+      if (j.pris_feil) pris.setCustomValidity(`Sjekk prisen: ${j.pris_feil}`);
       const rabatt = el('input', { id: `tj-rabatt-${x.id}`, inputmode: 'numeric', autocomplete: 'off', verdi: j.rabatt ? String(j.rabatt) : '', placeholder: '0', 'aria-label': `Rabatt i prosent for ${x.navn}`, 'data-juster-rabatt': x.navn });
       rabatt.addEventListener('input', () => {
         const r = rabatt.value.trim() === '' ? 0 : Number(rabatt.value.replace('%', '').trim());
@@ -261,6 +265,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
         el('div', { klasse: 'to-felt' },
           el('div', {}, el('label', { for: `tj-pris-${x.id}`, tekst: 'Pris inkl. mva (kr)' }), pris),
           el('div', {}, el('label', { for: `tj-rabatt-${x.id}`, tekst: 'Rabatt %' }), rabatt)),
+        radFeil,
         el('label', { klasse: 'avkryss', for: `tj-tilvalg-${x.id}` }, tilvalg, ' Tilvalg – kunden velger selv, ikke med i summen'));
     }));
   };
@@ -374,7 +379,17 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     const l = linjer();
     if (!l.length) throw new Error('Velg en pakke eller et tillegg.');
     const feilJ = l.find((x) => (x.egen_pris && !Number.isInteger(x.pris_ore)) || (x.rabatt !== undefined && !Number.isInteger(x.rabatt)));
-    if (feilJ) { visJuster = true; tegnJuster(); throw new Error(`Sjekk prisen og rabatten på ${v.find((x) => x.id === feilJ.vare_id)?.navn ?? 'linja'} (rabatt 0–100 %).`); }
+    if (feilJ) {
+      const navnJ = v.find((x) => x.id === feilJ.vare_id)?.navn ?? 'linja';
+      const prisFeil = juster.get(feilJ.vare_id)?.pris_feil;
+      const erPris = feilJ.egen_pris && !Number.isInteger(feilJ.pris_ore);
+      const tekst = erPris ? `Sjekk prisen på ${navnJ}: ${prisFeil ?? 'skriv prisen i kroner, bare tall'}.` : `Sjekk rabatten på ${navnJ}: skriv en hel prosent fra 0 til 100.`;
+      visJuster = true; justerFeil = { id: feilJ.vare_id, tekst }; tegnJuster(); justerFeil = null;
+      // Selgeren skal se meldingen der feilen er: feltet midt på skjermen, med meldingen under (nederst i skjemaet skjules den av knappene).
+      const felt = justerBoks.querySelector(`#${erPris ? 'tj-pris' : 'tj-rabatt'}-${CSS.escape(String(feilJ.vare_id))}`);
+      felt?.scrollIntoView({ block: 'center' }); felt?.focus({ preventScroll: true });
+      throw Object.assign(new Error(tekst), { vedFeltet: true });
+    }
     const alle = { kunde_id: valgt.id, linjer: l, notat: merknad.value.trim(), gyldig_til: gyldig.value || plussDager(isoIdag(), tilbudDager(tilbudFirma())) };
     // Malen: nytt innhold når tilbudet får en mal (eller en annen), null når det blir et enkelt tilbud. Ellers står innholdet.
     const mal = maler.find((m) => m.id === malVelger.value);
@@ -419,7 +434,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
       try {
         const lagret = await lagre();
         forhandsvis(d, lagret);
-      } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; feil.scrollIntoView({ block: 'nearest' }); } finally { knapp.disabled = false; }
+      } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; if (!e?.vedFeltet) feil.scrollIntoView({ block: 'nearest' }); } finally { knapp.disabled = false; }
     },
   },
   el('div', { klasse: 'innhold' },
@@ -508,6 +523,7 @@ function forhandsvis(d, t) {
         onclick: async (ev) => {
           const knapp = ev.currentTarget; knapp.disabled = true; feil.hidden = true;
           try {
+            if (!await nullprisOk(t)) return;
             const sendt = await sendTilbud(t);
             visSendt(sendt, d);
           } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; } finally { knapp.disabled = false; }
@@ -515,6 +531,10 @@ function forhandsvis(d, t) {
       })));
   d.scrollTop = 0;
 }
+
+/** Prisen er 0 kr (jobb 1655): spør før sending, men stopp ikke – det kan være riktig (gratis kontroll o.l.). true = send. */
+const nullprisOk = async (t) => (t?.sum_ore ?? 0) > 0
+  || bekreft('Prisen er 0 kr', 'Tilbudet står til 0 kr. Kunden får et tilbud uten pris. Vil du sende det likevel?', 'Send likevel', 'Avbryt', { fare: true });
 
 /** Navnet på den som laget tilbudet («Vår ref.person» i malen). */
 const selgerNavn = (t) => visningsnavn(medlem(t.laget_av));
@@ -537,7 +557,9 @@ function innholdLagring(t) {
       vis('Lagrer …');
       try {
         st.lagret = await lagreMedNett(() => lagreTilbud(st.lagret, { innhold: inn }), { vedVent: () => vis(VENT_TEKST, true) });
-        if (!neste) st.inn = st.lagret.innhold;
+        // Neste endring kom mens denne var på vei: bygg den på det lagrede, så en kollegas endring som ble flettet inn, står (jobb 1645).
+        if (neste) neste = paLagret(neste, inn, st.lagret.innhold);
+        st.inn = neste ?? st.lagret.innhold;
         feil = null;
         vis(neste ? 'Lagrer …' : 'Lagret');
       } catch (e) {
@@ -609,6 +631,7 @@ function forhandsvisMal(d, t, { lagring = null, rull = null } = {}) {
           const knapp = ev.currentTarget; knapp.disabled = true; feil.hidden = true;
           try {
             const rad = await lg.ferdig(); // ingenting sendes før alt er lagret
+            if (!await nullprisOk(rad)) return;
             const sendt = await sendTilbud(rad);
             lg.avmeld();
             visSendt(sendt, d);

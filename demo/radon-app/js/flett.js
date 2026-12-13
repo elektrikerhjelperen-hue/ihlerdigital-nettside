@@ -107,6 +107,22 @@ export function beggeTekster(grunnlag, min, deres) {
 }
 
 /**
+ * To lange tekster i spørsmålet «endret mens du skrev» (jobb 1655): begge kuttes fra samme sted, rett før der de begynner å bli
+ * ulike, så forskjellen synes. Høyst `maks` tegn hver; «…» der noe er tatt bort. Gir [a, b].
+ */
+export function utdragForskjell(a, b, maks = 300) {
+  const x = String(a ?? ''); const y = String(b ?? '');
+  if (x.length <= maks && y.length <= maks) return [x, y];
+  let i = 0;
+  while (i < x.length && i < y.length && x[i] === y[i]) i++;
+  // Litt av det felles foran (en tredjedel), fra starten av et ord.
+  let start = Math.max(0, i - Math.floor(maks / 3));
+  if (start > 0) { const ord = x.lastIndexOf(' ', start); start = ord > 0 && i - ord <= maks / 2 ? ord + 1 : start; }
+  const kutt = (t) => `${start > 0 ? '…' : ''}${t.slice(start, start + maks - 2)}${t.length > start + maks - 2 ? '…' : ''}`;
+  return [kutt(x), kutt(y)];
+}
+
+/**
  * Lister med id, flettet per element. nokkel(x) = id, form(x) = det som sammenlignes/sendes (f.eks. { vare_id, antall }).
  * Gir { verdi, konflikter: [{ id, min, deres }] }; i `verdi` står vårt element der det er konflikt (til brukeren har valgt).
  * Ingenting forsvinner uten spørsmål: slettet av én og endret av den andre → det endrede beholdes.
