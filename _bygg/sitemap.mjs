@@ -27,7 +27,8 @@ const sider = finn(ROT)
     const rel = path.relative(ROT, path.dirname(f));
     const url = BASE + '/' + (rel ? rel.split(path.sep).join('/') + '/' : '');
     const g = spawnSync('git', ['log', '-1', '--format=%cs', '--', path.relative(ROT, f)], { cwd: ROT, encoding: 'utf8' });
-    return { url, lastmod: (g.stdout || '').trim() || idag };
+    const endret = spawnSync('git', ['status', '--porcelain', '--', path.relative(ROT, f)], { cwd: ROT, encoding: 'utf8' }).stdout.trim();
+    return { url, lastmod: endret ? idag : (g.stdout || '').trim() || idag };
   })
   .sort((a, b) => a.url.length - b.url.length || a.url.localeCompare(b.url));
 
