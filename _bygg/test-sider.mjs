@@ -13,7 +13,9 @@ for (const k of kand) { try { ({ chromium } = createRequire(k + '/node_modules/'
 if (!chromium) throw new Error('Fant ikke playwright-core. Sett PLAYWRIGHT_DIR.');
 
 const ut = process.argv[2];
-const SIDER = Object.keys(JSON.parse(fs.readFileSync(new URL('./lenker-grunnlinje.json', import.meta.url), 'utf8')).sider).concat('/prov/');
+const SIDER = Object.keys(JSON.parse(fs.readFileSync(new URL('./lenker-grunnlinje.json', import.meta.url), 'utf8')).sider).concat('/prov/')
+  // Fagsidene (jobb 1667): alle i _bygg/fag/*.mjs
+  .concat(fs.readdirSync(new URL('./fag/', import.meta.url)).filter((f) => f.endsWith('.mjs')).map((f) => fs.readFileSync(new URL('./fag/' + f, import.meta.url), 'utf8').match(/sti:\s*'([^']+)'/)[1]).map((x) => `/${x}/`));
 const BREDDER = [320, 390, 768, 1024, 1440];
 const BILDER = { '/': 'forside', '/elektrikerhjelpen/': 'elektrikerhjelpen', '/prosjektmappa/': 'prosjektmappa', '/apper/': 'alle-apper', '/404.html': '404' };
 

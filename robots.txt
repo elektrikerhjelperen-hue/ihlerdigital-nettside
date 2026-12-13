@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /_bygg/
+Disallow: /_skisser/
+
+Sitemap: https://ihlerdigital.no/sitemap.xml

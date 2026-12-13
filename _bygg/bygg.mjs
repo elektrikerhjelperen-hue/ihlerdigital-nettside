@@ -22,6 +22,16 @@ const post = (emne) => `mailto:${firma.epost}?subject=${encodeURIComponent(emne)
 // Sider som bare har personvern (ingen egen appside i data.mjs).
 const BARE_PERSONVERN = [{ slug: 'matplanlegger', navn: 'Matplanlegger', nr: '801' }];
 
+// Fagsider (SEO, jobb 1667): én fil per side i _bygg/fag/<navn>.mjs. Se _bygg/fag/LES-MEG.md.
+const FAG_MAPPE = path.join(ROT, '_bygg/fag');
+const fagsider = [];
+for (const f of fs.existsSync(FAG_MAPPE) ? fs.readdirSync(FAG_MAPPE).filter((x) => x.endsWith('.mjs')).sort() : []) {
+  const s = (await import(path.join(FAG_MAPPE, f))).default;
+  for (const k of ['sti', 'kort', 'tittel', 'beskrivelse', 'h1', 'oppdatert', 'ingress', 'kropp', 'app']) if (!s[k]) throw new Error(`_bygg/fag/${f}: mangler «${k}»`);
+  if (!['elektrikerhjelpen', 'firmaverktoy'].includes(s.app)) throw new Error(`_bygg/fag/${f}: app må være elektrikerhjelpen eller firmaverktoy`);
+  fagsider.push(s);
+}
+
 // ---- Felles deler ----------------------------------------------------------
 const HODE = (o) => `<!doctype html>
 <html lang="nb">
@@ -118,7 +128,9 @@ const stotteSeksjon = (ap) => {
   const st = stotte(ap);
   return `<section class="innrykk stotte" id="stotte" aria-labelledby="h-st"><h2 class="mellom" id="h-st">${akse('C')}Støtte</h2><div class="tekst"${st.attr}>${st.kropp || `<p>Spørsmål eller ønsker? Send e-post til <a href="mailto:${firma.epost}">${firma.epost}</a>.</p>`}</div></section>`;
 };
-const underlenker = (ap) => `<section class="innrykk underlenker"><nav aria-label="${ap.navn}">${harPersonvern(ap.slug) ? `<a href="/${ap.slug}/personvern/">Personvern</a>` : ''}${ap.store ? `<a href="${ap.store}">App Store</a>` : ''}${ap.play ? `<a href="${ap.play}">Google Play</a>` : ''}<a href="/">Ihler Digital</a></nav></section>`;
+const fagFor = (slug) => fagsider.filter((s) => s.app === slug);
+const faglenker = (slug) => fagFor(slug).length ? `<section class="innrykk underlenker fagliste"><h2 class="mellom">Fagsider</h2><nav aria-label="Fagsider">${fagFor(slug).map((s) => `<a href="/${s.sti}/">${s.kort}</a>`).join('')}</nav></section>\n` : '';
+const underlenker = (ap) => faglenker(ap.slug) + `<section class="innrykk underlenker"><nav aria-label="${ap.navn}">${harPersonvern(ap.slug) ? `<a href="/${ap.slug}/personvern/">Personvern</a>` : ''}${ap.store ? `<a href="${ap.store}">App Store</a>` : ''}${ap.play ? `<a href="${ap.play}">Google Play</a>` : ''}<a href="/">Ihler Digital</a></nav></section>`;
 const sti = (ap) => `<p class="sti mono"><a href="/">Ihler Digital</a> / ${ap.slug === 'elektrikerhjelpen' || ap.kommer ? '' : '<a href="/apper/">Alle apper</a> / '}${ap.navn}</p>`;
 
 function appside(ap) {
@@ -206,6 +218,45 @@ skriv('404.html', HODE({ tittel: 'Fant ikke siden – Ihler Digital', beskrivels
 </section></div></main>
 ` + FOT('ID-404'));
 console.log('Bygget', apper.length + BARE_PERSONVERN.length, 'apper');
+
+// ---- Fagsider -------------------------------------------------------------------
+const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
+const datoTekst = (d) => { const [y, m, dag] = d.split('-').map(Number); return `${dag}. ${MND[m - 1]} ${y}`; };
+const jsonLd = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
+function fagside(s) {
+  const url = `https://ihlerdigital.no/${s.sti}/`;
+  const eh = s.app === 'elektrikerhjelpen';
+  const forelder = eh ? { navn: 'Elektrikerhjelpen', url: '/elektrikerhjelpen/' } : { navn: 'Firmaverktøy', url: '/prov/' };
+  const ld = jsonLd({ '@context': 'https://schema.org', '@graph': [
+    { '@type': 'Article', headline: s.h1, description: s.beskrivelse, inLanguage: 'nb', dateModified: s.oppdatert, datePublished: s.publisert || s.oppdatert, mainEntityOfPage: url,
+      author: { '@type': 'Organization', name: 'Ihler Digital', url: 'https://ihlerdigital.no/' }, publisher: { '@type': 'Organization', name: 'Ihler Digital', url: 'https://ihlerdigital.no/' } },
+    { '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Ihler Digital', item: 'https://ihlerdigital.no/' },
+      { '@type': 'ListItem', position: 2, name: forelder.navn, item: 'https://ihlerdigital.no' + forelder.url },
+      { '@type': 'ListItem', position: 3, name: s.kort, item: url }] }] });
+  const slutt = eh
+    ? `<section class="innrykk avsender" aria-labelledby="h-app"><h2 class="mellom" id="h-app">${s.appTittel || 'Regn det ut i Elektrikerhjelpen'}</h2><p>${s.appTekst || 'Elektrikerhjelpen har kalkulatorene og oppslagene på telefonen, også uten nett.'}</p><p class="handling"><a class="knapp" href="${EH.store}">Hent i App Store</a><a class="knapp" href="${EH.play}">Hent på Google Play</a><a class="les" href="/elektrikerhjelpen/">Om appen<span aria-hidden="true"> →</span></a></p></section>`
+    : `<section class="innrykk avsender" aria-labelledby="h-app"><h2 class="mellom" id="h-app">${s.appTittel || 'Prøv verktøyet'}</h2><p>${s.appTekst || 'Vi lager kalender, tilbud og sjekklister tilpasset firmaet ditt.'}</p><p class="handling"><a class="knapp" href="/prov/">Prøv verktøyet</a><a class="les" href="${DEMO}">Be om demo<span aria-hidden="true"> →</span></a></p></section>`;
+  const andre = fagsider.filter((x) => x !== s && x.app === s.app);
+  return HODE({ tittel: s.tittel, beskrivelse: s.beskrivelse, klasse: 'dok fagside', ekstra: `<link rel="canonical" href="${url}">\n${ld}` }).replace('<meta property="og:type" content="website">', '<meta property="og:type" content="article">') + `<main id="innhold"><div class="ark"><div class="innrykk dok-hode">
+<p class="sti mono"><a href="/">Ihler Digital</a> / <a href="${forelder.url}">${forelder.navn}</a> / ${s.kort}</p>
+</div>
+<article class="innrykk tekst">
+<h1>${s.h1}</h1>
+<p class="meta">Oppdatert ${datoTekst(s.oppdatert)}</p>
+<p class="ingress">${s.ingress}</p>
+${s.kropp.trim()}
+</article>
+${slutt}
+${andre.length ? `<section class="innrykk underlenker"><nav aria-label="Flere fagsider">${andre.map((x) => `<a href="/${x.sti}/">${x.kort}</a>`).join('')}</nav></section>` : ''}
+</div></main>
+` + FOT();
+}
+for (const s of fagsider) skriv(`${s.sti}/index.html`, fagside(s));
+if (fagsider.length) console.log('Bygget', fagsider.length, 'fagsider');
+
+// ---- sitemap.xml og robots.txt (etter at alle sider er skrevet) ----
+spawnSync(process.execPath, [path.join(ROT, '_bygg/sitemap.mjs')], { stdio: 'inherit' });
 
 // ---- Git-vakt: ingenting fra NEK 400 / Montørhåndboka på nettsiden (sjekkes også av pre-push) ----
 const vakt = path.join(os.homedir(), 'Morgenbrief/git-vakt/sjekk.sh');
