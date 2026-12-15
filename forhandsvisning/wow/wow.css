@@ -37,10 +37,10 @@ html:root .f .wow-steg p:not(.wow-tid){margin:8px 0 0;color:var(--vent2);max-wid
 .wow-tlf .wow-stabel{border-radius:24px;overflow:hidden}
 
 /* Smal skjerm: én skjerm om gangen, den andre glir ut. PC-bildet vises som et utsnitt, så teksten kan leses. */
-.wow-pc{left:0;right:0;top:0;opacity:calc(1 - var(--f));transform:translate3d(calc(var(--f) * -18%),0,0)}
+.wow-pc{left:0;right:0;top:0;opacity:clamp(0,calc(1 - 2.2 * var(--f)),1);transform:translate3d(calc(var(--f) * -18%),0,0)}
 .wow-pc .wow-skjerm{width:100%;height:min(100% - 34px,112vw)}
 .wow-pc .wow-stabel{height:100%;aspect-ratio:1280/800}
-.wow-tlf{top:0;bottom:0;left:50%;opacity:var(--f);transform:translate3d(calc(-50% + (1 - var(--f)) * 22%),0,0)}
+.wow-tlf{top:0;bottom:0;left:50%;opacity:clamp(0,calc(2.2 * var(--f) - 1.2),1);transform:translate3d(calc(-50% + (1 - var(--f)) * 22%),0,0)}
 .wow-tlf .wow-skjerm{height:calc(100% - 34px);aspect-ratio:390/844;box-sizing:border-box}
 .wow-tlf .wow-stabel{width:100%;height:100%}
 .wow-pc{bottom:0}
@@ -48,7 +48,7 @@ html:root .f .wow-steg p:not(.wow-tid){margin:8px 0 0;color:var(--vent2);max-wid
 @media (min-width:900px){
   .wow-paa .wow-scene{grid-template-rows:none;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:48px;align-items:center;padding:24px 0}
   .wow-brett{height:min(100%,760px);perspective:1800px}
-  .wow-pc{left:0;right:auto;top:50%;bottom:auto;width:84%;opacity:calc(1 - var(--f) * .62);transform-origin:0 50%;
+  .wow-pc{left:0;right:auto;top:50%;bottom:auto;width:84%;opacity:calc(1 - var(--f) * .8);transform-origin:0 50%;
     transform:translate3d(0,-50%,0) rotateY(calc(var(--f) * 10deg)) scale(calc(1 - var(--f) * .1))}
   .wow-pc .wow-skjerm{width:100%;height:auto;aspect-ratio:1280/800}
   .wow-pc .wow-stabel{width:100%;height:100%;aspect-ratio:auto}
@@ -58,10 +58,11 @@ html:root .f .wow-steg p:not(.wow-tid){margin:8px 0 0;color:var(--vent2);max-wid
   html:root .f .wow-paa .wow-steg h3{font-size:clamp(1.625rem,2.4vw,2.125rem);line-height:1.15}
   html:root .f .wow-paa .wow-steg p:not(.wow-tid){font-size:1.125rem;margin-top:14px}
   .wow-paa .wow-tid{font-size:.9375rem}
+  .wow-pc .wow-merke{opacity:calc(1 - var(--f))}.wow-tlf .wow-merke{opacity:var(--f)}
 }
 @media (max-width:899px){
-  .wow-paa .wow-steg{min-height:8.6rem}
+  .wow-paa .wow-steg{min-height:7.2rem}
   html:root .f .wow-paa .wow-steg h3{font-size:1.3125rem}
   html:root .f .wow-paa .wow-steg p:not(.wow-tid){font-size:.9375rem;line-height:1.45;margin-top:6px}
 }
-@media (max-width:639px){.wow-paa .wow-scene{padding-bottom:84px}}
+.wow-fast .telefonlinje.synlig{transform:translateY(110%)}

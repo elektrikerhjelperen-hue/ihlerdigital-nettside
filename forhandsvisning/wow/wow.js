@@ -8,13 +8,15 @@
   // Hvert steg: hvilken skjerm som er i front, og bildene i rekkefølge.
   // v = utsnitt på PC [midt-x, midt-y, forstørrelse], m = utsnitt på smal skjerm. r = ring rundt det som er nytt [x, y, b, h] i bildets egne mål.
   const STEG = [
-    { enhet: 'pc', bilder: [{ f: 'pc-1', v: [.4, .55, 1.1], m: [.28, .55, 1] }, { f: 'pc-2', v: [.5, .5, 1.3], m: [.5, .5, 1.1] }, { f: 'pc-3', v: [.37, .86, 1.8], m: [.37, .86, 1.45], r: [361, 672, 216, 55] }] },
-    { enhet: 'tlf', bilder: [{ f: 'tlf-1' }, { f: 'tlf-2', r: [14, 241, 362, 274] }] },
-    { enhet: 'tlf', bilder: [{ f: 'tlf-3' }, { f: 'tlf-4', r: [33, 499, 108, 106] }, { f: 'tlf-5' }] },
-    { enhet: 'tlf', bilder: [{ f: 'bil-1' }, { f: 'bil-2' }, { f: 'bil-3' }, { f: 'bil-4' }] },
-    { enhet: 'tlf', merke: 'Kundens telefon', bilder: [{ f: 'kunde-1', r: [16, 149, 358, 60] }, { f: 'kunde-2' }] },
-    { enhet: 'pc', merke: 'Kundens telefon', bilder: [{ f: 'pc-4', v: [.5, .4, 1], m: [.22, .36, 1.25], r: [18, 291, 1244, 76] }, { f: 'pc-5', v: [.4, .3, 1.3], m: [.22, .24, 1.25], r: [18, 261, 1244, 66] }] },
+    { enhet: 'pc', bilder: [{ f: 'pc-1', v: [.4, .72, 1.3], m: [.19, .67, 1.5], r: [618, 267, 120, 48] }, { f: 'pc-2', v: [.5, .5, 1.3], m: [.5, .5, 1.1] }, { f: 'pc-3', v: [.3, .86, 1.7], m: [.23, .86, 1.2], r: [361, 672, 216, 55] }] },
+    { enhet: 'tlf', bilder: [{ f: 'tlf-2', r: [14, 241, 362, 274] }] },
+    { enhet: 'tlf', bilder: [{ f: 'tlf-3' }, { f: 'tlf-4', r: [33, 499, 108, 106] }] },
+    { enhet: 'tlf', bilder: [{ f: 'bil-2' }, { f: 'bil-3' }, { f: 'bil-4' }, { f: 'bil-5' }] },
+    { enhet: 'tlf', merke: 'Kundens telefon', bilder: [{ f: 'kunde-1', r: [16, 149, 358, 60] }, { f: 'kunde-2', r: [16, 137, 358, 122] }] },
+    { enhet: 'pc', merke: 'Kundens telefon', bilder: [{ f: 'pc-5', v: [.3, .3, 1.3], m: [.1, .24, 1.25], r: [18, 261, 1244, 66] }] },
   ];
+  // Det telefonen viser før jobben er lagt inn (montørens dag slik den var).
+  const FOR = { tlf: 'tlf-1' };
   const MAAL = { pc: [1280, 800], tlf: [390, 844] };
   const N = STEG.length;
 
@@ -38,6 +40,11 @@
   const G = VEKT.reduce((a, v) => (a.push(a.at(-1) + v * U), a), [0]);
   const TONE = 0.1 * U;
   rot.style.setProperty('--wow-n', SUM.toFixed(2));
+  for (const [navn, f] of Object.entries(FOR)) {
+    const e = enheter[navn], img = el('img', 'paa', e.stabel);
+    img.alt = ''; img.decoding = 'async'; img.dataset.src = B + f + '.webp'; [img.width, img.height] = MAAL[navn];
+    e.bilder.push({ img, ring: null, start: 0, slutt: 0, steg: 0, forst: true, v: [.5, .5, 1], m: [.5, .5, 1], paa: true });
+  }
   STEG.forEach((s, i) => {
     const e = enheter[s.enhet], n = s.bilder.length;
     s.bilder.forEach((b, j) => {
@@ -51,7 +58,7 @@
         ring.style.cssText = `left:${x / bw * 100}%;top:${y / bh * 100}%;width:${w / bw * 100}%;height:${h / bh * 100}%`;
       }
       const naar = (k) => G[i] + U * VEKT[i] * k / n;
-      const start = naar(j), slutt = j + 1 < n ? naar(j + 1) : G[i + 1];
+      const start = naar(j), slutt = j + 1 < n ? naar(j + 1) : i + 1 < N ? G[i + 1] : 2;
       e.bilder.push({ img, ring, start, slutt, steg: i, forst: e.bilder.length === 0, v: b.v || [.5, .5, 1], m: b.m || b.v || [.5, .5, 1] });
     });
   });
@@ -66,7 +73,7 @@
   };
   const klem = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
   const myk = (t) => t * t * (3 - 2 * t);
-  let aktiv = -1, ventet = false, sistF = -1;
+  let aktiv = -1, ventet = false, sistF = -1, varFast = false;
 
   function tegn() {
     ventet = false;
@@ -76,12 +83,16 @@
     // Hvilken skjerm som er i front: glir over i starten av hvert steg.
     const mal = (k) => STEG[k].enhet === 'tlf' ? 1 : 0;
     const fra = i > 0 ? mal(i - 1) : mal(0);
-    const f = fra + (mal(i) - fra) * myk(klem((p - G[i]) / (.3 * U)));
+    const f = fra + (mal(i) - fra) * myk(klem((p - G[i]) / (.22 * U)));
     if (Math.abs(f - sistF) > 0.002) { brett.style.setProperty('--f', f.toFixed(3)); sistF = f; }
+    // Knappen nederst på telefon viker mens scenen står fast, så skjermbildet får plassen.
+    const fast = p > 0 && p < 1;
+    if (fast !== varFast) { document.documentElement.classList.toggle('wow-fast', fast); varFast = fast; }
     if (i !== aktiv) {
       aktiv = i;
       tekster.forEach((li, k) => { li.classList.toggle('paa', k === i); li.classList.toggle('for', k < i); });
-      enheter.tlf.lapp.textContent = STEG[i].merke || 'Montørens telefon';
+      const merke = STEG[i].merke || 'Montørens telefon';
+      setTimeout(() => { if (aktiv === i) enheter.tlf.lapp.textContent = merke; }, 250);
     }
     for (const e of Object.values(enheter)) {
       let vx = 0, vy = 0, vs = 0, satt = false;

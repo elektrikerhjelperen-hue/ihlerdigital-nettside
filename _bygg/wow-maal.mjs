@@ -36,9 +36,9 @@ for (const sti of stier) for (const [form, w, h, treg] of [['telefon', 390, 844,
       // Rull jevnt gjennom hele delen og mål tiden mellom bildene nettleseren tegner.
       rull = await s.evaluate(async () => {
         const b = document.querySelector('.wow-bane'), fra = b.getBoundingClientRect().top + scrollY - 200, til = fra + b.offsetHeight + 200;
-        scrollTo(0, fra); await new Promise((r) => setTimeout(r, 1200));
+        scrollTo({ top: fra, behavior: 'instant' }); await new Promise((r) => setTimeout(r, 1200));
         const tider = []; let sist = performance.now(); const t0 = sist, varighet = 9000;
-        await new Promise((ferdig) => { const steg = (naa) => { tider.push(naa - sist); sist = naa; const p = (naa - t0) / varighet; scrollTo(0, fra + (til - fra) * Math.min(1, p)); p < 1 ? requestAnimationFrame(steg) : ferdig(); }; requestAnimationFrame(steg); });
+        await new Promise((ferdig) => { const steg = (naa) => { tider.push(naa - sist); sist = naa; const p = (naa - t0) / varighet; scrollTo({ top: fra + (til - fra) * Math.min(1, p), behavior: 'instant' }); p < 1 ? requestAnimationFrame(steg) : ferdig(); }; requestAnimationFrame(steg); });
         tider.shift(); tider.sort((a, c) => a - c);
         const snitt = tider.reduce((a, c) => a + c, 0) / tider.length;
         return { bilder: tider.length, fps: +(1000 / snitt).toFixed(1), p95ms: +tider[Math.floor(tider.length * .95)].toFixed(1), verstMs: +tider.at(-1).toFixed(1), over33ms: tider.filter((x) => x > 33.4).length };

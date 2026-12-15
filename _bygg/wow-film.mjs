@@ -26,7 +26,7 @@ for (const [navn, w, h] of [['pc', 1440, 900], ['telefon', 390, 844]]) {
   let s = await kx.newPage();
   await s.goto(base + sti, { waitUntil: 'networkidle' }); await s.evaluate(() => document.fonts.ready);
   for (const p of PUNKTER) {
-    await s.evaluate(([f, p]) => { const [a, l] = (0, eval)('(' + f + ')')(); scrollTo(0, a + l * p); }, [lengde.toString(), p]);
+    await s.evaluate(([f, p]) => { const [a, l] = (0, eval)('(' + f + ')')(); scrollTo({ top: a + l * p, behavior: 'instant' }); }, [lengde.toString(), p]);
     await s.waitForTimeout(p === 0 ? 1500 : 1100);
     await s.screenshot({ path: `${ut}/${navn}${mork ? '-mork' : ''}-${String(Math.round(p * 100)).padStart(3, '0')}.png` });
   }
@@ -39,7 +39,7 @@ for (const [navn, w, h] of [['pc', 1440, 900], ['telefon', 390, 844]]) {
     await s.waitForTimeout(1800);
     await s.evaluate(async ([f]) => {
       const [a, l] = (0, eval)('(' + f + ')')();
-      const rull = (fra, til, ms) => new Promise((ferdig) => { const t0 = performance.now(); const steg = (naa) => { const p = Math.min(1, (naa - t0) / ms); scrollTo(0, fra + (til - fra) * p); p < 1 ? requestAnimationFrame(steg) : ferdig(); }; requestAnimationFrame(steg); });
+      const rull = (fra, til, ms) => new Promise((ferdig) => { const t0 = performance.now(); const steg = (naa) => { const p = Math.min(1, (naa - t0) / ms); scrollTo({ top: fra + (til - fra) * p, behavior: 'instant' }); p < 1 ? requestAnimationFrame(steg) : ferdig(); }; requestAnimationFrame(steg); });
       await rull(0, a, 2200); await new Promise((r) => setTimeout(r, 700));
       await rull(a, a + l, 30000); await new Promise((r) => setTimeout(r, 900));
       await rull(a + l, a + l + innerHeight * .9, 1500);
