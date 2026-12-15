@@ -54,11 +54,11 @@ export async function meldAvvikDialog({ kunde = null, kundeNavn = '', avtale = n
   let svar;
   const ferdig = new Promise((r) => { svar = r; });
 
-  const tekst = el('textarea', { id: 'avvik-tekst', rows: 5, maxlength: 2000, required: true, 'aria-label': 'Hva skjedde?', placeholder: 'Hva skjedde? Hvor? Skrev du noe galt, skriv bare videre.', enterkeyhint: 'enter' });
+  const tekst = el('textarea', { id: 'avvik-tekst', rows: 5, maxlength: 2000, required: true, 'aria-label': 'Hva skjedde?', placeholder: 'Hva skjedde? Hvor?', enterkeyhint: 'enter' });
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
   const venter = el('p', { klasse: 'sjekktale', role: 'status', id: 'avvik-venter', hidden: true, tekst: VENT_TEKST });
   const avbrytNett = new AbortController();
-  const send = el('button', { type: 'submit', klasse: 'knapp gul', id: 'avvik-send' }, ikon('send'), 'Send');
+  const send = el('button', { type: 'submit', klasse: 'knapp gul', id: 'avvik-send' }, ikon('send'), 'Send til leder');
   const mik = SR ? el('button', { type: 'button', klasse: 'knapp lys mik', id: 'avvik-mik', 'aria-label': 'Snakk inn' }, ikon('mikrofon'), el('span', { tekst: 'Snakk' })) : '';
   const settMik = (pa) => { if (!mik) return; mik.classList.toggle('lytter', pa); mik.querySelector('span').textContent = pa ? 'Ferdig – trykk her' : 'Snakk'; };
   if (mik) {
@@ -147,7 +147,7 @@ export async function meldAvvikDialog({ kunde = null, kundeNavn = '', avtale = n
       feil, venter,
       el('div', { klasse: 'avvik-valg' }, bildeKnapp, bildeInput, kundeValg),
       forhand,
-      el('button', { type: 'button', klasse: 'knapp lys', id: 'avvik-mine', tekst: alleAvvik() ? 'Alle avvik' : 'Mine avvik', onclick: () => { lukk(false); location.hash = 'avvik'; } })));
+      el('button', { type: 'button', klasse: 'knapp lys', id: 'avvik-mine', tekst: 'Se avvikene', onclick: () => { lukk(false); location.hash = 'avvik'; } })));
   skjema.vaktUlagret = () => tekst.value.trim() !== '' || skjema.dataset.ulagret === '1'; // også snakket inn (jobb 1405)
   d.replaceChildren(skjema);
   d.addEventListener('cancel', (e) => { e.preventDefault(); lukk(forsok.meldt); }, { once: true });

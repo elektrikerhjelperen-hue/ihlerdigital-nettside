@@ -113,9 +113,11 @@ function prislisteDialog() {
         el('h2', { tekst: 'Prisliste' }),
         el('h3', { klasse: 'liten muted', tekst: 'Pakker (fast pris inkl. mva)' }),
         el('div', { klasse: 'liste' }, ...v.filter((x) => x.slag === 'pakke').map(rad)),
+        v.some((x) => x.slag === 'pakke') ? '' : el('p', { klasse: 'muted liten', id: 'pakker-tom', tekst: 'Pakker er det kunden velger mellom, for eksempel en fast jobb til fast pris. Legg inn minst én pakke for å lage tilbud.' }),
         el('button', { type: 'button', klasse: 'knapp lys', tekst: '+ Ny pakke', onclick: () => vareDialog({ slag: 'pakke' }) }),
         el('h3', { klasse: 'liten muted', tekst: 'Tillegg' }),
         el('div', { klasse: 'liste' }, ...v.filter((x) => x.slag === 'tillegg').map(rad)),
+        v.some((x) => x.slag === 'tillegg') ? '' : el('p', { klasse: 'muted liten', id: 'tillegg-tom', tekst: 'Tillegg legges oppå en pakke, for eksempel ekstra punkt eller timer.' }),
         el('button', { type: 'button', klasse: 'knapp lys', tekst: '+ Nytt tillegg', onclick: () => vareDialog({ slag: 'tillegg' }) }),
         el('h3', { klasse: 'liten muted', tekst: 'Vilkår på tilbudet' }),
         el('button', { type: 'button', klasse: 'knapp lys', id: 'vilkar-knapp', tekst: 'Vilkår …', onclick: () => vilkarDialog() }),
@@ -142,7 +144,7 @@ function prislisteDialog() {
         el('p', { klasse: 'muted', tekst: 'Vises under linjene på kundesiden og i PDF-en når tilbudet sendes, og kunden må krysse av «Jeg har lest vilkårene» før «Godta». La feltet stå tomt hvis tilbudene ikke skal ha vilkår. Tilbud som allerede er sendt, endres ikke.' }),
         felt, teller, feil),
       el('div', { klasse: 'knapper' },
-        el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Tilbake', onclick: tegnListe }),
+        el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Avbryt', onclick: tegnListe }),
         el('button', { type: 'submit', klasse: 'knapp gul', id: 'vilkar-lagre', tekst: 'Lagre' }))));
     try { felt.value = (await hentVilkar()) ?? ''; felt.disabled = false; oppdaterTeller(); felt.focus(); } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; }
   };
@@ -174,7 +176,7 @@ function prislisteDialog() {
         ...rad('adresse', 'Adresse', { maxlength: 200, autocomplete: 'street-address', enterkeyhint: 'done' }),
         feil),
       el('div', { klasse: 'knapper' },
-        el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Tilbake', onclick: tegnListe }),
+        el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Avbryt', onclick: tegnListe }),
         lagre)));
     try {
       const k = await hentKontakt();
@@ -211,10 +213,10 @@ function prislisteDialog() {
       ...f('v-beskrivelse', 'Beskrivelse', { maxlength: 400, verdi: x.beskrivelse ?? '', autocomplete: 'off' }),
       ...f('v-pris', 'Pris inkl. mva (kr)', { inputmode: 'decimal', verdi: x.pris_ore != null ? String(x.pris_ore / 100).replace('.', ',') : '', autocomplete: 'off' }),
       x.slag === 'pakke' ? el('div', { klasse: 'to-felt' },
-        el('div', {}, el('label', { for: 'v-type', tekst: 'Jobb i kalenderen' }),
+        el('div', {}, el('label', { for: 'v-type', tekst: 'Type jobb ved godtatt tilbud' }),
           el('select', { id: 'v-type' }, ...TYPE_REKKE.map((t) => el('option', { value: t, tekst: TYPER[t].navn, selected: (x.avtale_type ?? arbeidsType()) === t })))),
         el('div', {}, ...f('v-varighet', 'Minutter', { inputmode: 'numeric', verdi: String(x.varighet_min ?? 240) }))) : '',
-      ...f('v-stikkord', 'Ord som kjennes igjen i tale', { maxlength: 200, verdi: x.stikkord ?? '', autocomplete: 'off' }),
+      ...f('v-stikkord', 'Stikkord for taleinnlegging', { maxlength: 200, verdi: x.stikkord ?? '', autocomplete: 'off' }),
       feil,
       ny ? '' : el('button', {
         type: 'button', klasse: 'lenke fare-lenke', tekst: 'Slett fra prislisten',
@@ -224,7 +226,7 @@ function prislisteDialog() {
         },
       })),
     el('div', { klasse: 'knapper' },
-      el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Tilbake', onclick: tegnListe }),
+      el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Avbryt', onclick: tegnListe }),
       el('button', { type: 'submit', klasse: 'knapp gul', tekst: 'Lagre' })));
     d.replaceChildren(skjema);
   };

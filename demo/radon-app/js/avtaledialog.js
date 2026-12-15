@@ -1,7 +1,7 @@
 // Dialogen for ny avtale / endre avtale (kunde, type, dag, tid, varighet, montør, notat) med varsel om dobbeltbooking.
 import { $, el, vis, feiltekst, bekreft, erIos, erMac, erAndroid, debounce, ikon, gjor } from './ui.js';
 import { standardType, arbeidsType, typeIkon, utforerSmaa } from './typer.js';
-import { TYPER, TYPE_REKKE, isoDag, fraIsoDag, klokke, tilMin, vedMin, minutter, tidsrom, finnKonflikt, varighetTekst, kartLenke, fullAdresse, dagStart, pluss, datoKort, forslagForTilbud } from './tid.js';
+import { TYPER, TYPE_REKKE, isoDag, fraIsoDag, klokke, tilMin, vedMin, minutter, tidsrom, finnKonflikt, varighetTekst, kartLenke, fullAdresse, dagStart, pluss, datoKort, forslagForTilbud, nesteHeleTime } from './tid.js';
 import { ferdigKnappTrykket, apneSjekkliste, slagForAvtale, ferdigTekst } from './sjekkliste.js';
 import { bildeBoks, kanTaBilde } from './bilder.js';
 import { SLAG } from './sjekklogikk.js';
@@ -196,6 +196,7 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
     if (avtale) {
       slagForAvtale(avtale).then((slag) => {
         if (!slag || !dokumentasjon.isConnected) return;
+        if (!avtale.ferdig_tid && ferdigTekst(avtale) !== 'Ferdig') return; // «Ferdig – sjekkliste» åpner kontrollen (jobb 1692)
         dokumentasjon.prepend(el('button', {
           type: 'button', klasse: 'knapp lys', 'data-sjekk': avtale.id,
           onclick: async () => { const r = await apneSjekkliste(avtale, slag); if (r?.ferdig && slag === 'sluttkontroll') { resultat = { ferdig: avtale }; d.close(); } },
@@ -294,12 +295,6 @@ export function apneAvtale({ avtale = null, forslag = {} } = {}) {
     sjekkKonflikt();
     if (!avtale && !kunde) setTimeout(() => d.querySelector('#a-kunde')?.focus(), 30);
   });
-}
-
-function nesteHeleTime() {
-  const n = new Date();
-  const m = Math.min(minutter(n) + 60 - (minutter(n) % 60), 20 * 60);
-  return vedMin(dagStart(n), Math.max(m, 7 * 60));
 }
 
 /**

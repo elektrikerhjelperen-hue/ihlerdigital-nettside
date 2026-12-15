@@ -15,6 +15,7 @@ import { claudeDialog, visForesporsel, claudePa, antallVenter, vedEndring as cla
 import { S, hentMaler, hentRegnskap, hentOppsett, hentMedlemmer, lagFirma, kanSe, kanSkrive, kanTilbud, erLeder, erMontor, visningsnavn, medlem, settKonfliktVelger, rolleNavn } from './data.js';
 import { $, el, ikon, vis, feiltekst, gjor, bekreft, velgKonflikt } from './ui.js';
 import { oppdaterGodtatt, tegnGodtatt, nullstillGodtatt } from './godtatt.js';
+import { oppdaterPaaminnelser, tegnPaaminnelser, nullstillPaaminnelser, paaminnelserDialog } from './paaminnelser.js';
 import { oppdaterHenvendelser, tegnHenvendelser, nullstillHenvendelser, henvendelserDialog } from './henvendelser.js';
 import * as kalender from './kalender.js';
 import * as kunder from './kunder.js';
@@ -232,7 +233,7 @@ function tomTilstand({ behold = false } = {}) {
   for (const v of Object.values(VISNINGER)) v.modul.nullstill?.();
   demo.glem(); // startpakke-demoen og forhåndsvisningen (bare i minnet)
   bytt.glem(); bytt.tegnDemoMerke(false);
-  nullstillGodtatt(); $('godtatt-linje')?.remove(); nullstillHenvendelser();
+  nullstillGodtatt(); $('godtatt-linje')?.remove(); nullstillHenvendelser(); nullstillPaaminnelser();
   for (const sek of document.querySelectorAll('main .visning')) sek.replaceChildren(); // ingen kundedata igjen i siden (heller ikke skjult)
   $('faner').replaceChildren(); $('meny-hvem').replaceChildren();
 }
@@ -411,6 +412,7 @@ function byggMeny() {
   const mf = document.getElementById('meny-fravaer'); // fravær (jobb 1596): bare når delen er på
   if (mf) { mf.hidden = !fravaerPa(); mf.textContent = mf.hidden ? '' : 'Fravær og fri'; }
   tegnGodtatt(aktiv);
+  tegnPaaminnelser(); // påminnelser (jobb 1688): bare når delen er på
   tegnHenvendelser(aktiv); // henvendelser fra skjemaet (jobb 1657): bare når delen er på
   bytt.tegnMenyknapp($('meny-firma'), liste);
   bytt.tegnDemoMerke(demo.erDemo()); // «Demo» øverst så ingen legger ekte data i et demofirma (eller omvendt)
@@ -447,6 +449,7 @@ function kobleMeny() {
   document.getElementById('meny-regnskap')?.addEventListener('click', () => { lukkMeny(); gjor(regnskapDialog); });
   document.getElementById('meny-claude')?.addEventListener('click', () => { lukkMeny(); gjor(claudeDialog); });
   document.getElementById('meny-kalenderlenke')?.addEventListener('click', () => { lukkMeny(); gjor(kalenderlenkeDialog); });
+  document.getElementById('meny-paaminnelser')?.addEventListener('click', () => { lukkMeny(); gjor(() => paaminnelserDialog({ vedEndring: () => { if (aktiv) VISNINGER[aktiv].modul.oppfrisk?.(); } })); });
   document.getElementById('meny-henvendelser')?.addEventListener('click', () => { lukkMeny(); gjor(henvendelserDialog); });
   document.getElementById('meny-fravaer')?.addEventListener('click', () => { lukkMeny(); gjor(() => fravaerListe({ vedEndring: () => { if (aktiv) VISNINGER[aktiv].modul.oppfrisk?.(); } })); });
   document.getElementById('dialog-claude')?.addEventListener('close', () => { oppdaterClaudeMeny(); });
@@ -514,6 +517,7 @@ async function visRute() {
   oppdaterGodtatt(valgt);
   tegnHenvendelser(valgt);
   oppdaterHenvendelser(valgt);
+  oppdaterPaaminnelser();
 }
 
 function visSeksjon(navn) {
@@ -568,6 +572,7 @@ async function oppfrisk() {
   if (!document.hidden) oppdatering.sjekk(); // ny versjon på tjeneren? (høyst hvert 30. s)
   if (!aktiv || document.hidden) return;
   oppdaterHenvendelser(aktiv);
+  oppdaterPaaminnelser();
   oppdaterGodtatt(aktiv); // tallet i menyen følger med også mens en dialog er åpen
   if (document.querySelector('dialog[open]') || document.body.classList.contains('drar-pagar')) return;
   try { await VISNINGER[aktiv].modul.oppfrisk?.(); } catch (e) { if (!(e instanceof ApiFeil && e.status === 0)) console.error(e); }

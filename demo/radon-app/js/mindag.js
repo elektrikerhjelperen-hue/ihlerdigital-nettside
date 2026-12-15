@@ -1,16 +1,17 @@
 // Min dag (montør på mobil): egne avtaler for dagen med adresse, Naviger, ring og ferdig-markering.
 import { el, vis as melding, feiltekst, erIos, erMac, erAndroid, ikon, gjor, typeMerke } from './ui.js';
 import { TYPER, dagStart, pluss, datoLang, tidsrom, fullAdresse, kartLenke } from './tid.js';
-import { S, kanSe, hentAvtaler, medlem, visningsnavn, farge, hentMaler } from './data.js';
+import { S, paaminnelserPa as paaminnelsePa, kanSe, hentAvtaler, medlem, visningsnavn, farge, hentMaler } from './data.js';
 import { ferdigKnappTrykket, apneSjekkliste, ferdigTekst, vedSjekkEndring, sjekkVenterTekst } from './sjekkliste.js';
 import { skjemaBoks } from './skjema.js';
 import { bildeKnapper, bildeBoks } from './bilder.js';
 import { slagFor, SLAG } from './sjekklogikk.js';
 import { jobbNotatBoks } from './notat.js';
+import { minePaaminnelser, paaminnelseSkjema, oppdaterPaaminnelser } from './paaminnelser.js';
 
-const M = { rot: null, dato: dagStart(new Date()), avtaler: [], nokkel: '', notatApne: new Set() };
+const M = { rot: null, dato: dagStart(new Date()), avtaler: [], nokkel: '', notatApne: new Set(), pm: null, pmNokkel: '' };
 
-export function nullstill() { M.rot = null; M.dato = dagStart(new Date()); M.avtaler = []; M.nokkel = ''; M.notatApne = new Set(); }
+export function nullstill() { M.rot = null; M.dato = dagStart(new Date()); M.avtaler = []; M.nokkel = ''; M.notatApne = new Set(); M.pm = null; M.pmNokkel = ''; }
 
 export async function vis(rot) {
   M.rot = rot;
@@ -37,12 +38,15 @@ vedSjekkEndring((id, hva) => {
 let nr = 0;
 async function last({ stille = false } = {}) {
   const mitt = ++nr;
-  const [rader, maler] = await Promise.all([hentAvtaler(M.dato, pluss(M.dato, 1), { bareMine: true }), hentMaler().catch(() => null)]);
+  const [rader, maler, pm] = await Promise.all([hentAvtaler(M.dato, pluss(M.dato, 1), { bareMine: true }), hentMaler().catch(() => null),
+    minePaaminnelser({ vedEndring: () => gjor(last) }).catch(() => null)]); // «Mine påminnelser» (jobb 1688): ingen feil her stopper jobbene
   if (mitt !== nr || !M.rot) return;
   M.maler = maler;
+  const pmNokkel = pm ? [...pm.querySelectorAll('[data-paaminnelse]')].map((x) => x.dataset.paaminnelse).join(',') : '';
   const nokkel = JSON.stringify(rader.map((a) => [a.id, a.versjon]));
-  if (stille && nokkel === M.nokkel) return;
-  M.avtaler = rader; M.nokkel = nokkel;
+  if (stille && nokkel === M.nokkel && pmNokkel === M.pmNokkel) return;
+  M.avtaler = rader; M.nokkel = nokkel; M.pm = pm; M.pmNokkel = pmNokkel;
+  oppdaterPaaminnelser();
   tegn();
 }
 
@@ -66,6 +70,7 @@ function tegn() {
         el('div', { klasse: 'rad' },
           kanSe('avvik') ? el('button', { type: 'button', klasse: 'knapp lys', id: 'mindag-avvik', onclick: () => tilAvvik?.({}) }, ikon('avvik'), 'Meld avvik') : '',
           el('button', { type: 'button', klasse: 'knapp lys', id: 'bil-pa', onclick: () => tilBil?.() }, ikon('bil'), 'Bil-modus')))),
+    M.pm ?? '',
     ...M.avtaler.map(jobbKort));
 }
 
@@ -117,7 +122,10 @@ function jobbKort(a) {
       a.ferdig_tid ? '' : ferdigKnapp,
       bilde.knapper,
       notatKnapp,
-      slag ? el('button', {
+      paaminnelsePa() && a.kunde_id ? el('button', { type: 'button', klasse: 'knapp lys', 'data-minn-meg': a.id,
+        onclick: async () => { if (await paaminnelseSkjema({ kunde: { id: a.kunde_id, navn: a.kunde_navn }, avtale: a.id })) await gjor(last); } }, 'Minn meg på') : '',
+      // Sluttkontroll som kreves: «Ferdig – sjekkliste» åpner den. Ingen egen knapp som gjør det samme (jobb 1692).
+      slag && (a.ferdig_tid || ferdigTekst(a) === 'Ferdig') ? el('button', {
         type: 'button', klasse: 'knapp lys hel', 'data-sjekk': a.id,
         onclick: async () => { const r = await apneSjekkliste(a, slag); if (r?.lagret || r?.ferdig) await gjor(last); },
       }, ikon('sjekk'), `${a.ferdig_tid ? 'Vis ' : ''}${slag === 'sluttkontroll' ? (a.ferdig_tid ? SLAG.sluttkontroll.navn.toLowerCase() : SLAG.sluttkontroll.navn) : (a.ferdig_tid ? 'sjekkliste' : 'Sjekkliste')}`) : ''),

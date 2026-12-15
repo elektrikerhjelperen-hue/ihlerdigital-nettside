@@ -3,7 +3,7 @@
 import { oppdaterGodtatt } from './godtatt.js';
 import { el, vis as melding, feiltekst, ikon, gjor } from './ui.js';
 import { typeIkon, utforerNavn } from './typer.js';
-import { TYPER, TYPE_REKKE, dagStart, pluss, ukeStart, ukeTittel, dagTittel, datoKort, klokke, minutter, vedMin, avrund, plasser, sammeDag, isoDag, fraIsoDag, fraMin, DAG, MND } from './tid.js';
+import { TYPER, TYPE_REKKE, dagStart, pluss, ukeStart, ukeTittel, dagTittel, datoKort, klokke, minutter, vedMin, avrund, plasser, sammeDag, isoDag, fraIsoDag, fraMin, DAG, MND, MND_LANG } from './tid.js';
 import { erPlanlegger, kanPlanlegge, kanTilbud, personer as synlige, medlem, visningsnavn, hentAvtaler, farge, hentGodtatte, fravaerPa, hentFravaer, hentFravaerOppsett, fravaerTyper, kanEndreFravaer } from './data.js';
 import { fravaerDialog } from './fravaer.js';
 import { paDag, heleDagen, dagTekst, typeNavn, periodeTekst, borteVed } from './fravaerlogikk.js';
@@ -31,6 +31,7 @@ export const oppfrisk = () => last({ stille: true });
 
 function tidsrom() {
   if (K.visning === 'dag') return [K.dato, pluss(K.dato, 1)];
+  if (K.visning === 'maned') { const m = manedRute(); return [m[0], pluss(m[m.length - 1], 1)]; }
   const m = ukeStart(K.dato);
   return [m, pluss(m, 7)];
 }
@@ -124,7 +125,8 @@ function byggRamme() {
         el('span', { klasse: 'tittel', id: 'kal-tittel' })),
       el('div', { klasse: 'bryter', role: 'group', 'aria-label': 'Visning' },
         el('button', { type: 'button', 'data-v': 'dag', tekst: 'Dag', onclick: () => byttVisning('dag') }),
-        el('button', { type: 'button', 'data-v': 'uke', tekst: 'Uke', onclick: () => byttVisning('uke') })),
+        el('button', { type: 'button', 'data-v': 'uke', tekst: 'Uke', onclick: () => byttVisning('uke') }),
+        el('button', { type: 'button', 'data-v': 'maned', tekst: 'Måned', onclick: () => byttVisning('maned') })),
       skriv ? el('button', { type: 'button', klasse: 'knapp gul', id: 'ny-avtale', tekst: '+ Ny avtale', onclick: () => nyAvtale({}) }) : ''),
     el('div', { klasse: 'mfilter', id: 'kal-filter', role: 'group', 'aria-label': utforerNavn() }),
     el('div', { klasse: 'kalboks', id: 'kal-boks' }));
@@ -132,7 +134,7 @@ function byggRamme() {
 }
 
 function bla(n) {
-  K.dato = K.visning === 'dag' ? pluss(K.dato, n) : pluss(K.dato, 7 * n);
+  K.dato = K.visning === 'dag' ? pluss(K.dato, n) : K.visning === 'maned' ? new Date(K.dato.getFullYear(), K.dato.getMonth() + n, 1) : pluss(K.dato, 7 * n);
   K.rullet = false;
   last();
 }
@@ -157,7 +159,7 @@ function personer() {
 function tegn() {
   if (!K.rot) return;
   const tittel = K.rot.querySelector('#kal-tittel');
-  tittel.textContent = K.visning === 'dag' ? dagTittel(K.dato) : ukeTittel(ukeStart(K.dato), ukeDager().length);
+  tittel.textContent = K.visning === 'dag' ? dagTittel(K.dato) : K.visning === 'maned' ? manedTittel() : ukeTittel(ukeStart(K.dato), ukeAntall());
   for (const b of K.rot.querySelectorAll('.bryter button')) b.classList.toggle('aktiv', b.dataset.v === K.visning);
 
   const alle = synlige();
@@ -178,8 +180,16 @@ function tegn() {
     return;
   }
   // Mobil med flere enn to personer: dagen som liste (kolonnene blir for smale til å lese).
-  boks.replaceChildren(K.visning === 'dag' ? (mobil() && ps.length > 2 ? ukeListe(ps, [K.dato]) : dagVisning(ps)) : ukeVisning(ps));
-  if (!K.rullet) { boks.scrollTop = K.visning === 'dag' ? (7 - START_T) * 54 : 0; boks.scrollLeft = 0; K.rullet = true; } else { boks.scrollTop = topp; boks.scrollLeft = venstre; }
+  boks.replaceChildren(K.visning === 'dag' ? (mobil() && ps.length > 2 ? ukeListe(ps, [K.dato]) : dagVisning(ps)) : K.visning === 'maned' ? manedVisning(ps) : ukeVisning(ps));
+  if (!K.rullet) { boks.scrollTop = K.visning === 'dag' ? dagRullTop(ps) : 0; boks.scrollLeft = 0; K.rullet = true; } else { boks.scrollTop = topp; boks.scrollLeft = venstre; }
+}
+
+/** Dagvisning rulles til første jobb (en halv time over), ellers til nåtid på i dag, ellers til kl. 07. */
+function dagRullTop(ps) {
+  const ider = new Set(ps.map((m) => m.id));
+  const start = K.avtaler.filter((a) => ider.has(a.montor_id) && sammeDag(a.start, K.dato)).map((a) => minutter(a.start));
+  const min = start.length ? Math.min(...start) - 30 : sammeDag(K.dato, new Date()) ? minutter(new Date()) - 60 : 7 * 60;
+  return Math.max(0, (min - START_T * 60) * PX_MIN);
 }
 
 // ---------------------------------------------------------------- avtale-knappen
@@ -276,11 +286,57 @@ function dagVisning(ps) {
 function ukeDager() {
   const man = ukeStart(K.dato);
   const dager = [0, 1, 2, 3, 4].map((i) => pluss(man, i));
+  const idag = new Date();
   for (const i of [5, 6]) {
     const d = pluss(man, i);
-    if (K.avtaler.some((a) => sammeDag(a.start, d))) dager.push(d);
+    // Helgedag vises når den har avtaler, eller når den er dagen jeg står på («I dag» på lørdag/søndag).
+    if (K.avtaler.some((a) => sammeDag(a.start, d)) || sammeDag(d, idag)) dager.push(d);
   }
   return dager;
+}
+
+/** Antall dager fra mandag til siste viste dag (også når lørdag mangler men søndag vises), så tittelen stemmer med kolonnene. */
+function ukeAntall() {
+  const d = ukeDager();
+  return Math.round((d[d.length - 1] - ukeStart(K.dato)) / 864e5) + 1;
+}
+
+// ---------------------------------------------------------------- månedvisning: antall per dag, trykk på dagen åpner dagen
+
+const manedForste = () => new Date(K.dato.getFullYear(), K.dato.getMonth(), 1);
+function manedRute() {
+  const f = manedForste();
+  const start = ukeStart(f);
+  const sist = new Date(f.getFullYear(), f.getMonth() + 1, 0);
+  const uker = Math.round((ukeStart(sist) - start) / 864e5 / 7) + 1;
+  return Array.from({ length: uker * 7 }, (_, i) => pluss(start, i));
+}
+function manedTittel() {
+  const t = `${MND_LANG[K.dato.getMonth()]} ${K.dato.getFullYear()}`;
+  return t[0].toUpperCase() + t.slice(1);
+}
+
+function manedVisning(ps) {
+  const ider = new Set(ps.map((m) => m.id));
+  const idag = new Date();
+  const maned = K.dato.getMonth();
+  const rute = el('div', { klasse: 'maned' });
+  for (const n of ['man', 'tir', 'ons', 'tor', 'fre', 'lør', 'søn']) rute.append(el('div', { klasse: 'ukedag', tekst: n }));
+  for (const d of manedRute()) {
+    const dagens = K.avtaler.filter((a) => ider.has(a.montor_id) && sammeDag(a.start, d));
+    const antall = dagens.length;
+    const navn = [...new Set(dagens.map((a) => a.kunde_navn ?? 'Kunde'))];
+    rute.append(el('button', {
+      type: 'button', klasse: `mdag${d.getMonth() === maned ? '' : ' utenfor'}${sammeDag(d, idag) ? ' idag' : ''}${antall ? ' har' : ''}`, 'data-dag': isoDag(d),
+      'aria-label': `${datoKort(d)}: ${antall ? `${antall} ${antall === 1 ? 'avtale' : 'avtaler'}` : 'ingen avtaler'}`,
+      onclick: () => { K.dato = d; K.visning = 'dag'; K.rullet = false; last(); },
+    },
+    el('span', { klasse: 'nr', tekst: String(d.getDate()) }),
+    antall ? el('b', { klasse: 'ant', tekst: `${antall} ${antall === 1 ? 'avtale' : 'avtaler'}` }) : '',
+    ...navn.slice(0, 2).map((n) => el('span', { klasse: 'kundenavn', tekst: n })),
+    navn.length > 2 ? el('span', { klasse: 'muted', tekst: `+${navn.length - 2}` }) : ''));
+  }
+  return rute;
 }
 
 function ukeVisning(ps) {

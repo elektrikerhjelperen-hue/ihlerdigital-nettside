@@ -737,3 +737,18 @@ export const henvendelseFerdig = (id, ferdig = true) => rpc('henvendelse_ferdig'
 /** Legg i kunden: kunde = id til en kjent kunde, eller null for ny kunde. */
 export const henvendelseTilKunde = (id, kunde = null) => rpc('henvendelse_til_kunde', { p_firma: F(), p_id: id, p_kunde: kunde });
 export const henvendelseNyLenke = () => rpc('henvendelse_ny_lenke', { p_firma: F() });
+
+// ---------------------------------------------------------------- påminnelser og oppfølging (jobb 1688, modul 28)
+/** Er delen «paaminnelser» på og ser rollen den? (serveren regner nivået ut) */
+export const paaminnelserPa = () => niva('paaminnelser') >= 1;
+export const paaminnelserKanAlle = () => niva('paaminnelser') >= 2;
+export const hentPaaminnelseOppsett = () => rpc('paaminnelser_oppsett', { p_firma: F() });
+/** hvem = 'mine' (egne) eller 'alle' (nivå endre: alle jeg ser). */
+export const hentPaaminnelser = (hvem = 'mine') => rpc('paaminnelser', { p_firma: F(), p_hvem: hvem });
+export const hentPaaminnelseAntall = () => rpc('paaminnelser_antall', { p_firma: F() });
+/** Ny (gammel = null, fast id fra skjemaet så nytt forsøk ikke lager to) eller endring med versjon. */
+export const lagrePaaminnelse = (gammel, felt, { id = crypto.randomUUID() } = {}) =>
+  rpc('lagre_paaminnelse', { p_firma: F(), p_id: gammel?.id ?? id, p_felt: felt, p_versjon: gammel?.versjon ?? null });
+export const utforPaaminnelse = (p) => rpc('paaminnelse_utfor', { p_firma: F(), p_id: p.id, p_versjon: p.versjon });
+export const utsettPaaminnelse = (p, til) => rpc('paaminnelse_utsett', { p_firma: F(), p_id: p.id, p_til: til, p_versjon: p.versjon });
+export const slettPaaminnelse = (p) => rpc('slett_paaminnelse', { p_firma: F(), p_id: p.id, p_versjon: p.versjon });

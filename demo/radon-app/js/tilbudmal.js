@@ -81,8 +81,21 @@ export function oppsummeringRader(linjer = [], b = {}) {
 
 // ---------------------------------------------------------------- plassholdere og tekstbiter
 
-/** Fornavnet: første ord i navnet («Kari Nordmann» → «Kari», «Kari-Anne Ødegård» → «Kari-Anne»). */
-export const fornavn = (navn) => String(navn ?? '').trim().split(/\s+/)[0] ?? '';
+// Ord som viser at kunden er et firma, et lag eller en institusjon, ikke en person (jobb 1775: «Hei Borettslaget»).
+const IKKE_PERSON = /^(?:as|asa|ans|da|ba|sa|nuf|enk|\p{L}*(?:borettslag|sameie|barnehage|kommune|stiftelse|forening|skole|kirke|eiendom|bolig|boliger|senter|hotell)(?:et|en|a|ene|t|n)?|sønn|sønner|co|brødrene|partner|partnere)$/iu;
+
+/**
+ * Fornavnet til hilsenen: første ord i navnet («Kari Nordmann» → «Kari», «Kari-Anne Ødegård» → «Kari-Anne»). Er kunden et firma
+ * eller et lag («Hallingdal Tak AS», «Borettslaget Solbakken»), hele navnet. To personer («Ola og Kari Hansen», «Ola Hansen & Kari
+ * Lie») gir begge fornavnene: «Ola og Kari» (jobb 1775).
+ */
+export function fornavn(navn) {
+  const ord = String(navn ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!ord.length) return '';
+  if (ord.some((o) => IKKE_PERSON.test(o.replace(/[.,]/g, '')))) return ord.join(' ');
+  const deler = ord.join(' ').split(/\s+(?:og|&)\s+/i).map((d) => d.split(' ')[0]).filter(Boolean);
+  return deler.length > 1 ? deler.join(' og ') : ord[0];
+}
 
 /**
  * Verdiene plassholderne fylles med. d = tilbudsdata (arkData): kunde_*, linjer, sum_ore, nummer, dato, gyldig_til, selger_navn.

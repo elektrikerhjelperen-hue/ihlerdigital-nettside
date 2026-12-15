@@ -194,3 +194,10 @@ export function hintTekst(grunner = []) {
   const deler = ['Nesten likt navn', ...g.map((x) => ({ adresse: 'samme adresse', telefon: 'nesten samme telefon' }[x]))];
   return deler.length === 1 ? deler[0] : `${deler.slice(0, -1).join(', ')} og ${deler.at(-1)}`;
 }
+
+/** Kunder som allerede finnes med samme navn og samme adresse (store/små bokstaver og mellomrom teller ikke). Uten adresse: ingen treff. */
+export function dobbeltKunder(ny, kunder = []) {
+  const n = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!n(ny.navn) || !n(ny.adresse)) return [];
+  return kunder.filter((k) => !k.slettet_tid && n(k.navn) === n(ny.navn) && n(k.adresse) === n(ny.adresse) && n(k.postnr) === n(ny.postnr));
+}

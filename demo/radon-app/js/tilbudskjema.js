@@ -3,9 +3,10 @@
 // SMS (sms:), e-post (mailto:) og Del (navigator.share) fra montørens egen telefon, så kunden faktisk får lenken (jobb 1337).
 import { $, el, vis as melding, feiltekst, bekreft, debounce, ikon, erIos } from './ui.js';
 import { SERVER } from './config.js';
-import { S, hentKunder, lagreKunde, hentPrisliste, hentVilkar, hentKontakt, firmaKontakt, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud, medlem, visningsnavn } from './data.js';
+import { S, hentKunder, hentKunde, lagreKunde, hentTilbudListe, hentPrisliste, hentVilkar, hentKontakt, firmaKontakt, lagreTilbud, sendTilbud, forkastTilbud, trekkTilbud, kanTilbud, erLeder, medlem, visningsnavn } from './data.js';
 import { tilbudFirma } from './demo.js';
-import { kr, tolkTale, isoIdag, plussDager, tilbudDager, tilbudTekstForslag, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, prisEndringer, linjeForm, lesPris, hendelser, hendelseTekst, kopiId } from './tilbudlogikk.js';
+import { kr, tolkTale, isoIdag, plussDager, tilbudDager, tilbudTekstForslag, status as tilbudStatus, STATUS, fordelLinjer, sammeLinjer, prisEndringer, linjeForm, lesPris, hendelser, hendelseTekst, kopiId, sammeKunde, utkastFraFor, datoNorsk } from './tilbudlogikk.js';
+import { kundeMedKontakt, kontaktNotat } from './talesjekk.js';
 import { sumTilbud, malForPakke, nyttInnhold, medBlokk, paLagret, REDIGER, tilSkjema, fraSkjema, bildevalg, ukjentePlasser, plassVerdier, fyllInn, renTekst } from './tilbudmal.js';
 import { blokkNavn } from './tilbuddok.js';
 import { lagreMedNett, VENT_TEKST } from './utboks.js';
@@ -155,6 +156,11 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
   const tlfMerk = el('p', { klasse: 'feltmerk', id: 't-tlf-merk', role: 'status', hidden: true });
   // E-posten sjekkes før tilbudet lages (jobb 1658): «Send på e-post» til en feil adresse kommer aldri fram.
   const epostMerk = el('p', { klasse: 'feltmerk', id: 't-epost-merk', role: 'status', hidden: true });
+  // Kontaktperson (jobb 1775): bare når talen hørte en («… AS kontaktperson Håkon Haugen»). Lagres i kundens notat, ikke som eget felt –
+  // også når kunden er valgt (kjent telefonnummer i talen velger kunden av seg selv). Står under kunden, så den ses i begge tilfeller.
+  const kontaktBoks = felt('kontakt', 'Kontaktperson (legges i kundens notat)', { maxlength: 120 });
+  kontaktBoks.id = 't-kontakt'; kontaktBoks.hidden = true;
+  const visKontakt = () => { kontaktBoks.hidden = !kf.kontakt.value.trim(); };
   const nyFelt = el('div', { klasse: 'nykunde' },
     el('div', { klasse: 'kundevalg' }, felt('navn', 'Kunde', { maxlength: 160, required: true, enterkeyhint: 'next' }), forslag),
     kjent,
@@ -279,6 +285,11 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     sumTekst.textContent = kr(sum);
     const fh = d.querySelector('#t-forhandsvis');
     if (fh) fh.textContent = sum ? `Forhåndsvis · ${kr(sum)}` : 'Forhåndsvis';
+    // Uten pakke eller tillegg er det ikke noe å forhåndsvise (jobb 1692).
+    const tomt = !linjer().length;
+    if (fh) { fh.disabled = tomt; fh.title = tomt ? 'Velg en pakke først' : ''; }
+    const hint = d.querySelector('#t-velg-pakke');
+    if (hint) hint.hidden = !tomt || !v.length;
   };
   /** Egen pris / rabatt / tilvalg for en vare, slik serveren vil ha dem. */
   const justert = (id) => {
@@ -332,6 +343,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
       for (const [k, verdi] of Object.entries(r.kunde)) {
         if (kf[k] && (!kf[k].value.trim() || kf[k].dataset.auto)) { kf[k].value = verdi; kf[k].dataset.auto = '1'; }
       }
+      visKontakt();
       sjekkTlf();
       visKjent();
       visAdresse(tekst);
@@ -372,18 +384,44 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
 
   // ---- lagre (utkast) og gå til forhåndsvisning
   const beholdPris = new Set(); // «Behold gammel pris» er svart for disse (vare:ny pris)
+  let utkastSvart = false; // «Utkast fra før» er spurt om i dette skjemaet (jobb 1775)
   const lagre = async () => {
     feil.hidden = true;
     if (!valgt) {
       const k = Object.fromEntries(Object.entries(kf).map(([n, i]) => [n, i.value.trim()]));
-      if (!k.navn) throw new Error('Skriv kundens navn.');
+      // Et halvskrevet navn skal ikke bli en ny kunde: velg en kunde fra lista, eller skriv navn og adresse eller telefon.
+      if (!k.navn || !(k.adresse || k.telefon)) throw new Error('Velg en kunde fra lista, eller skriv kundens navn og adresse eller telefon.');
       if (k.postnr && !/^\d{4}$/.test(k.postnr)) throw new Error('Postnummer er fire siffer.');
       if (!sjekkEpost()) {
         kf.epost.scrollIntoView({ block: 'center' }); kf.epost.focus({ preventScroll: true });
         throw Object.assign(new Error(epostMerk.textContent), { vedFeltet: true });
       }
-      const { rad } = await lagreKunde(null, k, { id: nyKundeId });
-      valgt = rad; tegnKunde();
+      // Samme navn og telefon som en kunde som finnes (f.eks. lagret av en tidligere «Forhåndsvis», jobb 1775): bruk den, og fyll
+      // bare inn det som mangler på den. Ellers ny kunde.
+      const ny = kundeMedKontakt(k);
+      const fins = sammeKunde(ny, await hentKunder(ny.navn, 20).catch(() => []));
+      if (fins && fins.id !== nyKundeId) {
+        const tomme = Object.fromEntries(Object.entries(ny).filter(([f, verdi]) => verdi && !String(fins[f] ?? '').trim()));
+        valgt = Object.keys(tomme).length ? (await lagreKunde(fins, { ...fins, ...tomme })).rad : fins;
+        melding(`${valgt.navn} finnes fra før. Tilbudet lages på den kunden.`, { ms: 6000 });
+      } else valgt = (await lagreKunde(null, ny, { id: nyKundeId })).rad;
+      tegnKunde();
+    }
+    // Kontaktpersonen fra talen på en kunde som finnes (valgt, eller funnet over): øverst i notatet, det gamle står (jobb 1775).
+    const kontakt = !t && kontaktNotat(kf.kontakt.value);
+    if (kontakt && !String(valgt.notat ?? '').includes(kontakt)) {
+      const fersk = await hentKunde(valgt.id);
+      if (fersk && !String(fersk.notat ?? '').includes(kontakt)) valgt = (await lagreKunde(fersk, { notat: fersk.notat?.trim() ? `${kontakt}\n${fersk.notat}` : kontakt })).rad;
+    }
+    // Det ligger et utkast til kunden fra før (jobb 1775): si det, og la brukeren åpne det i stedet for å lage et nytt.
+    if (!t && !utkastSvart) {
+      const [u] = utkastFraFor(valgt.id, await hentTilbudListe().catch(() => []), nyTilbudId);
+      if (u) {
+        utkastSvart = true;
+        const svar = await bekreft('Utkast fra før', `Det ligger et utkast til ${valgt.navn} fra før: tilbud ${u.nummer ?? ''}${u.opprettet ? `, laget ${datoNorsk(u.opprettet)}` : ''}. Vil du lage et nytt tilbud likevel?`, 'Lag nytt likevel', 'Åpne utkastet', { lukket: null });
+        if (svar === null) { utkastSvart = false; throw Object.assign(new Error(''), { avbrutt: true }); } // Esc: bli i skjemaet, ingenting forkastes
+        if (!svar) throw Object.assign(new Error('Åpner utkastet.'), { apneUtkast: u });
+      }
     }
     const l = linjer();
     if (!l.length) throw new Error('Velg en pakke eller et tillegg.');
@@ -433,6 +471,12 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     return Object.keys(endret).length ? lagreTilbud(t, endret) : t;
   };
 
+  // Tom prisliste: lederen kommer til prislista med ett trykk (lukker dette skjemaet først); andre får vite hvem som legger den inn.
+  const tomPrisliste = () => (erLeder()
+    ? el('button', { type: 'button', klasse: 'varsel lenke', id: 't-prisliste-tom', tekst: 'Prislisten er tom. Legg inn pakker i prislista.',
+      onclick: async () => { await avbryt(); if (!d.open) document.querySelector('#prisliste')?.click(); } })
+    : el('p', { klasse: 'varsel', tekst: 'Prislisten er tom. Be en leder legge inn pakker i prislista.' }));
+
   const skjemaEl = el('form', {
     novalidate: true,
     onsubmit: async (ev) => {
@@ -443,7 +487,9 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
       try {
         const lagret = await lagre();
         forhandsvis(d, lagret);
-      } catch (e) { feil.textContent = feiltekst(e); feil.hidden = false; if (!e?.vedFeltet) feil.scrollIntoView({ block: 'nearest' }); } finally { knapp.disabled = false; }
+      } catch (e) {
+        if (e?.apneUtkast) { lukkMed(d, null); apneTilbud(e.apneUtkast); return; }
+        if (e?.avbrutt) return; feil.textContent = feiltekst(e); feil.hidden = false; if (!e?.vedFeltet) feil.scrollIntoView({ block: 'nearest' }); } finally { knapp.disabled = false; oppdaterSum(); }
     },
   },
   el('div', { klasse: 'innhold' },
@@ -452,11 +498,13 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     el('div', { klasse: 'talefelt' }, mik, tale),
     sjekk,
     kundeBoks,
+    kontaktBoks,
     pakker.length ? el('label', { tekst: 'Pakke' }) : '', pakkeBoks,
     tillegg.length ? el('label', { tekst: 'Tillegg' }) : '', tilleggBoks,
     ekstraBoks,
     justerBoks,
-    !v.length ? el('p', { klasse: 'varsel', tekst: 'Prislisten er tom.' }) : '',
+    !v.length ? tomPrisliste() : '',
+    el('p', { klasse: 'muted liten', id: 't-velg-pakke', hidden: true, tekst: 'Velg en pakke for å forhåndsvise tilbudet.' }),
     maler.length ? el('div', {}, el('label', { for: 't-mal', tekst: 'Oppsett' }), malVelger) : '',
     el('div', { klasse: 'to-felt' },
       el('div', {}, el('label', { for: 't-gyldig', tekst: 'Gyldig til' }), gyldig),
@@ -479,6 +527,7 @@ function skjema(d, t, { kunde = null, lytt = false, utfylt = null }) {
     tale.value = utfylt.tale ?? '';
     if (!valgt) {
       for (const [k, verdi] of Object.entries(utfylt.tolket ?? {})) if (kf[k] && verdi) { kf[k].value = verdi; kf[k].dataset.auto = '1'; }
+      visKontakt();
       sjekkTlf();
       visKjent();
       visAdresse(utfylt.tale ?? '');

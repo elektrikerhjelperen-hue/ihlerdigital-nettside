@@ -55,6 +55,28 @@ export const STATUS = Object.freeze({
   utkast: 'Utkast', sendt: 'Sendt', apnet: 'Åpnet', akseptert: 'Godtatt', utlopt: 'Utløpt', planlagt: 'I kalenderen', trukket: 'Trukket',
 });
 
+/**
+ * Kunden som finnes fra før med samme navn og telefon (jobb 1775: «Forhåndsvis» lagrer kunden; begynner brukeren på nytt med samme
+ * navn og telefon, skal det ikke bli en kunde til). Uten telefon: samme navn og adresse. Navnet sammenlignes uten store/små bokstaver
+ * og doble mellomrom, telefonen på de åtte siste sifrene (færre enn åtte sifre: ingen treff). Gir kunden (den nyeste hvis flere), eller null.
+ */
+export function sammeKunde(k, kunder = []) {
+  const lik = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const tlf = (s) => String(s ?? '').replace(/\D/g, '').slice(-8);
+  if (!lik(k?.navn)) return null;
+  const nr = tlf(k.telefon);
+  if (nr && nr.length < 8) return null; // et halvt nummer kan ikke sammenlignes
+  const treff = kunder.filter((c) => !c.slettet_tid && lik(c.navn) === lik(k.navn) && (nr
+    ? tlf(c.telefon) === nr
+    : !tlf(c.telefon) && !!lik(k.adresse) && lik(c.adresse) === lik(k.adresse)));
+  return treff.sort((a, b) => String(b.opprettet ?? '').localeCompare(String(a.opprettet ?? '')))[0] ?? null;
+}
+
+/** Utkast til kunden som ligger fra før (nyeste først), uten tilbudet som lages nå (id). */
+export const utkastFraFor = (kundeId, tilbud = [], unntatt = null) => tilbud
+  .filter((t) => t.kunde_id === kundeId && t.status === 'utkast' && t.id !== unntatt)
+  .sort((a, b) => String(b.opprettet ?? '').localeCompare(String(a.opprettet ?? '')));
+
 /** Status slik oversikten viser den: utkast, sendt, apnet, akseptert, planlagt (akseptert + avtale), utlopt, trukket. */
 export function status(t, idag = isoIdag()) {
   if (t.status === 'akseptert') return t.avtale_id ? 'planlagt' : 'akseptert';
@@ -121,11 +143,20 @@ export function tallFraOrd(tekst) {
 // Småord som ikke er en del av et navn (fyllord, omstarter, innledning). Står de først eller sist i navnet, tas de bort.
 const IKKE_NAVN = new Set(('eh ehm øh hm hmm ja nei ok okei vent så da og men altså han hun det den er var har vi skal vil bor bur i på '
   + 'oppi nedi borti fra til for tilbud tilbudet nytt ny nye et en mitt kunde kunden kunder navn navnet heter hva igjen henvendelse '
-  + 'ringer ringte som med fikk').split(' '));
+  + 'ringer ringte som med fikk firma firmaet sa').split(' '));
+// Firmaets selskapsform sist i navnet (jobb 1775): «Geilo og Fjellhytter AS» er ett navn, «og» inni står.
+// De korte formene som også er vanlige ord («sa», «da», «ba») godtas bare med store bokstaver, slik talegjenkjenningen skriver dem.
+const SELSKAP = /^(?:[Aa][Ss][Aa]?|ANS|DA|BA|SA|NUF|ENK|[Ss]ameie|[Bb]orettslag|[Bb]rl)$/u;
+// Kontaktperson (jobb 1775): «… AS kontaktperson Håkon Haugen …» / «person Eva Sletten». Kunden er firmaet foran; personen legges i notatet.
+const KONTAKT = /(?<![\p{L}])(kontaktperson(?:en)?|kontakt|person)(?:\s+(?:er|hos\s+dem))?[\s,:]+/giu;
 // Ord som avslutter navnet («Halvor Sletto telefon …»).
 const ETTER_NAVN = /^(?:telefon\p{L}*|tlf|mobil\p{L}*|nummer\p{L}*|e-?post\p{L}*|e-?mail\p{L}*|mail\p{L}*|adresse\p{L}*|bor|bur)$/iu;
 const TLD = '(?:no|com|net|org|se|dk|nu|io|eu|info|biz)';
 const PKT = '(?:\\.|\\bpunktum\\b|\\bprikk\\b|\\bdott?\\b)';
+// «telefonnummeret hans er …», «mobilen til henne er …» (jobb 1729)
+const EIER = '(?:\\s+(?:hans|hennes|hennar|til\\s+(?:han|henne|ho)))?';
+// Selvretting av antall: <tall> <ord> nei [bare] <tall> <samme ord> (jobb 1729). Gruppe 2 = ordene, 3 = det nye antallet.
+const SELVRETT = new RegExp(`(?<![\\p{L}\\d])(\\d{1,3}|${Object.keys(TALLORD).join('|')}|et)\\s+(\\p{L}+(?:\\s+\\p{L}+){0,2}?)[\\s,.]+(?:eller\\s+)?(?:nei|feil|unnskyld)(?![\\p{L}])[\\s,.]*(?:(?:vent|bare|det\\s+var|jeg\\s+mener)[\\s,.]+)?(\\d{1,3}|${Object.keys(TALLORD).join('|')}|et)\\s+\\2(?![\\p{L}])`, 'giu');
 const HULL = '¦'; // det som er funnet, byttes med dette tegnet (samme lengde): ingen regel kan hoppe over et hull
 const fold = (s) => s.toLowerCase().replace(/å/g, 'a');
 
@@ -146,14 +177,32 @@ export function avstand(x, y) {
  * kan komme uten komma (slik talegjenkjenningen gir den).
  */
 export function tolkTale(tekst, varer = []) {
+  const { kunde, linjer } = tolkTaleDetalj(tekst, varer);
+  return { kunde, linjer };
+}
+
+/**
+ * Som tolkTale, men med det sjekk-skjermen trenger (jobb 1690): rest = teksten med alt som er brukt byttet ut med «¦» (navnet står igjen),
+ * gjettet = id til varer som ble funnet bare ved gjetting (ikke nøyaktig stikkord): de må sjekkes.
+ */
+export function tolkTaleDetalj(tekst, varer = []) {
+  const gjettet = new Set();
   let t = ` ${tallFraOrd(String(tekst ?? '').replace(/[\s¦]+/g, ' ').trim())} `
     .replace(/\s*(?:krøllalfa|alfakrøll|krøll-alfa)\s*/gi, '@')
     .replace(/,?\s*(?<![\p{L}])(?:eh+m?|øh+|hm+)(?![\p{L}])[,.]?/giu, ' ')
     .replace(/(?<![\d\p{L}])(\d{4})(\p{L}{2,})/gu, '$1 $2') // «3575hol»
-    .replace(/(?<!\d\s?)(?<![\p{L}])E(?![\p{L}\d.])[,]?/gu, ' ') // talegjenkjenningen skriver «eh» som «E» (husbokstav etter tall, «E6» og «Ola E. Hansen» står)
+    .replace(/(?<=\d)\s?m(?![\p{L}\d²³])/gu, ' meter') // «4 m»: talegjenkjenningen skriver «fire meter» slik (jobb 1729)
+    .replace(/(?<!\d\s?)(?<![\p{L}])E(?![\p{L}\d.]|-(?:post|mail))[,]?/gu, ' ') // talegjenkjenningen skriver «eh» som «E» (husbokstav etter tall, «E6», «Ola E. Hansen» og «E-post» står)
     .replace(/ {2,}/g, ' ');
   const kunde = {};
   const fjern = (i, lengde) => { t = t.slice(0, i) + HULL.repeat(lengde) + t.slice(i + lengde); };
+  // Selvretting av antall (jobb 1729): «to ekstra sugepunkt, nei, bare ett ekstra sugepunkt», «fire meter. Nei, seks meter».
+  // Det første tas bort; det som står igjen er rettet og må sjekkes (varer som finnes der, regnes som gjettet).
+  const rettet = [];
+  for (const x of [...t.matchAll(SELVRETT)]) {
+    const kept = x[0].length - x[3].length - 1 - x[2].length;
+    fjern(x.index, kept); rettet.push([x.index + kept, x.index + x[0].length]);
+  }
   let forste = t.length; // der det første gjenkjente står: navnet står foran
   const merk = (i) => { if (i >= 0 && i < forste) forste = i; };
 
@@ -168,6 +217,10 @@ export function tolkTale(tekst, varer = []) {
   ord.sort((a, b) => b.k.length - a.k.length);
   // Korte stikkord (under 5 bokstaver) må stå helt alene, så «Rørvik» ikke regnes som «rør».
   const erVareord = (w) => ord.some(({ k }) => (k.length >= 5 ? fold(w).startsWith(fold(k)) && fold(w).length - k.length <= 3 : fold(w) === fold(k)));
+  // Ligner starten på et vareord (jobb 1775): «varme»/«Varrme» er starten på «Varmepumpe» hørt uten resten.
+  // Bare vareordet selv eller starten på et lengre vareord: «Malin» (nesten «måling») kan være et navn og står.
+  const bareVare = (n) => String(n).split(/[\s-]+/).every((w) => lignerVare(w, ord, { delvis: true })
+    || ord.some(({ k }) => k.split(/\s+/).some((kw) => fold(kw) === fold(w))));
 
   // E-post: «ola punktum hansen krøllalfa gmail punktum com» / «Ola. Hansen@gmail.com». Navnedelen er ordene etter «e-post»
   // (ellers bare ordet foran @), domenet slutter på et kjent toppdomene (et ord som har hengt seg på, blir stående).
@@ -194,7 +247,7 @@ export function tolkTale(tekst, varer = []) {
   // mellom sifrene («9:00 11 222», tall i ord blir «900, 11222»). «… nei vent, <nytt nummer>» retter nummeret.
   const SIF = '(?:\\+?47[\\s,.]*)?(?:\\d[\\s,.:-]{0,2}){7}\\d';
   const sifre = (s) => s.replace(/\D/g, '').replace(/^47(?=\d{8}$)/, '');
-  const tlf = new RegExp(`(?<![\\p{L}])(?:telefon(?:en|nummer(?:et)?|nr)?|tlf|mobil(?:en|nummer(?:et)?)?|nummer(?:et)?)(?:\\s+er)?[\\s.:,]*(?:pluss\\s*)?(${SIF})(?!\\d)`, 'iu').exec(t)
+  const tlf = new RegExp(`(?<![\\p{L}])(?:telefon(?:en|nummer(?:et)?|nr)?|tlf|mobil(?:en|nummer(?:et)?)?|nummer(?:et)?)${EIER}(?:\\s+er)?[\\s.:,]*(?:pluss\\s*)?(${SIF})(?!\\d)`, 'iu').exec(t)
     ?? [...t.matchAll(/(?<![\d,])((?:\+47\s*)?\d{2,3}(?:[\s-]?\d{2,3}){2,3})(?![\d])/g)].find((x) => sifre(x[1]).length === 8);
   if (tlf && sifre(tlf[1]).length === 8) {
     let nr = tlf[1]; let lengde = tlf[0].length;
@@ -206,13 +259,13 @@ export function tolkTale(tekst, varer = []) {
   } else {
     // «telefon» er sagt, men nummeret har ikke 8 sifre (talegjenkjenningen mistet eller la til et siffer): behold det slik
     // det ble hørt, så skjemaet og bekreftelsen kan si «Sjekk nummeret» (jobb 1337). Ikke rettet, ikke gjettet.
-    const halv = new RegExp(`(?<![\\p{L}])(?:telefon(?:en|nummer(?:et)?|nr)?|tlf|mobil(?:en|nummer(?:et)?)?)(?:\\s+er)?[\\s.:,]*((?:\\d[\\s-]?){5,8}\\d)(?!\\d)`, 'iu').exec(t);
+    const halv = new RegExp(`(?<![\\p{L}])(?:telefon(?:en|nummer(?:et)?|nr)?|tlf|mobil(?:en|nummer(?:et)?)?)${EIER}(?:\\s+er)?[\\s.:,]*((?:\\d(?:,?\\s|-)?){5,8}\\d)(?!\\d)`, 'iu').exec(t);
     // Fire sifre rett foran et stedsnavn kan være postnummeret («91234 1400 Ski»): da tas det bort fra nummeret, og blir det
     // for lite igjen, er det ingen telefon (som før) – postnummeret skal aldri spises.
-    let grupper = halv ? halv[1].trim().split(/[\s-]+/) : [];
+    let grupper = halv ? halv[1].trim().split(/[\s,-]+/) : [];
     const etter = halv ? t.slice(halv.index + halv[0].length) : '';
     let n = grupper.join('').length;
-    if (grupper.length > 1 && /^\s+\p{L}/u.test(etter) && /^\d{4}$/.test(grupper.at(-1))) { grupper = grupper.slice(0, -1); n = grupper.join('').length < 6 ? 0 : grupper.join('').length; }
+    if (grupper.length > 1 && /^\s+(?!(?:så|og|da|er|det|nei|e-?post\p{L}*)(?!\p{L}))\p{L}/iu.test(etter) && /^\d{4}$/.test(grupper.at(-1))) { grupper = grupper.slice(0, -1); n = grupper.join('').length < 6 ? 0 : grupper.join('').length; }
     if (halv && n >= 6 && n <= 9 && n !== 8) {
       const tekst = grupper.join(' ');
       kunde.telefon = tekst;
@@ -234,8 +287,14 @@ export function tolkTale(tekst, varer = []) {
   const STOPP = '(?!(?:og|med|telefon\\p{L}*|tlf|mobil\\p{L}*|han|hun|det|som|bor|bur|har|er|e-?post|mail\\p{L}*|tilbud\\p{L}*)(?![\\p{L}]))';
   const sted = (w) => w && !erVareord(w);
   let post = new RegExp(`(?<![\\d\\p{L}])(\\d{4}|\\d{2}\\s\\d{2}),?\\s{1,2}${STOPP}(\\p{L}[\\p{L}-]*(?:\\s(?!og\\b|med\\b|telefon\\b|tlf\\b)\\p{Lu}[\\p{L}-]*)?)`, 'u').exec(t);
+  // Andre ord i stedet godtas ikke når det sammen med neste ord er et varenavn: «3540 Nesbyen Varme pumpe» er Nesbyen + «varmepumpe»
+  // delt i to (jobb 1729). «1440 Drøbak Sentrum varmepumpe» står.
+  const nesteVare = (p) => {
+    const w = fold(`${p[2].split(' ')[1]}${/^[\s,]*(\p{L}+)/u.exec(t.slice(p.index + p[0].length))?.[1] ?? ''}`);
+    return ord.some(({ k }) => { const kk = fold(k).replace(/\s/g, ''); return kk.length >= 6 && avstand(w, kk) <= (kk.length >= 8 ? 2 : 1); });
+  };
   if (post && !sted(post[2].split(' ')[0])) post = null;
-  else if (post && post[2].includes(' ') && !sted(post[2].split(' ')[1])) post = { ...post, 0: post[0].slice(0, post[0].lastIndexOf(' ')), 2: post[2].split(' ')[0], index: post.index };
+  else if (post && post[2].includes(' ') && (!sted(post[2].split(' ')[1]) || nesteVare(post))) post = { ...post, 0: post[0].slice(0, post[0].lastIndexOf(' ')), 2: post[2].split(' ')[0], index: post.index };
   if (!post) {
     const p2 = new RegExp(`(?<![\\p{L}])${STOPP}(\\p{Lu}[\\p{L}-]*),?\\s{1,2}(\\d{4}|\\d{2}\\s\\d{2})(?![\\d])`, 'u').exec(t);
     if (p2 && sted(p2[1])) post = { index: p2.index, 0: p2[0], 1: p2[2], 2: p2[1] };
@@ -266,32 +325,57 @@ export function tolkTale(tekst, varer = []) {
     // («Malin Hansen» mot stikkordet «måling»). Står ordet nøyaktig som stikkordet («Varmepumpe»), godtas det.
     const godta = (i, eksakt) => eksakt || !/^\p{Lu}/u.test(t[i]);
     const re = new RegExp(`(?:(?<![\\p{L}\\d])(\\d{1,3}|${tallord}|et)\\s(?:\\p{L}+\\s)?)?(?<![\\p{L}])(${esc(fold(k))}\\p{L}{0,3})(?![\\p{L}])`, 'giu');
-    let m = null;
+    let m = null; let gjett = false;
     for (const x of tf.matchAll(re)) {
       const i = x.index + x[0].length - x[2].length;
-      if (godta(i, t.slice(i, i + k.length).toLowerCase() === k)) { m = x; break; }
+      const eksakt = t.slice(i, i + x[2].length).toLowerCase() === k;
+      if (godta(i, t.slice(i, i + k.length).toLowerCase() === k)) { m = x; gjett = !eksakt; break; }
     }
-    if (!m && k.replace(/\s/g, '').length >= 6) m = naerVare(tf, fold(k).replace(/\s/g, ''), k.split(' ').length, tallord, (i) => godta(i, false));
+    if (!m && k.replace(/\s/g, '').length >= 6) { m = naerVare(tf, fold(k).replace(/\s/g, ''), k.split(' ').length, tallord, (i) => godta(i, false)); gjett = !!m; }
+    if (!m && k.includes(' ')) { m = avkortet(tf, fold(k), tallord, (i) => godta(i, false)); gjett = !!m; }
     if (!m) continue;
+    if (gjett || rettet.some(([a, b]) => m.index + m[0].length > a && m.index < b)) gjettet.add(v.id);
     merk(m.index);
     fjern(m.index, m[0].length);
-    if (linjer.some((l) => l.vare_id === v.id)) continue;
-    if (v.slag === 'pakke') { if (pakke) continue; pakke = true; }
     const a = m[1]?.toLowerCase();
-    const antall = a ? (Number(a) || TALLORD[a] || 1) : 1;
-    linjer.push({ vare_id: v.id, antall: v.slag === 'pakke' ? 1 : Math.max(1, Math.min(antall, 999)), pakke: v.slag === 'pakke', i: m.index });
+    const antall = Math.max(1, Math.min(a ? (Number(a) || TALLORD[a] || 1) : 1, 999));
+    // Samme tillegg nevnt to ganger, bare den andre med antall («ekstra rør, seks meter»): antallet fra den andre (jobb 1729).
+    const før = linjer.find((l) => l.vare_id === v.id);
+    if (før) { if (a && !før.sagt && v.slag !== 'pakke') { før.antall = antall; før.sagt = true; } continue; }
+    if (v.slag === 'pakke') { if (pakke) continue; pakke = true; }
+    linjer.push({ vare_id: v.id, antall: v.slag === 'pakke' ? 1 : antall, pakke: v.slag === 'pakke', i: m.index, sagt: !!a });
+  }
+
+  // Kontaktperson (jobb 1775): navnet etter ordet (til neste hull, tall eller komma) er personen, ikke kunden. Det tas bort fra teksten,
+  // så kunden blir det som står foran («Geilo Fjellhytter AS»). Etter «kontakt»/«person» må navnet ha stor forbokstav.
+  for (const x of t.matchAll(KONTAKT)) {
+    const bit = /^[^,.;:¦\d]*/u.exec(t.slice(x.index + x[0].length))[0];
+    const p = finnNavn(bit, !/^kontaktperson/i.test(x[1]));
+    if (!p || bareVare(p)) continue;
+    kunde.kontakt = p;
+    const slutt = x.index + x[0].length + bit.length;
+    merk(x.index); fjern(x.index, slutt - x.index);
+    break;
   }
 
   // Navnet: helst det som står foran det første vi kjente igjen; ellers første bit (mellom komma/punktum/hull) som ser ut som et navn.
   // «… til Ivar Hagaseth» vinner over ett enkelt ord foran («Men bra og to ekstra suge til Ivar Hagaseth»).
-  const foran = finnNavn(t.slice(0, forste));
+  // Et navn som bare er ord som ligner en vare («Varrme», «varme»), er en vare talegjenkjenningen hørte feil, aldri en kunde (jobb 1775).
+  // Står starten på et lengre vareord sist i navnet («Ola Nordmann Varrme»), tas det bort.
+  const ok = (n) => {
+    if (!n || bareVare(n)) return undefined;
+    const o = n.split(' ');
+    while (o.length > 1 && !SELSKAP.test(o.at(-1)) && lignerVare(o.at(-1), ord, { delvis: true })) o.pop();
+    return o.join(' ');
+  };
+  const foran = ok(finnNavn(t.slice(0, forste)));
   const tilNavn = /(?<![\p{L}])til\s+(\p{Lu}[\p{L}-]*(?:\s\p{Lu}[\p{L}-]*){1,3})(?![\p{L}])/u.exec(t);
-  const navn = (foran && (foran.includes(' ') || !tilNavn) ? foran : undefined) ?? (tilNavn ? finnNavn(tilNavn[1]) : undefined) ?? foran
-    ?? t.split(/[,.;:¦]+/).map((b) => finnNavn(b, true)).find(Boolean); // et navn et annet sted: bare med stor forbokstav («og bra jobb» er ikke et navn)
+  const navn = (foran && (foran.includes(' ') || !tilNavn) ? foran : undefined) ?? (tilNavn ? ok(finnNavn(tilNavn[1])) : undefined) ?? foran
+    ?? t.split(/[,.;:¦]+/).map((b) => ok(finnNavn(b, true))).find(Boolean); // et navn et annet sted: bare med stor forbokstav («og bra jobb» er ikke et navn)
   if (navn) kunde.navn = navn;
   // Pakken først, så tilleggene i den rekkefølgen de ble sagt.
   linjer.sort((a, b) => b.pakke - a.pakke || a.i - b.i);
-  return { kunde, linjer: linjer.map(({ vare_id, antall }) => ({ vare_id, antall })) };
+  return { kunde, linjer: linjer.map(({ vare_id, antall }) => ({ vare_id, antall })), rest: t, gjettet: [...gjettet] };
 }
 
 /** Et stikkord som er feilstavet eller delt i flere ord. Gir et treff som RegExp.exec (index, [0] = hele, [1] = antall) eller null. */
@@ -318,10 +402,41 @@ function naerVare(tf, k, antOrd, tallord, godta = () => true) {
   return null;
 }
 
+/**
+ * Et stikkord på flere ord der det siste ordet er sagt avkortet: «ekstra suge» → «ekstra sugepunkt» (jobb 1729). Ordene foran må stå
+ * nøyaktig; det siste må være minst 4 bokstaver og starten på stikkordets siste ord. Gir et treff som naerVare, eller null.
+ */
+function avkortet(tf, k, tallord, godta = () => true) {
+  const ordK = k.split(' '); const sist = ordK.pop();
+  const re = new RegExp(`(?:(?<![\\p{L}\\d])(\\d{1,3}|${tallord}|et)\\s)?(?<![\\p{L}])${esc(ordK.join(' ')).replace(/ /g, '\\s+')}\\s+(\\p{L}{4,})(?![\\p{L}])`, 'giu');
+  for (const x of tf.matchAll(re)) {
+    const i = x.index + (x[1] ? x[1].length + 1 : 0);
+    if (x[2].length < sist.length && sist.startsWith(x[2]) && godta(i)) return { index: x.index, 0: x[0], 1: x[1] };
+  }
+  return null;
+}
+
+/**
+ * Et ord som er et vareord, eller starten på et vareord på minst fem bokstaver med høyst én feil («varme», «Varrme» mot «varmepumpe»,
+ * «malin» mot «måling»). delvis: bare starten på et lengre vareord (et etternavn som «Maling» står). Brukes så et feilhørt vareord aldri blir kundenavn eller kontaktperson (jobb 1775). ord = [{ k }] fra prislisten.
+ */
+export function lignerVare(w, ord, { delvis = false } = {}) {
+  const f = fold(String(w ?? '')).replace(/[^\p{L}]/gu, '');
+  if (f.length < 3) return false;
+  return ord.some(({ k }) => k.split(/\s+/).some((kw) => {
+    const kf = fold(kw);
+    if (kf.length < 3) return false;
+    if (!delvis && (f === kf || (kf.length >= 5 && f.startsWith(kf) && f.length - kf.length <= 3))) return true; // vareordet, med endelse
+    if (f.length < 5 || kf.length < 5) return false;
+    for (let n = f.length - 1; n <= f.length + 1; n++) if (n >= 5 && n <= (delvis ? kf.length - 3 : kf.length) && avstand(f, kf.slice(0, n)) <= 1) return true;
+    return false;
+  }));
+}
+
 /** Navnet i en bit tekst: stopper ved «telefon», sifre o.l.; småord først og sist tas bort; omstart («Knut nei Knut Rudningen») tar det siste. */
 function finnNavn(bit, bareStore = false) {
   let ord = [];
-  for (const o of String(bit ?? '').replace(/[,.:;!?]/g, ' ').split(/\s+/).filter(Boolean)) {
+  for (const o of String(bit ?? '').replace(/[,.:;!?–—]/g, ' ').split(/\s+/).filter(Boolean)) {
     if (ETTER_NAVN.test(o) || /[\d@¦]/.test(o)) { if (ord.length) break; continue; }
     ord.push(o);
   }
@@ -329,6 +444,12 @@ function finnNavn(bit, bareStore = false) {
   if (nei >= 0 && nei < ord.length - 1) ord = ord.slice(nei + 1);
   while (ord.length && IKKE_NAVN.has(ord[0].toLowerCase())) ord.shift();
   while (ord.length && IKKE_NAVN.has(ord[ord.length - 1].toLowerCase())) ord.pop();
+  // Firma (jobb 1775): navnet slutter på selskapsformen. Ord inni («og») står, og selskapsformen skrives med store bokstaver.
+  if (ord.length >= 2 && SELSKAP.test(ord.at(-1))) {
+    if (ord.length > 6 || (bareStore && !/^\p{Lu}/u.test(ord[0]))) return undefined;
+    return ord.map((o, i) => (i === ord.length - 1 ? (/^(?:sameie|borettslag)$/i.test(o) ? o.toLowerCase() : o.toUpperCase())
+      : i > 0 && IKKE_NAVN.has(o.toLowerCase()) ? o.toLowerCase() : STORE(o))).join(' ');
+  }
   // Småord inni («hva heter hun igjen Ingebjørg Thorsrud»): det som står etter det siste. Var biten lang (vanlig tekst,
   // ikke et navn), må det som står igjen ha stor forbokstav («… hva vi anbefaler» gir ikke navnet «Anbefaler»).
   const inni = ord.findLastIndex((o) => IKKE_NAVN.has(o.toLowerCase()));
@@ -337,6 +458,10 @@ function finnNavn(bit, bareStore = false) {
     ord = ord.slice(inni + 1);
     if (lang && !ord.every((o) => /^\p{Lu}/u.test(o))) return undefined;
   }
+  // «brød Per Strand» («Eh, nytt tilbud» hørt feil): talegjenkjenningen skriver navn med stor forbokstav. Står det minst to ord
+  // med stor forbokstav, tas små ord foran bort (jobb 1729). «Anders holtet» (etternavn med liten) står.
+  const stor = ord.findIndex((o) => /^\p{Lu}/u.test(o));
+  if (stor > 0 && ord.slice(stor).filter((o) => /^\p{Lu}/u.test(o)).length >= 2) ord = ord.slice(stor);
   // «Per, eh, Per Østensjø»: samme fornavn to ganger = omstart
   const igjen = ord.map((o) => o.toLowerCase()).lastIndexOf(ord[0]?.toLowerCase());
   if (igjen > 0) ord = ord.slice(igjen);

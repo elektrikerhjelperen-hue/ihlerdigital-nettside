@@ -11,6 +11,9 @@ import { lagreNytt } from './notat.js';
 import { nesteJobb, finnKunde, smsLenke, smsTekst, henvendelseNotat, tilbudOpplesning, sjekkTelefon } from './billogikk.js';
 import { adresseForslag, varmAdresser, kunderSomLigner, kundehintPa } from './taleretting.js';
 import { hintTekst } from './adresselogikk.js';
+import { aiTolk, aiTolkingPa } from './taleai.js';
+import { taleAiPa, taleAi, opptakTilTekst } from './talestt.js';
+import { sjekkTale, tilleggKnapper, settAntall, linjerFraValg, igjenASjekke, kanGaVidere, FELT_NAVN, kundeMedKontakt } from './talesjekk.js';
 
 const NOKKEL = `${FIRMA.lager}-bil`;
 export const erPa = () => { try { return localStorage.getItem(NOKKEL) === '1'; } catch { return false; } };
@@ -154,23 +157,41 @@ function lytt(hva) {
   const tekst = el('p', { klasse: 'biltale', id: 'bil-tale', tekst: '' });
   const felt = el('textarea', { id: 'bil-tekst', rows: 4, maxlength: 1000, 'aria-label': 'Snakk inn', placeholder: 'Trykk mikrofonen på tastaturet og snakk' });
   let ferdig = false;
-  let medFelt = !SR; // ingen talegjenkjenning (eller den starter ikke): tastaturets diktering i feltet
-  const bruk = () => {
+  const medAi = taleAiPa(({ tilbud: 'tilbud', henvendelse: 'henvendelse', avvik: 'avvik', notat: 'kunder' })[hva] ?? 'tilbud'); // «Tale med AI» (valg som er av): opptak til serveren; faller til Apples tale hvis mikrofonen ikke kan tas opp
+  let medFelt = !SR && !medAi; // ingen talegjenkjenning (eller den starter ikke): tastaturets diktering i feltet
+  let opptak = null;
+  const gaaVidre = (t) => ({ tilbud: visTilbud, henvendelse: visHenvendelse, avvik: visAvvik, notat: visNotat })[hva](t);
+  const bruk = async () => {
     if (ferdig) return; ferdig = true;
+    if (opptak) {
+      const op = opptak, g = B.gang; opptak = null; lytter = null;
+      tekst.textContent = 'Et øyeblikk …';
+      const ut = await opptakTilTekst(op, prisliste().map((v) => v.navn));
+      if (!gjeldende(g)) return;
+      if (ut?.tekst) return gaaVidre(ut.tekst);
+      // Serveren svarte ikke: lyden er borte, så brukeren får feltet (tastaturets diktering) i stedet for å miste det som ble sagt uten beskjed.
+      ferdig = false; medFelt = true; tekst.replaceWith(felt); felt.focus();
+      felt.placeholder = 'Fikk ikke tolket opptaket. Trykk mikrofonen på tastaturet og si det på nytt';
+      return;
+    }
     const r = lytter; lytter = null;
     try { r?.stop(); } catch { /* */ }
-    const t = (medFelt ? felt.value : tekst.textContent).trim();
+    let t = (medFelt ? felt.value : tekst.textContent).trim();
+    if (t === 'Snakk nå …') t = '';
     if (!t) { lyd(false); avbryt(); return; }
-    ({ tilbud: visTilbud, henvendelse: visHenvendelse, avvik: visAvvik, notat: visNotat })[hva](t);
+    gaaVidre(t);
   };
   const avbryt = () => { ferdig = true; stopp(); B.steg = 'hjem'; tegnHjem(); lastJobb().catch(() => {}); };
   skjerm(
     el('div', { klasse: 'billytt' }, ikon('mikrofon'), el('h1', { tekst: { tilbud: 'Si tilbudet', henvendelse: 'Si henvendelsen', avvik: 'Si hva som skjedde', notat: 'Si notatet' }[hva] })),
     el('p', { klasse: 'muted bilhint', tekst: { tilbud: 'Kunde, pakke og tillegg', henvendelse: 'Navn, telefon, adresse og hva det gjelder', avvik: 'Hva skjedde, og hvor', notat: B.notatKunde?.navn ?? '' }[hva] }),
-    SR ? tekst : felt,
-    storKnapp({ klasse: 'gul', id: 'bil-ferdig', onclick: bruk }, 'hake', SR ? 'Ferdig – trykk her' : 'Ferdig'),
+    SR || medAi ? tekst : felt,
+    storKnapp({ klasse: 'gul', id: 'bil-ferdig', onclick: bruk }, 'hake', SR || medAi ? 'Ferdig – trykk her' : 'Ferdig'),
     el('button', { type: 'button', klasse: 'bilvanlig', id: 'bil-avbryt', tekst: 'Avbryt', onclick: avbryt }));
-  if (!SR) { felt.focus(); return; }
+  if (!SR && !medAi) { felt.focus(); return; }
+  const g0 = B.gang;
+  const medApple = () => {
+  if (!SR) { medFelt = true; tekst.replaceWith(felt); felt.focus(); return; }
   const r = new SR();
   r.lang = 'nb-NO'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
   const vakt = stillhetsvakt(r);
@@ -192,6 +213,13 @@ function lytt(hva) {
     else { ferdig = true; feil('Hørte ingenting.', hva); }
   };
   try { r.start(); lytter = r; } catch (e) { console.error(e); tilFelt(); }
+  };
+  if (!medAi) return medApple();
+  taleAi().then((op) => {
+    if (ferdig || g0 !== B.gang) { op?.abort(); return; }
+    if (!op) return medApple(); // mikrofonen nektet opptak: som før
+    opptak = op; lytter = op; tekst.textContent = 'Snakk nå …';
+  });
 }
 
 // ---------------------------------------------------------------- tilbud
@@ -222,20 +250,24 @@ async function visTilbud(tale) {
   let v = prisliste();
   try { if (!v.length) v = await lastVarer(); } catch (e) { return gjeldende(g) && feil(feiltekst(e), 'tilbud'); }
   if (!gjeldende(g)) return;
-  const r = tolkTale(tale, v);
+  // AI-tolking er et valg som er av (tale.ai); da er AI-svaret et forslag som sjekk-skjermen merker gult, ellers reglene som før.
+  const ai = aiTolkingPa() ? await aiTolk(tale, v) : null;
+  if (!gjeldende(g)) return;
+  const r = ai ?? tolkTale(tale, v);
   const linjer = r.linjer.map((l) => ({ ...l, vare: v.find((x) => x.id === l.vare_id) })).filter((l) => l.vare);
   if (!r.kunde.navn && !r.kunde.telefon) return feil('Fikk ikke med kunden.', 'tilbud', tale);
-  if (!linjer.length) return feil('Fikk ikke med pakke eller tillegg.', 'tilbud', tale);
+  // Ingen vare, men et ord som ligner starten på en pakke («Raddon», jobb 1775): videre til sjekken, der pakken velges blant forslagene.
+  if (!linjer.length && !sjekkTale({ tekst: tale, varer: v, forslag: ai }).pakke.forslag?.length) return feil('Fikk ikke med pakke eller tillegg.', 'tilbud', tale);
   // Adresseoppslaget (modulen «tale») går samtidig med kundesøket; det gir null når det er av, tregt eller uten nett.
   const adr = adresseForslag({ ...r.kunde, tekst: tale });
   let svar;
   try { svar = await kundeFra(r.kunde); } catch (e) { return gjeldende(g) && feil(feiltekst(e), 'tilbud', tale); }
   if (!gjeldende(g)) return;
   // Det som er lagret for denne talen, med faste id-er: blir svaret borte, lages ikke kunde eller tilbud en gang til (K4).
-  const forsok = { k: null, t: null, kid: crypto.randomUUID(), tid: crypto.randomUUID() };
+  const forsok = { k: null, t: null, kid: crypto.randomUUID(), tid: crypto.randomUUID(), ai };
   const videre = async (k) => {
     forsok.adr = { forslag: k ? null : await adr, sagt: null };
-    if (gjeldende(g)) oppsummer(k, r.kunde, linjer, tale, forsok);
+    if (gjeldende(g)) sjekkSkjerm(k, r.kunde, linjer, tale, forsok, v);
   };
   if (svar.valg) return velg(svar.valg, r.kunde, videre, svar.hint);
   videre(svar.kunde ?? null);
@@ -258,6 +290,93 @@ function velg(liste, tolket, videre, hint = []) {
     el('button', { type: 'button', klasse: 'bilvanlig', tekst: 'Avbryt', onclick: tilHjem }));
 }
 
+/**
+ * Sjekk etter tale (jobb 1690): «Dette hørte jeg» og hvert felt med verdien. Det tolkingen er usikker på eller ikke fant, er gult;
+ * ett trykk på et felt åpner det (rett, eller «Stemmer»). Tilleggene står som store av/på-knapper (det som ble hørt er på, merket «hørt»).
+ * Tilbudet kommer ikke videre til sending før alt gult er sett: forsok.sett settes først da.
+ */
+function sjekkSkjerm(kunde, tolket, linjer, tale, forsok, varer) {
+  B.steg = 'tilbud';
+  const st = forsok.sjekk ??= {
+    s: sjekkTale({ tekst: tale, varer, kunde, forslag: forsok.ai }), ov: {}, bekreftet: new Set(), apen: null,
+    valgt: new Map(linjer.filter((l) => l.vare.slag === 'tillegg').map((l) => [l.vare_id, l.antall])),
+    pakkeId: linjer.find((l) => l.vare.slag === 'pakke')?.vare_id ?? null,
+  };
+  const hortTillegg = st.s.tillegg.map((t) => t.vare_id);
+  const forslag = st.s.pakke.forslag ?? [];
+  if (forslag.length && !st.pakkeId && !st.apnetPakke) { st.apen ??= 'pakke'; st.apnetPakke = true; } // valgene står åpne med en gang
+  const gjenstar = () => igjenASjekke(st.s, st.bekreftet, { ov: st.ov, pakkeId: st.pakkeId });
+  const videreOk = () => kanGaVidere(st.s, st.bekreftet, { ov: st.ov, pakkeId: st.pakkeId });
+  const verdi = (f) => st.ov[f] ?? st.s.felt[f].verdi;
+  const gul = (f) => gjenstar().includes(f) || (!st.bekreftet.has(f) && st.s.felt[f]?.status === 'mangler' && !verdi(f) && f === 'navn') || (f === 'pakke' && !st.pakkeId);
+  const rot = el('div', { klasse: 'sjekk', id: 'bil-sjekk' });
+  const bekreft = (f) => { st.bekreftet.add(f); st.apen = null; teg(); };
+
+  const panel = (f) => {
+    const inn = el('input', { id: 'sjekk-inn', type: f === 'telefon' ? 'tel' : f === 'epost' ? 'email' : 'text', verdi: verdi(f), autocomplete: 'off', autocapitalize: f === 'epost' ? 'none' : 'words', 'aria-label': FELT_NAVN[f] });
+    const lagre = () => { st.ov[f] = inn.value.trim(); bekreft(f); };
+    return el('div', { klasse: 'sjekkpanel', id: 'sjekk-panel' }, inn,
+      el('div', { klasse: 'sjekkknapper' },
+        verdi(f) ? storKnapp({ id: 'sjekk-stemmer', klasse: 'gronn', onclick: () => bekreft(f) }, 'hake', 'Stemmer') : '',
+        storKnapp({ id: 'sjekk-lagre', onclick: lagre }, 'blyant', 'Lagre rettingen'),
+        el('button', { type: 'button', klasse: 'bilvanlig', id: 'sjekk-lukk', tekst: 'Lukk', onclick: () => { st.apen = null; teg(); } })));
+  };
+  const rad = (f, tittel, vist, grunn, { klikk = true } = {}) => el('button', { type: 'button', klasse: `sjekkrad${gul(f) ? ' gul' : ''}`, 'data-felt': f, disabled: !klikk,
+    'aria-label': `${tittel}: ${vist || 'ikke hørt'}${gul(f) ? ', sjekk' : ''}`, onclick: () => { st.apen = st.apen === f ? null : f; teg(); } },
+  el('span', { klasse: 'sjl', tekst: tittel }), el('b', { tekst: vist || '–' }), grunn ? el('small', { tekst: grunn }) : '');
+  const grunnTekst = (f) => (st.bekreftet.has(f) ? (st.ov[f] !== undefined ? 'rettet av deg' : 'du har sett den') : st.s.felt[f].grunn);
+
+  function teg() {
+    const fastKunde = !!kunde;
+    const felter = [['navn', 'Kunde'], ...(st.s.felt.kontakt ? [['kontakt', 'Kontaktperson']] : []), ['adresse', 'Adresse'], ['postnr', 'Postnummer'], ['poststed', 'Sted'], ['telefon', 'Telefon'], ['epost', 'E-post']];
+    const tilleggBokser = tilleggKnapper(varer, st.valgt, hortTillegg).map((x) => {
+      const sett = (n) => { st.valgt = settAntall(st.valgt, x.vare_id, n); st.bekreftet.add('tillegg'); teg(); };
+      return el('div', { klasse: `tillegg${x.pa ? ' pa' : ''}`, 'data-vare': x.navn },
+        el('button', { type: 'button', klasse: 'tilleggknapp', 'aria-pressed': String(x.pa), onclick: () => sett(x.pa ? 0 : 1) },
+          el('b', { tekst: x.navn }), el('small', { tekst: `${kr(x.pris_ore)}${x.hort ? ' · hørt' : ''}` }), el('span', { klasse: 'tilleggstate', tekst: x.pa ? 'På' : 'Av' })),
+        x.pa ? el('div', { klasse: 'teller' },
+          el('button', { type: 'button', 'aria-label': `Færre ${x.navn}`, onclick: () => sett(x.antall - 1) }, ikon('minus')),
+          el('span', { tekst: String(x.antall), 'aria-live': 'polite' }),
+          el('button', { type: 'button', 'aria-label': `Flere ${x.navn}`, onclick: () => sett(x.antall + 1) }, ikon('pluss'))) : '');
+    });
+    const pakker = varer.filter((x) => x.slag === 'pakke');
+    const pakke = pakker.find((x) => x.id === st.pakkeId);
+    const igjen = gjenstar();
+    const tillegg = igjen.includes('tillegg');
+    rot.replaceChildren(
+      el('p', { klasse: 'bilover', tekst: 'Dette hørte jeg' }),
+      el('p', { klasse: 'bilsitat', id: 'sjekk-hort', tekst: tale }),
+      el('p', { klasse: 'bilover', tekst: igjen.length ? `${igjen.length} ${igjen.length === 1 ? 'felt må' : 'felt må'} sjekkes (gule). Trykk på feltet.` : 'Alt er sett.' }),
+      ...felter.flatMap(([f, tittel]) => [rad(f, tittel, verdi(f), fastKunde ? 'kunde fra før' : grunnTekst(f), { klikk: !fastKunde }), st.apen === f ? panel(f) : '']),
+      rad('pakke', 'Pakke', pakke?.navn ?? '', st.bekreftet.has('pakke') ? 'du har sett den' : st.s.pakke.grunn),
+      st.apen === 'pakke' ? el('div', { klasse: 'sjekkpanel', id: 'sjekk-panel' },
+        // Hørt «Raddon» (jobb 1775): pakkene ordet kan være, står først og stiplet. Ingen er valgt før brukeren trykker.
+        ...[...pakker].sort((a, b) => forslag.includes(b.id) - forslag.includes(a.id)).map((x) => storKnapp({ 'data-vare': x.navn,
+          klasse: x.id === st.pakkeId ? 'gul' : forslag.includes(x.id) && !st.pakkeId ? 'bilforslag' : '', onclick: () => { st.pakkeId = x.id; bekreft('pakke'); } },
+        null, x.navn, `${kr(x.pris_ore)}${forslag.includes(x.id) && !st.pakkeId ? ` · hørte «${st.s.pakke.hort}»` : ''}`)),
+        pakke ? storKnapp({ id: 'sjekk-stemmer', klasse: 'gronn', onclick: () => bekreft('pakke') }, 'hake', 'Stemmer') : '') : '',
+      el('p', { klasse: `bilover${tillegg ? ' sjekkgul' : ''}`, id: 'sjekk-tillegg-tittel', tekst: tillegg ? `Tillegg – sjekk: ${st.s.tillegg.find((t) => t.status !== 'ok')?.grunn || st.s.uhort.join(', ')}` : 'Tillegg' }),
+      el('div', { klasse: 'tilleggliste', id: 'sjekk-tillegg' }, ...tilleggBokser),
+      // Ett trykk for alt gult som er lest og stemmer (ikke noe som mangler): ellers ville hvert felt krevd to trykk med hansker på.
+      igjen.length ? storKnapp({ id: 'sjekk-alt-stemmer', klasse: 'gronn', onclick: () => { for (const f of igjen) st.bekreftet.add(f); st.apen = null; teg(); } },
+        'hake', 'Det gule stemmer', `${igjen.length} ${igjen.length === 1 ? 'felt' : 'felt'}: ${igjen.map((f) => (f === 'pakke' ? 'Pakke' : f === 'tillegg' ? 'Tillegg' : FELT_NAVN[f])).join(', ')}`) : '',
+      storKnapp({ klasse: 'gul', id: 'bil-sjekk-videre', disabled: !videreOk(), onclick: videre }, 'hake', 'Dette stemmer – videre',
+        videreOk() ? '' : (!(verdi('navn')) ? 'Kunden mangler' : !st.pakkeId ? 'Velg en pakke' : 'Sjekk de gule feltene først')),
+      storKnapp({ id: 'bil-igjen', onclick: () => lytt('tilbud') }, 'mikrofon', 'Si alt på nytt', 'Starter helt på nytt'),
+      el('button', { type: 'button', klasse: 'bilvanlig', tekst: 'Avbryt', onclick: tilHjem }));
+  }
+  function videre() {
+    if (!videreOk()) return;
+    forsok.sett = true;
+    const vareFra = (id) => varer.find((x) => x.id === id);
+    const ny = linjerFraValg(st.pakkeId, st.valgt).map((l) => ({ ...l, vare: vareFra(l.vare_id) })).filter((l) => l.vare);
+    oppsummer(kunde, { ...tolket, ...st.ov }, ny, tale, forsok);
+  }
+  lyd(true);
+  skjerm(rot);
+  teg();
+}
+
 function oppsummer(kunde, tolket, linjer, tale, forsok) {
   const navn = kunde?.navn ?? tolket.navn ?? '';
   // Adresseforslaget (forsok.adr) vises bare for en ny kunde som ikke er lagret ennå. Etter trykket: «Bruk det jeg sa» angrer.
@@ -275,6 +394,7 @@ function oppsummer(kunde, tolket, linjer, tale, forsok) {
     el('p', { klasse: 'bilover', tekst: 'Sjekk at dette stemmer' }),
     el('h1', { klasse: 'biltittel', id: 'bil-kunde', tekst: navn }),
     kunde ? '' : el('p', { klasse: 'bilunder bilny', tekst: 'Ny kunde' }),
+    !kunde && tolket.kontakt ? el('p', { klasse: 'bilunder', id: 'bil-kontakt', tekst: `Kontaktperson: ${tolket.kontakt}` }) : '',
     adr ? el('p', { klasse: 'bilunder', id: 'bil-adr', tekst: adr }) : '',
     aapen && a.forslag && !a.sagt ? adresseKnapp(a.forslag, brukForslag) : '',
     aapen && a.sagt ? el('button', { type: 'button', klasse: 'bilvanlig', id: 'bil-adresse-angre', tekst: `Bruk det jeg sa: ${fullAdresse(a.sagt) || 'ingen adresse'}`, onclick: angre }) : '',
@@ -322,14 +442,16 @@ function bekreftSend(kunde, tolket, linjer, sum, navn, tale, forsok) {
     storKnapp({ id: 'bil-nei', onclick: () => oppsummer(kunde, tolket, linjer, tale, forsok) }, null, 'Nei, tilbake'));
 }
 
-const kundefelt = (tolket) => Object.fromEntries(['navn', 'adresse', 'postnr', 'poststed', 'telefon', 'epost'].filter((f) => tolket[f]).map((f) => [f, tolket[f]]));
+// kontakt = kontaktpersonen fra talen (jobb 1775): står i skjemaet for seg, og blir kundens notat når kunden lagres (kundeMedKontakt).
+const kundefelt = (tolket) => Object.fromEntries(['navn', 'kontakt', 'adresse', 'postnr', 'poststed', 'telefon', 'epost'].filter((f) => tolket[f]).map((f) => [f, tolket[f]]));
 
 async function send(knapp, forsok, tolket, linjer, navn) {
   if (knapp.disabled) return;
+  if (!forsok.sett) { melding('Sjekk først det som ble hørt.', { feil: true }); return; } // ingen sending uten sjekk-skjermen (jobb 1690)
   knapp.disabled = true;
   const g = B.gang;
   try {
-    forsok.k ??= (await lagreKunde(null, kundefelt(tolket), { id: forsok.kid })).rad;
+    forsok.k ??= (await lagreKunde(null, kundeMedKontakt(kundefelt(tolket)), { id: forsok.kid })).rad;
     // Firmaets mal for pakken, som når tilbudet lages i skjemaet (jobb 1658: fra bilen fikk kunden før det enkle arket).
     const pakke = linjer.find((l) => l.vare?.slag === 'pakke')?.vare;
     const mal = pakke ? malForPakke(tilbudFirma().tilbudmaler ?? [], pakke.navn) : null;
@@ -387,6 +509,7 @@ function henvendelse(kunde, tolket, tale, adr = {}, forsok = { kunde, lagret: fa
     el('p', { klasse: 'bilover', tekst: 'Sjekk at dette stemmer' }),
     el('h1', { klasse: 'biltittel', id: 'bil-kunde', tekst: navn }),
     kunde ? '' : el('p', { klasse: 'bilunder bilny', tekst: 'Ny kunde' }),
+    !kunde && tolket.kontakt ? el('p', { klasse: 'bilunder', id: 'bil-kontakt', tekst: `Kontaktperson: ${tolket.kontakt}` }) : '',
     el('p', { klasse: 'bilunder', id: 'bil-adr', tekst: kunde ? fullAdresse(kunde) : fullAdresse(tolket) }),
     aapen && adr.forslag && !adr.sagt ? adresseKnapp(adr.forslag, () => henvendelse(kunde, medAdresse(tolket, adr.forslag), tale, { forslag: adr.forslag, sagt: tolket }, forsok)) : '',
     aapen && adr.sagt ? el('button', { type: 'button', klasse: 'bilvanlig', id: 'bil-adresse-angre', tekst: `Bruk det jeg sa: ${fullAdresse(adr.sagt) || 'ingen adresse'}`,

@@ -55,7 +55,7 @@ a{color:inherit}
 .meny button,.meny select{text-align:left;background:none;border:0;padding:11px 12px;border-radius:8px;font-weight:600}
 .meny select{border:1px solid var(--linje);background:var(--kortflate)}
 .meny button:hover{background:var(--dempet)}
-.meny .meny-fare{color:var(--rod)}
+.meny .meny-konto{color:var(--gra);font-weight:400;font-size:.85rem;margin-top:10px;border-top:1px solid var(--linje);border-radius:0 0 8px 8px}
 .meny-hvem{padding:8px 12px;font-size:.82rem;color:var(--gra);border-bottom:1px solid var(--linje);margin-bottom:4px;overflow-wrap:anywhere}
 .meny-hvem b,.meny-hvem .meny-epost{display:block}
 .epostlinje,.meny-hvem .meny-epost{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -203,6 +203,16 @@ body.drar-pagar{touch-action:none;overflow:hidden}
 .uke .avt{margin-bottom:4px}
 .tom-kal{padding:30px;text-align:center;color:var(--gra)}
 
+/* Månedvisning (jobb 1692): antall og navn per dag, trykk åpner dagen */
+.maned{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.maned .ukedag{padding:8px 6px;font-size:.8rem;font-weight:800;border-bottom:1px solid var(--linje);text-align:left}
+.mdag{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:84px;padding:5px 6px;border:0;border-left:1px solid var(--linje);border-bottom:1px solid var(--linje);background:none;text-align:left;font:inherit;color:inherit;overflow:hidden;min-width:0}
+.mdag .nr{font-weight:700;font-size:.85rem}
+.mdag .ant{font-size:.78rem}
+.mdag .kundenavn{font-size:.75rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mdag.utenfor{color:var(--dempet,#767676);background:color-mix(in srgb,var(--linje) 25%,transparent)}
+.mdag.idag{background:var(--gul-lys);box-shadow:inset 0 -3px 0 var(--gul)}
+@media (max-width:760px){.mdag{min-height:64px;padding:4px}.mdag .kundenavn{display:none}.mdag .ant{font-size:.72rem}}
 /* Lister (kunder, ansatte) */
 .sok{flex:1;min-width:200px;max-width:420px}
 .liste{display:grid;gap:8px;margin-top:12px}
@@ -277,7 +287,7 @@ button.linje:hover{border-color:var(--gra)}
   main{padding:12px 12px calc(96px + env(safe-area-inset-bottom))}
   h1{font-size:1.35rem}
   .bunnmeny{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--kortflate);border-top:1px solid var(--linje);padding:6px 4px max(6px,env(safe-area-inset-bottom))}
-  .bunnmeny button{flex:1;background:none;border:0;display:grid;justify-items:center;gap:2px;font-size:.7rem;font-weight:700;color:var(--gra);padding:4px 0;min-height:52px}
+  .bunnmeny button{flex:1;background:none;border:0;display:grid;justify-items:center;gap:2px;font-size:min(.7rem,3.8vw);line-height:1.1;min-width:0;overflow-wrap:anywhere;text-align:center;font-weight:700;color:var(--gra);padding:4px 0;min-height:52px}
   .bunnmeny button .ikon{width:26px;height:26px;padding:2px}
   .bunnmeny button.aktiv{color:var(--tekst)}
   .bunnmeny button.aktiv .ikon{background:var(--gul);color:var(--gul-tekst);border-radius:8px}
@@ -395,6 +405,8 @@ input,select{min-height:48px}
 .storknapper .knapp .ikon{width:24px;height:24px}
 .storknapper .knapp:only-child{grid-column:1/-1}
 .fliser{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}
+.fliser:has(.flis:nth-child(5):last-child){grid-template-columns:repeat(5,1fr)} /* fem brikker: én rad på PC, ikke 4+1 (jobb 1692) */
+@media (max-width:620px){.fliser:has(.flis:nth-child(5):last-child){grid-template-columns:repeat(3,1fr)}}
 .flis{display:grid;justify-items:center;gap:2px;min-height:72px;border:1px solid var(--linje);background:var(--kortflate);border-radius:12px;padding:8px 4px;font-weight:700}
 .flis b{font-size:1.6rem;line-height:1}
 .flis span{font-size:.82rem;color:var(--gra)}
@@ -465,7 +477,7 @@ body.kundeside main{max-width:720px;padding:16px 16px 40px}
   html{font-size:17px}
   .knapp{min-height:52px}
   input,select{min-height:52px}
-  .bunnmeny button{min-height:60px;font-size:.74rem}
+  .bunnmeny button{min-height:60px;font-size:min(.74rem,3.8vw)}
   .bunnmeny button .ikon{width:30px;height:30px}
   .storknapper{grid-template-columns:1fr}
   .fliser{gap:6px}
@@ -539,6 +551,33 @@ body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2r
 .bil:has(textarea) .bilknapp{flex:0 0 auto}
 .biltale:empty::before{content:'Lytter …';color:#888}
 
+/* Sjekk etter tale (jobb 1690): gult betyr «sjekk dette»; resten er rolig. Gult brukes bare her og betyr bare det. */
+.sjekk{display:flex;flex-direction:column;gap:8px}
+.sjekkrad{display:flex;flex-direction:column;gap:2px;text-align:left;font:inherit;color:#fff;background:#141414;border:2px solid #333;border-radius:14px;padding:10px 14px;min-height:64px}
+.sjekkrad[disabled]{opacity:1}
+.sjekkrad .sjl{font-size:1rem;color:#bbb;font-weight:700}
+.sjekkrad b{font-size:1.6rem;font-weight:800;overflow-wrap:anywhere}
+.sjekkrad small{font-size:1rem;color:#bbb}
+.sjekkrad.gul{border-color:#f2c300;background:#1d1a05}
+.sjekkrad.gul small{color:#f2c300}
+.sjekkgul{color:#f2c300}
+.sjekkpanel{display:flex;flex-direction:column;gap:10px;padding:10px;border:2px solid #555;border-radius:14px}
+.sjekkpanel input{font-size:1.6rem;min-height:56px;border-radius:12px;background:#111;color:#fff;border:2px solid #666;padding:8px 12px}
+.sjekkknapper{display:flex;flex-direction:column;gap:8px}
+.sjekkknapper .bilknapp,.sjekkpanel .bilknapp{min-height:72px}
+.tilleggliste{display:grid;gap:8px}
+.tillegg{display:flex;flex-direction:column;gap:6px}
+.tilleggknapp{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;font:inherit;color:#fff;background:#141414;border:3px solid #3a3a3a;border-radius:16px;padding:12px 16px;min-height:76px}
+.tilleggknapp b{font-size:1.4rem;font-weight:800}
+.tilleggknapp small{grid-column:1;color:#bbb;font-size:1rem}
+.tilleggknapp .tilleggstate{grid-row:1/3;grid-column:2;align-self:center;font-weight:900;font-size:1.3rem;min-width:3.2em;text-align:center;border-radius:12px;padding:8px;border:2px solid #555;color:#bbb}
+.tillegg.pa .tilleggknapp{border-color:#2f9e0f;background:#0e1a0b}
+.tillegg.pa .tilleggstate{background:#2f9e0f;border-color:#2f9e0f;color:#fff}
+.tillegg .teller{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#fff;font-size:1.8rem;font-weight:800}
+.tillegg .teller button{flex:0 0 40%;min-height:64px;border-radius:14px;border:2px solid #555;background:#1b1b1b;color:#fff}
+.tillegg .teller .ikon{width:28px;height:28px}
+.sjekk .bilknapp{flex:0 0 auto}
+.sjekk .bilknapp small{-webkit-line-clamp:5}
 /* ---------------------------------------------------------------- etappe 3: sjekklister, bilder, arkiv */
 .sjekkpunkter{display:grid;gap:8px;margin:12px 0}
 .sjekkpunkt{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px;border:1px solid var(--linje);border-radius:12px;background:var(--kortflate);font-weight:600;font-size:1rem;cursor:pointer;margin:0}
@@ -892,6 +931,7 @@ button.fravaer-merke{cursor:pointer;text-decoration:underline;text-decoration-co
 .fravaer-rad{display:grid;gap:2px;width:100%;text-align:left;background:none;border:0;padding:10px 2px;min-height:52px;color:var(--tekst);cursor:pointer}
 .fravaer-rad:disabled{cursor:default;color:var(--tekst)}
 @media (max-width:760px){.fravaer-timer{grid-template-columns:1fr 1fr}.fravaer-timer > div:first-child{grid-column:1 / -1}}
+#fr-hel{accent-color:var(--gul)}
 /* Startpakke-demoen (jobb 1374): demolinja under toppen, bare for et demofirma (serveren sier det). */
 .demolinje{display:grid;gap:8px;padding:10px 16px;background:var(--kortflate);border-bottom:1px solid var(--linje);font-size:.9rem}
 .demo-rad{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -1181,3 +1221,14 @@ body.henvendelseside main{max-width:560px}
 @media (max-width:760px){
   .hv-knapper .knapp{flex:1 1 auto}
 }
+/* Påminnelser og oppfølging (jobb 1688, modul 28): «Mine påminnelser» på Min dag og lista i menyen. */
+.pm-mindag{margin:0 0 14px}
+.pm-mindag h2,.paaminnelser h3{font-size:1.05rem;margin:14px 0 8px}
+.pm-liste{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pm-rad{border:1px solid var(--linje);border-radius:var(--r-felt,10px);background:var(--kortflate);padding:10px 12px}
+.pm-rad.pm-forfalt{border-color:var(--tekst);box-shadow:inset 4px 0 0 var(--tekst)}
+.pm-topp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.pm-tekst{margin:4px 0;line-height:1.4;overflow-wrap:anywhere}
+.pm-linje{margin:0 0 4px}
+.pm-knapper,.pm-valg{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.paaminnelse textarea{width:100%}

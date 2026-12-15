@@ -162,3 +162,15 @@ export function forslagForTilbud(avtaler, { lagetAv = null, utforere = [], andre
   const f = forsteLedige(avtaler, [utforere, andre], varighetMin, fra, valg);
   return f && { ...f, avLager: false };
 }
+
+/** Standard starttid for ny avtale: neste hele time, aldri i fortiden. Etter kl. 18 (og i helg) neste arbeidsdag kl. 08:00; før kl. 07 samme dag kl. 08:00. */
+export function nesteHeleTime(naa = new Date()) {
+  const dag = dagStart(naa);
+  const m = minutter(naa);
+  if (m < 7 * 60 && ![0, 6].includes(dag.getDay())) return vedMin(dag, 8 * 60);
+  const neste = Math.floor(m / 60) * 60 + 60;
+  if (neste <= 18 * 60 && ![0, 6].includes(dag.getDay())) return vedMin(dag, neste);
+  let d = pluss(dag, 1);
+  while ([0, 6].includes(d.getDay())) d = pluss(d, 1);
+  return vedMin(d, 8 * 60);
+}

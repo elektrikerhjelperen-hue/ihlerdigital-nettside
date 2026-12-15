@@ -118,7 +118,7 @@ export async function gjor(fn) {
 
 /** Ja/nei-dialog. Gir true/false. */
 let bekreftApen = null; // den åpne bekreft-dialogens lukk (én #dialog-bekreft)
-export function bekreft(tittel, tekst, ja = 'OK', nei = 'Avbryt', { fare = false, avkryss = '' } = {}) {
+export function bekreft(tittel, tekst, ja = 'OK', nei = 'Avbryt', { fare = false, avkryss = '', lukket = false } = {}) {
   // En ny bekreft mens en er åpen: den gamle svarer «nei», så løftet (og knappen bak, ui.js vakt) aldri blir hengende.
   bekreftApen?.(false);
   return new Promise((svar) => {
@@ -135,7 +135,8 @@ export function bekreft(tittel, tekst, ja = 'OK', nei = 'Avbryt', { fare = false
       el('div', { klasse: 'knapper' },
         el('button', { type: 'button', klasse: 'knapp lys', tekst: nei, onclick: () => lukk(false) }),
         jaKnapp));
-    d.addEventListener('cancel', () => lukk(false), { once: true });
+    // lukket: svaret når dialogen lukkes med Esc uten å velge (standard: som «nei»). Brukes når «nei» også gjør noe (jobb 1775).
+    d.addEventListener('cancel', () => lukk(lukket), { once: true });
     d.showModal();
     (kryss ?? d.querySelector('.hoved')).focus();
   });

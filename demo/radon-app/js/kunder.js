@@ -2,7 +2,8 @@
 import { $, el, vis as melding, feiltekst, bekreft, erIos, erMac, erAndroid, debounce, ikon, typeMerke, gjor } from './ui.js';
 import { lagret } from './ulagret.js';
 import { TYPER, klokke, datoKort, fullAdresse, kartLenke, gyldigEpost } from './tid.js';
-import { S, firmaKontakt, hentKontakt, hentTilbudListe, kanSkrive, erPlanlegger, kanTilbud, hentArkiv, hentKunde, lagreKunde, slettKunde, hentAvtaler, medlem, visningsnavn, farge, KUNDEFELT } from './data.js';
+import { S, firmaKontakt, hentKontakt, hentTilbudListe, kanSkrive, erPlanlegger, kanTilbud, hentArkiv, hentKunde, hentKunder, lagreKunde, slettKunde, hentAvtaler, medlem, visningsnavn, farge, KUNDEFELT } from './data.js';
+import { dobbeltKunder } from './adresselogikk.js';
 import { apneAvtale } from './avtaledialog.js';
 import { nyttTilbud, apneTilbud } from './tilbudskjema.js';
 import { arkData, pdfKnapp } from './tilbudvis.js';
@@ -105,9 +106,11 @@ function sjekkFelt(v) {
 }
 
 function nyKunde() {
+  let likevel = false; // «Lagre likevel» er svart: ikke spør igjen i dette skjemaet
   const d = $('dialog-skjema');
   const feil = el('p', { klasse: 'feiltekst', role: 'alert', hidden: true });
   const venter = el('p', { klasse: 'sjekktale', role: 'status', id: 'ny-kunde-venter', hidden: true, tekst: VENT_TEKST });
+  const dobbelt = el('div', { klasse: 'varsel', id: 'ny-kunde-dobbelt', role: 'alert', hidden: true });
   const id = crypto.randomUUID(); // samme id ved nytt forsøk: aldri to like kunder om svaret ble borte
   const avbryt = new AbortController();
   d.addEventListener('close', () => avbryt.abort(), { once: true });
@@ -117,8 +120,22 @@ function nyKunde() {
       ev.preventDefault();
       const m = sjekkFelt(lesFelt(skjema));
       if (m) { feil.textContent = m; feil.hidden = false; return; }
-      const knapp = ev.submitter; knapp.disabled = true; feil.hidden = true;
+      const knapp = ev.submitter ?? skjema.querySelector('[type=submit]'); knapp.disabled = true; feil.hidden = true; dobbelt.hidden = true;
       try {
+        // Samme navn og adresse som en kunde vi har fra før: advarsel, ikke sperre (jobb 1692).
+        if (!likevel) {
+          const v0 = lesFelt(skjema);
+          const lik = v0.adresse ? dobbeltKunder(v0, await hentKunder(v0.navn, 50).catch(() => [])) : [];
+          if (lik.length) {
+            dobbelt.replaceChildren(
+              el('p', { tekst: `Det finnes allerede en kunde som heter ${lik[0].navn} på ${fullAdresse(lik[0])}.` }),
+              el('div', { klasse: 'handlinger' },
+                el('button', { type: 'button', klasse: 'knapp lys', id: 'dobbel-apne', tekst: 'Åpne eksisterende', onclick: () => { d.close(); location.hash = `kunder/${lik[0].id}`; } }),
+                el('button', { type: 'button', klasse: 'knapp gul', id: 'dobbel-likevel', tekst: 'Lagre likevel', onclick: () => { likevel = true; skjema.requestSubmit(); } })));
+            dobbelt.hidden = false;
+            return;
+          }
+        }
         // Uten nett: dialogen blir stående og lagrer selv når nettet er tilbake (med det som står i feltene da).
         const { rad } = await lagreMedNett(() => {
           const v = lesFelt(skjema);
@@ -132,7 +149,7 @@ function nyKunde() {
       } catch (e) { if (!e.avbrutt) { feil.textContent = feiltekst(e); feil.hidden = false; } } finally { knapp.disabled = false; venter.hidden = true; }
     },
   },
-  el('div', { klasse: 'innhold' }, el('h2', { tekst: 'Ny kunde' }), ...kundeFelt(null, true), venter, feil),
+  el('div', { klasse: 'innhold' }, el('h2', { tekst: 'Ny kunde' }), ...kundeFelt(null, true), venter, dobbelt, feil),
   el('div', { klasse: 'knapper' },
     el('button', { type: 'button', klasse: 'knapp lys', tekst: 'Avbryt', onclick: () => d.close() }),
     el('button', { type: 'submit', klasse: 'knapp gul', tekst: 'Lagre' })));

@@ -270,7 +270,7 @@ async function visSjekkliste(a, slag, { ferdig = false } = {}) {
   const teller = el('span', { klasse: 'chip teller' });
   const punktBoks = el('div', { klasse: 'sjekkpunkter' });
   const feltBoks = el('div', { klasse: 'sjekkfelter' });
-  const notat = el('textarea', { id: 's-notat', rows: 3, maxlength: 2000, verdi: o.verdier.notat ?? '', disabled: !skriv, 'aria-label': 'Merknad' });
+  const notat = el('textarea', { id: 's-notat', rows: 3, maxlength: 2000, verdi: o.verdier.notat ?? '', disabled: !skriv, 'aria-label': o.liste.felt.some((f) => /^merknad$/i.test(f.navn)) ? 'Notat' : 'Merknad' });
 
   /** Punktene og feltene ut fra lista (på nytt hvis malen på serveren var en annen enn den vi åpnet med). */
   const tegnListe = () => {
@@ -406,7 +406,7 @@ async function visSjekkliste(a, slag, { ferdig = false } = {}) {
     tilstand,
     punktBoks,
     feltBoks,
-    el('label', { for: 's-notat', tekst: 'Merknad' }), notat,
+    el('label', { for: 's-notat', tekst: o.liste.felt.some((f) => /^merknad$/i.test(f.navn)) ? 'Notat' : 'Merknad' }), notat,
     bildeBoks({ kunde: a.kunde_id, avtale: a.id, kanLeggeInn: kanTaBilde(a, kanPlanlegge) }),
     hoppKnapp, hoppBoks, feil),
   el('div', { klasse: 'knapper' },
