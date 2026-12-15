@@ -31,7 +31,7 @@ html:root .f .wow-steg p:not(.wow-tid){margin:8px 0 0;color:var(--vent2);max-wid
 .wow-stabel img.paa{opacity:1}
 .wow-ring{position:absolute;box-sizing:border-box;border:2px solid var(--merke);border-radius:6px;opacity:0;transition:opacity .25s ease;pointer-events:none;outline:4px solid color-mix(in srgb,var(--merke) 22%,transparent)}
 .wow-ring.paa{opacity:1;transition:opacity .4s ease .45s}
-.wow-merke{margin:10px 0 0;font:500 .8125rem/1.2 var(--tekst);color:var(--vent2);text-align:center}
+.wow-merke{margin:10px 0 0;font:500 .8125rem/1.2 var(--tekst);color:var(--vent2);text-align:center;white-space:nowrap}
 .wow-pc .wow-skjerm{border:1px solid var(--strek);border-radius:8px}
 .wow-tlf .wow-skjerm{border:6px solid #14161a;border-radius:30px;background:#14161a}
 .wow-tlf .wow-stabel{border-radius:24px;overflow:hidden}

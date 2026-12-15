@@ -4,6 +4,8 @@
 (() => {
   const rot = document.querySelector('.wow');
   if (!rot || matchMedia('(prefers-reduced-motion: reduce)').matches || !window.requestAnimationFrame) return;
+  // Eldre nettlesere og svært lave skjermer får stegene under hverandre i stedet.
+  if (!(window.CSS && CSS.supports && CSS.supports('height', '1svh')) || innerHeight < 480) return;
   const B = rot.dataset.bilder;
   // Hvert steg: hvilken skjerm som er i front, og bildene i rekkefølge.
   // v = utsnitt på PC [midt-x, midt-y, forstørrelse], m = utsnitt på smal skjerm. r = ring rundt det som er nytt [x, y, b, h] i bildets egne mål.
@@ -24,8 +26,14 @@
   const bane = rot.querySelector('.wow-bane'), scene = rot.querySelector('.wow-scene'), liste = rot.querySelector('.wow-steg');
   const tekster = [...liste.children];
   const brett = el('div', 'wow-brett', scene);
-  brett.setAttribute('role', 'img');
-  brett.setAttribute('aria-label', 'Skjermbilder fra verktøyet som følger stegene i teksten: kontorets PC og telefonen ute.');
+  // Skjermleser: scenen er pynt; beskrivelsen av bildene flyttes inn i teksten til hvert steg, og de statiske bildene tas bort så de ikke hentes.
+  brett.setAttribute('aria-hidden', 'true');
+  tekster.forEach((li) => {
+    const fig = li.querySelector('.wow-statisk'); if (!fig) return;
+    const alt = [...fig.querySelectorAll('img')].map((i) => i.alt).filter(Boolean).join(' ');
+    if (alt) { const sp = el('span', 'p-skjult', li.querySelector('.wow-tekst')); sp.textContent = ' Bildet viser: ' + alt; }
+    fig.remove();
+  });
   const enheter = {};
   for (const [navn, merke] of [['pc', 'Kontoret'], ['tlf', 'Montørens telefon']]) {
     const fig = el('div', 'wow-enhet wow-' + navn, brett);
@@ -37,7 +45,7 @@
   // Alle bildene legges oppå hverandre i den rekkefølgen de vises; de senere tones inn over de tidligere.
   // Steg med flere bilder får lengre rulling, så hvert bilde rekker å stå stille.
   const VEKT = STEG.map((s) => 1 + .55 * (s.bilder.length - 1)), SUM = VEKT.reduce((a, b) => a + b, 0), U = 1 / SUM;
-  const G = VEKT.reduce((a, v) => (a.push(a.at(-1) + v * U), a), [0]);
+  const G = VEKT.reduce((a, v) => (a.push(a[a.length - 1] + v * U), a), [0]);
   const TONE = 0.1 * U;
   rot.style.setProperty('--wow-n', SUM.toFixed(2));
   for (const [navn, f] of Object.entries(FOR)) {
@@ -78,6 +86,7 @@
   function tegn() {
     ventet = false;
     const r = bane.getBoundingClientRect(), lengde = r.height - scene.offsetHeight;
+    if (r.bottom < -innerHeight || r.top > 2 * innerHeight) { if (varFast) { document.documentElement.classList.remove('wow-fast'); varFast = false; } return; }
     const p = lengde > 0 ? klem((scene.getBoundingClientRect().top - r.top) / lengde) : 0;
     let i = 0; while (i < N - 1 && p >= G[i + 1]) i++;
     // Hvilken skjerm som er i front: glir over i starten av hvert steg.
@@ -120,7 +129,7 @@
     se('15% 0px', false); se('0px', true);
   } else hent(true);
   addEventListener('scroll', be, { passive: true });
-  addEventListener('resize', maal);
+  let rs = 0; addEventListener('resize', () => { cancelAnimationFrame(rs); rs = requestAnimationFrame(maal); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(maal);
   maal();
 })();
