@@ -21,6 +21,13 @@ Forsiden og /prov/ er håndskrevne (`index.html`, `prov/index.html`) og bygges i
 - Under «Fagmannens brev» og eldre avsnitt står historikk; der det er uenig, gjelder dette avsnittet.
 - `test-forside.mjs` og `test-prov.mjs` forventer to skript på forsiden (`/prov/prov.js`, `/taste.js`) og tre på /prov/ (også `/skript.js`).
 
+## Forhåndsvisning: «En arbeidsdag» (jobb 1774, 15.12.2026 – ikke på forsiden ennå)
+`/forhandsvisning/wow/` er en kopi av forsiden (noindex) med én ny del etter heroen: en scene som står fast mens man ruller, der ekte skjermbilder fra verktøyet (demofirmaet «Ditt Firma AS» på testbasen, oppdiktede data) byttes på PC-en og telefonen i seks steg: kontoret legger inn jobben, den ligger på montørens telefon, sjekkliste og bilde, tilbudet snakkes inn, kunden godtar, kontoret ser det.
+- Filer: `forhandsvisning/wow/wow.js` (stegene står øverst i `STEG`: bilde, utsnitt for PC og smal skjerm, ring), `wow.css`, `bilder/`. Rullingen kapres ikke; bare transform og opacity endres. Bildene hentes først når besøkeren begynner å rulle.
+- Uten skript, ved redusert bevegelse, i eldre nettlesere og på svært lave skjermer står stegene under hverandre med bilde og tekst.
+- Nye skjermbilder: `~/Apper/Grunnmur/test/e2e/wow-bilder.mjs` (ikke i git) → `~/Apper-filer/ihlerdigital-nettside-filer/wow/raa/` med INDEKS.md (koordinater). Film og stillbilder: `node _bygg/wow-film.mjs <mappe>`. Måling: `node _bygg/wow-maal.mjs <mappe>` (må kjøres med vindu; skriptene ruller med `behavior:'instant'` fordi siden har myk rulling).
+- Skal den inn på forsiden: flytt delen og `wow.css`/`wow.js` til roten, og oppdater `test-forside.mjs` (tre skript). Skjermbildene viser oppdiktede priser i et kundetilbud; forsiden har ellers ingen pristall.
+
 ## Utseende: «Fagmannens brev» (fra 10.12.2026, jobb 1548/1550)
 Kristian valgte forslag 3 (fasit: `~/Apper-filer/Grunnmur/ihler-digital-design/stilvalg/forslag-3.png`, `VALG.md`). Dette er nå Ihler Digitals utseende på nett; logoen (femlederen) er uendret.
 - **Skrift:** Source Serif 4 (vanlig vekt) i overskrifter, Schibsted Grotesk ellers. Ingen versaler, smal skrift eller skrivemaskinskrift.
