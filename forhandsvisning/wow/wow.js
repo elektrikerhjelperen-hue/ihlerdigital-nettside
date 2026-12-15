@@ -124,10 +124,13 @@
 
   // Bildene hentes først når delen nærmer seg, så første skjerm ikke blir tregere: de to første stegene litt før, resten når delen er på skjermen.
   const hent = (alle) => { for (const e of Object.values(enheter)) for (const b of e.bilder) if (!b.img.src && (alle || b.steg < 2)) b.img.src = b.img.dataset.src; };
-  if ('IntersectionObserver' in window) {
+  // Ingenting hentes før besøkeren har begynt å rulle, så bildene aldri konkurrerer med første skjerm.
+  const start = () => {
+    if (!('IntersectionObserver' in window)) return hent(true);
     const se = (marg, alle) => { const io = new IntersectionObserver((t) => { if (t.some((x) => x.isIntersecting)) { hent(alle); io.disconnect(); } }, { rootMargin: marg }); io.observe(bane); };
-    se('15% 0px', false); se('0px', true);
-  } else hent(true);
+    se('60% 0px', false); se('0px', true);
+  };
+  if (scrollY > 0) start(); else addEventListener('scroll', start, { passive: true, once: true });
   addEventListener('scroll', be, { passive: true });
   let rs = 0; addEventListener('resize', () => { cancelAnimationFrame(rs); rs = requestAnimationFrame(maal); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(maal);
