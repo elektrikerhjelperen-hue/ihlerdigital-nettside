@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<!-- Jobb 1773 (P3 fra «Karls første dag»): mottakssiden for invitasjonslenka i e-posten. Ingen innlogging, ingen nettkall:
+     connect-src er ikke tillatt i det hele tatt, så koden kan ikke sendes noe sted fra siden. Ingen sporing, ingen lagring. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Bli med i Elektrikerhjelpen</title>
+<link rel="stylesheet" href="bli-med.css">
+<link rel="icon" href="data:,">
+<script src="js/bli-med.js" defer></script>
+</head>
+<body>
+<main class="ark">
+  <p class="merke">Elektrikerhjelpen</p>
+  <h1>Bli med i bedriften</h1>
+
+  <div id="med-kode" hidden>
+    <p>Trykk på knappen på telefonen der appen er installert.</p>
+    <p><a id="aapne" class="knapp" href="#">Åpne Elektrikerhjelpen</a></p>
+
+    <h2>Virker ikke knappen?</h2>
+    <ol>
+      <li>Åpne appen og logg inn med e-posten som fikk invitasjonen.</li>
+      <li>Gå til Konto og info › Sikkerhetskopi og synk › «Jeg har en invitasjon».</li>
+      <li id="steg-kort" hidden>Skriv koden <strong id="kort" class="kode"></strong></li>
+      <li id="steg-lang" hidden>Lim inn koden. <button type="button" id="kopier" class="lenke">Kopier koden</button></li>
+    </ol>
+    <p id="kopiert" class="liten" role="status" hidden>Koden er kopiert.</p>
+    <p class="liten">Har du ikke appen? Søk etter Elektrikerhjelpen i App Store eller Google Play, og trykk på lenka i e-posten igjen.</p>
+    <p class="liten">Koden virker én gang og i 7 dager, og bare når du logger inn med e-posten invitasjonen ble sendt til.</p>
+  </div>
+
+  <div id="uten-kode" hidden>
+    <p>Lenka mangler koden. Åpne appen og skriv koden som står i e-posten under Konto og info › Sikkerhetskopi og synk › «Jeg har en invitasjon».</p>
+  </div>
+</main>
+</body>
+</html>

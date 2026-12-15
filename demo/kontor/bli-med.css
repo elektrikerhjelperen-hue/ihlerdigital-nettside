@@ -1,0 +1,15 @@
+/* Jobb 1773: mottakssiden for invitasjonslenka. Samme gule knapp og skrift som kontorsiden og appen, ellers et hvitt ark. */
+:root { color-scheme: light dark; --gul: #ffd60a; --tekst: #18181b; --gra: #52525b; --flate: #fff; --lenke: #6b5600; }
+@media (prefers-color-scheme: dark) { :root { --tekst: #ececef; --gra: #a6a6ad; --flate: #18181b; --lenke: #ffd60a; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--flate); color: var(--tekst); font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.ark { max-width: 34rem; margin: 0 auto; padding: 28px 20px 40px; }
+.merke { display: inline-block; background: var(--gul); color: #000; font-weight: 700; font-size: 15px; padding: 4px 10px; border-radius: 6px; margin: 0 0 20px; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 12px; }
+h2 { font-size: 18px; margin: 32px 0 8px; }
+ol { padding-left: 1.3em; margin: 0 0 16px; }
+li { margin: 6px 0; }
+.knapp { display: block; text-align: center; background: var(--gul); color: #000; font-weight: 700; text-decoration: none; border-radius: 12px; padding: 16px 18px; margin: 18px 0 6px; font-size: 18px; }
+.kode { font-size: 22px; letter-spacing: .08em; white-space: nowrap; }
+.lenke { background: none; border: 0; color: var(--lenke); text-decoration: underline; font: inherit; padding: 0; cursor: pointer; }
+.liten { color: var(--gra); font-size: 15px; }
