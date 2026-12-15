@@ -163,6 +163,29 @@ export async function bekreftKode(epost, kode) {
   settOkt(svar);
 }
 
+// ---------------------------------------------------------------- totrinn (jobb 1732, Supabase Auth MFA / TOTP)
+// Brukes bare når SERVER.totrinn er på. Koden fra appen bekreftes hos Supabase Auth, som gir en ny økt med aal2.
+
+/** Tilgangstokenet til økta (bare til å lese «aal» i totrinnregler.js). */
+export const tilgangstoken = () => okt?.access_token ?? null;
+/** Brukeren med faktorene (factors: [{ id, factor_type, status }]). */
+export const hentBruker = () => kall('GET', '/auth/v1/user');
+/** Ny TOTP-faktor (ikke bekreftet): { id, totp: { qr_code, secret, uri } }. */
+export const meldPaaTotp = () => kall('POST', '/auth/v1/factors', {
+  kropp: { factor_type: 'totp', friendly_name: 'Elektrikerhjelpen Kontor', issuer: 'Elektrikerhjelpen' },
+});
+export const fjernFaktor = (id) => kall('DELETE', `/auth/v1/factors/${encodeURIComponent(id)}`);
+
+/** Koden fra appen (6 sifre): utfordring + bekreftelse. Bytter til den nye økta (aal2); 8 t / 30 min regnes fortsatt fra første innlogging. */
+export async function bekreftTotp(faktorId, kode) {
+  const gen = generasjon;
+  const id = encodeURIComponent(faktorId);
+  const utfordring = await kall('POST', `/auth/v1/factors/${id}/challenge`, { kropp: {} });
+  const svar = await kall('POST', `/auth/v1/factors/${id}/verify`, { kropp: { challenge_id: utfordring.id, code: String(kode) } });
+  if (gen !== generasjon || !okt) throw new ApiFeil(401, 'ingen_okt', 'Logget ut'); // logget ut mens vi ventet: ingen ny økt
+  settOkt(svar);
+}
+
 async function forny() {
   if (!okt?.refresh_token) throw new ApiFeil(401, 'ingen_okt', 'Ikke innlogget');
   if (!fornyer) {

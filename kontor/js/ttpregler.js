@@ -84,7 +84,7 @@ export function forsokStatus(f) {
     case 'uviss': return { kode: 'uviss', tekst: TEKST.uviss };
     case 'feil': return { kode: 'feil', tekst: f.feil_tekst || feilTekst(f.feil_kode) };
     case 'avbrutt': return { kode: 'avbrutt', tekst: 'Avsluttet' };
-    case 'venter_nett': return { kode: 'sender', tekst: 'Sender … (venter på nett)' };
+    case 'venter_nett': return { kode: 'venter_nett', tekst: 'Venter på nett' };
     default: return { kode: 'sender', tekst: 'Sender …' };
   }
 }

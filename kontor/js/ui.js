@@ -1,6 +1,6 @@
 // Felles hjelpere for skjermen (jobb 1135: delt mellom app.js og kundeside.js). All tekst med textContent.
 import { dagStart } from './flett.js';
-import { erUtdatert, UTDATERT_TEKST } from './feilregler.js';
+import { erUtdatert, UTDATERT_TEKST, erTotrinnFeil, TOTRINN_TEKST } from './feilregler.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -70,6 +70,7 @@ export function vis(tekst, { angre = null, feil = false, ms = angre ? 15_000 : 1
 
 export function feiltekst(e) {
   if (e?.status === 429 || /over_(request|email|sms)_rate_limit|rate limit|request limit/i.test(`${e?.kode} ${e?.message}`)) return 'For mange innlogginger akkurat nå. Prøv igjen om noen minutter.';
+  if (erTotrinnFeil(e)) return TOTRINN_TEKST; // jobb 1732: før «ikke lov» (samme kode 42501)
   if (e?.status === 403 || e?.kode === '42501') return 'Du har ikke lov til dette.';
   if (e?.status === 402) return 'Bedriften trenger Prosjekt eller Firma for dette.';
   // B3 (jobb 1519): databasen er nyere enn siden (manglende funksjon/kolonne): norsk tekst, den tekniske står bare i konsollen.

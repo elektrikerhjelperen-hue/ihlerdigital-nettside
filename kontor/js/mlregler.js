@@ -1,6 +1,6 @@
 // Materialliste til Tripletex (jobb 1292, kontrakt ~/Apper-filer/Elektrikerhjelpen/materialliste/FORMAT.md): rene funksjoner,
 // testet i test/materialliste.test.mjs. Tekstene er de samme på iOS, Android og kontorsiden (FORMAT §1 og §2 «Svar og feil»).
-import { erUtdatert, UTDATERT_TEKST } from './feilregler.js';
+import { erUtdatert, UTDATERT_TEKST, erTotrinnFeil, TOTRINN_TEKST } from './feilregler.js';
 
 export const MAKS_LINJER = 300;
 export const MAKS_ANTALL = 100000;
@@ -62,6 +62,7 @@ export const kanEndres = (r) => ['sendt', 'feil', 'godkjent'].includes(r?.status
 export const FEIL_TEKST = {
   ikke_innlogget: 'Logg inn på nytt',
   ikke_tilgang: 'Du har ikke tilgang til denne lista',
+  totrinn: TOTRINN_TEKST,
   ikke_paa: 'Materialliste er slått av i bedriften',
   ukjent_kunde: 'Fant ikke kunden',
   endret_av_andre: 'Lista er endret et annet sted – last inn på nytt',
@@ -80,6 +81,8 @@ export function feilKode(e) {
   if (!e) return null;
   if (e.status === 0) return 'ingen_nett';
   for (const k of [e.kode, e.message]) if (typeof k === 'string' && FEIL_TEKST[k]) return k;
+  if (erTotrinnFeil(e)) return 'totrinn'; // jobb 1732
+  if (e.kode === '42501') return 'ikke_tilgang'; // «Ikke lov» fra serveren (rolle/RLS), jobb 1674
   if (e.status === 401) return 'ikke_innlogget';
   return null;
 }
@@ -87,7 +90,10 @@ export function feilKode(e) {
 export function feilTekst(e) {
   const k = feilKode(e);
   if (!k && erUtdatert(e)) return UTDATERT_TEKST;
-  return k ? FEIL_TEKST[k] : (e?.message || 'Noe gikk galt.');
+  if (k) return FEIL_TEKST[k];
+  // Jobb 1674 (sikkerhet 11): ukjent feil = rå servertekst (SQL, tabellnavn). Den vises ikke, bare i konsollen.
+  if (e) console.warn('Ukjent serverfeil (materialliste):', e?.kode ?? '', e?.message ?? e);
+  return FEIL_TEKST.serverfeil;
 }
 
 // ---------------------------------------------------------------- antall
@@ -164,6 +170,16 @@ export function leggTilRomkart(linjer, forslag, nyId = uuid) {
 export const romkartForslag = (deler) => deler.flatMap((d) => d.linjer.map((l) => ({ navn: l.navn, antall: l.antall, enhet: l.enhet })));
 
 // ---------------------------------------------------------------- søk i Tripletex-varene
+
+// Jobb 1773 (ML1 fra «Karls første dag»): serverens kopi av varene (tripletex_varer) fylles bare når noen ber serveren hente.
+// Som kundene (ttkunder.js henter hver gang lista åpnes; serveren slipper høyst én henting i minuttet): be om henting når
+// kopien er tom, aldri er hentet, eller er eldre enn ett minutt.
+export const VARER_GRENSE_MS = 60_000;
+export function trengerVareHenting({ varer, varerHentet, naa = Date.now() }) {
+  if (!Array.isArray(varer) || !varer.length || !varerHentet) return true;
+  const t = new Date(varerHentet).getTime();
+  return !Number.isFinite(t) || naa - t > VARER_GRENSE_MS;
+}
 
 /** Søk på navn, varenummer eller elnummer (minst 1 tegn). Treff som begynner med søket først, så navn. Inaktive tas ikke med. */
 export function sokVarer(varer, sok, maks = 20) {

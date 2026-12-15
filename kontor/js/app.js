@@ -33,7 +33,9 @@ import { dagStart, fraSekunder } from './flett.js';
 import { settOppKalender, kalenderVisning, kalenderTittel, tomKalender } from './kalender.js';
 import { sorterKolonne, plassVedFlytting, harPlass } from './rekkefolge.js';
 import { tidFor, tidTekst, klokkeslett, tidFraSkjema } from './kalendertid.js';
-import { settOppMontorer, montorerVisning, montorerTittel, tomMontorer, hentMontorer, antallMed } from './montorer.js';
+import { settOppMontorer, montorerVisning, montorerTittel, tomMontorer, hentMontorer, antallMed, antallInviterte, kanEndreFolk } from './montorer.js';
+import { INGEN_BEDRIFT_TEKST, forsteSteg, visHurtigPaa } from './komigang.js';
+import { settOppTotrinn, tomTotrinn, hentTotrinn, totrinnKort, totrinnPaa, faktorSomMaaBekreftes, visKodeSporsmal, skjulKodeSporsmal } from './totrinn.js';
 import {
   $, el, DAG, DAG_LANG, MND, MND_LANG, idag, pluss, sammeDag, p2, klokke, datoKort, datoLang, tidKort, isoDag, fraIsoDag,
   vis, visUtdatert, feiltekst, gjor, bekreft, registrerUlagret, samleUlagret, harUlagretTekst, lagreAltUlagret, gjenopprettUlagret,
@@ -72,7 +74,7 @@ async function loggUt(grunn) {
   // Felt utenfor det som tømmes (hurtiglinja, søk): ingen tekst står igjen til neste som logger inn (jobb 1517).
   for (const x of $('hoved').querySelectorAll('textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])')) x.value = '';
   delete $('kundekort').dataset.kunde;
-  tomAppData(); tomSkjemaer(); tomKoder(); tomMontorer(); tomKalender(); tomMl(); tomTtp(); tomAvvik(); menyRediger = false;
+  tomAppData(); tomSkjemaer(); tomKoder(); tomMontorer(); tomKalender(); tomMl(); tomTtp(); tomAvvik(); tomTotrinn(); menyRediger = false;
   if ($('dialog').open) $('dialog').close();
   if ($('dialog-bekreft').open) $('dialog-bekreft').close();
   tom();
@@ -95,6 +97,7 @@ function visInnlogging() {
   $('hoved').hidden = true; $('velg').hidden = true; $('innlogging').hidden = false;
   // Tilbake til første steg (e-post), også når innloggingen vises etter en utlogging uten ny lasting.
   $('skjema-epost').hidden = false; $('skjema-kode').hidden = true; $('kode').value = '';
+  skjulKodeSporsmal();
   $('testmerke').hidden = !SERVER.test;
   const grunn = new URLSearchParams(location.search).get('ut');
   const tekst = { annen: 'Du logget ut i en annen fane.', tid: 'Du ble logget ut etter 8 timer.', stille: 'Du ble logget ut etter 30 minutter uten bruk.', borte: 'Innloggingen gikk ut. Logg inn igjen.', tilgang: 'Du har ikke tilgang til bedriften lenger.' }[grunn];
@@ -141,7 +144,7 @@ function oppsettInnlogging() {
     try {
       await bekreftKode($('epost').value, $('kode').value);
       $('kode').value = '';
-      await etterInnlogging();
+      await etterKode();
     } catch (e) {
       feil(e.status === 400 || e.status === 403 ? 'Feil eller utløpt kode. Prøv igjen, eller be om en ny.' : feiltekst(e));
     } finally { if (knapp) knapp.disabled = false; }
@@ -160,8 +163,17 @@ function visIngenTilgang(andre) {
   $('velg-tittel').textContent = 'Ingen tilgang';
   $('velg-tekst').textContent = andre.length
     ? 'Nettsiden er for installatør og kontor. Montører og lærlinger bruker appen på telefonen.'
-    : 'Kontoen er ikke med i en bedrift med Elektrikerhjelpen Kontor.';
+    : INGEN_BEDRIFT_TEKST; // jobb 1773 (E1): si hva man gjør
   $('velg-liste').replaceChildren();
+}
+
+// Jobb 1732: har brukeren totrinnsinnlogging (bekreftet faktor) og økta bare e-postkoden, spørres det om koden fra appen først.
+async function etterKode() {
+  if (totrinnPaa()) {
+    const faktor = await faktorSomMaaBekreftes();
+    if (faktor) return visKodeSporsmal(faktor);
+  }
+  return etterInnlogging();
 }
 
 async function etterInnlogging() {
@@ -198,7 +210,7 @@ window.addEventListener('samtidig-annen', (e) => {
 /** Bedriftsnavn, «(bare lesing)», hurtiglinja og forklaringen når avtalen er utløpt (serveren sier kan_skrive=false). */
 function oppdaterTilgangVisning() {
   $('bedrift-navn').textContent = `${lager.bedrift.navn} · ${rolleNavn(lager.tilgang.rolle)}${lager.kanEndre ? '' : ' (bare lesing)'}`;
-  $('hurtig').hidden = !lager.kanEndre;
+  $('hurtig').hidden = !visHurtigPaa(visning.type, lager.kanEndre); // jobb 1773: ikke på Skjemaer o.l. etter tilgangssjekken
   $('avtale-utlopt').hidden = lager.kanSkrive;
   $('avtale-utlopt').textContent = lager.kanSkrive ? '' : 'Bedriftens avtale er utløpt. Alt kan leses, men endringer venter til avtalen er fornyet – også de montørene gjør i appen. Ta kontakt med Kristian.';
 }
@@ -216,7 +228,7 @@ async function aapneBedriftNr(m, andre, nr) {
     if (e.status === 403) return visIngenTilgang([...andre, m]);
     throw e;
   }
-  tomAppData(); tomSkjemaer(); tomKoder(); tomMontorer(); tomMl(); tomTtp(); tomAvvik();
+  tomAppData(); tomSkjemaer(); tomKoder(); tomMontorer(); tomMl(); tomTtp(); tomAvvik(); tomTotrinn();
   $('innlogging').hidden = true; $('velg').hidden = true; $('hoved').hidden = false;
   $('testmerke2').hidden = !SERVER.test;
   oppdaterTilgangVisning();
@@ -230,6 +242,8 @@ async function aapneBedriftNr(m, andre, nr) {
   await hentTtp().catch(() => {}); tegn();
   // Jobb 1451: Avvik og skader (av/på, rettigheter og lista). Feil her stopper ingenting.
   await hentAvvik().catch(() => {}); tegn();
+  // Jobb 1732: totrinnsinnlogging (bare når SERVER.totrinn er på). Feil her stopper ingenting.
+  await hentTotrinn().catch(() => {}); tegn();
   if (nr !== apning) return; // logget ut (eller annen bedrift) mens vi hentet: teksten venter på neste innlogging
   if (bevart) {
     const b = bevart; bevart = null;
@@ -353,6 +367,7 @@ function gaaTil(v) {
   if (nyKunde) hentAppData(v.id).then(tegn).catch(() => {});
   if (nyKunde || v.fane === 'prosjekter') pingHentTtp().then(tegn).catch(() => {});
   if (v.type === 'medlemmer') hentMontorer({ tving: true }).catch(() => {});
+  if (v.type === 'medlemmer' && totrinnPaa()) hentTotrinn().then(tegn).catch(() => {});
   // Materiallister: hent på nytt når siden, kunden eller en liste åpnes (FORMAT §3). Åpne lister uten endringer glemmes.
   if (v.type !== 'ml') slippUendret();
   if (['materiell', 'ml', 'skjemaer'].includes(v.type) || nyKunde || v.fane === 'materiell') hentMl().then(tegn).catch(() => {});
@@ -585,6 +600,7 @@ function tegnInnhold() {
     if (forfalt.length) deler.push(gruppe('Forfalt', { klasse: 'forfalt' }), ...forfalt.map(oppgaveRad));
     deler.push(gruppe('I dag', { slipp: (id) => flyttFrist(id, i), testid: 'dag-0' }), ...iDag.map(oppgaveRad));
     if (!forfalt.length && !iDag.length) deler.push(el('div', { klasse: 'tom', tekst: lager.sistHentet ? 'Ingen oppgaver i dag.' : IKKE_HENTET }));
+    if (lager.sistHentet) deler.push(komIGang());
   } else if (v.type === 'kommende') {
     tittel = 'Kommende'; under = 'i dag og neste 14 dager';
     for (let n = 0; n <= 14; n++) {
@@ -612,7 +628,7 @@ function tegnInnhold() {
     deler.push(...dokumenterVisning());
   } else if (v.type === 'medlemmer') {
     ({ tittel, under } = montorerTittel());
-    deler.push(...montorerVisning(), bedriftKort(), ttpBedriftKort(), avvikBedriftKort()); // bryterne «Materialliste til Tripletex», kunder/prosjekter og «Avvik og skader» (bare installatøren)
+    deler.push(...montorerVisning(), totrinnKort(), bedriftKort(), ttpBedriftKort(), avvikBedriftKort()); // bryterne «Materialliste til Tripletex», kunder/prosjekter og «Avvik og skader» (bare installatøren)
   } else if (v.type === 'materiell') {
     ({ tittel, under } = materiellTittel());
     deler.push(...materiellVisning());
@@ -683,9 +699,31 @@ function tegnInnhold() {
 
   $('tittel').replaceChildren(...[tittel, under ? el('small', { tekst: under }) : null].filter((x) => x != null));
   $('hjelp-oppgave').hidden = ['kunder', 'skjemaer', 'dokumenter', 'tavle', 'kalender', 'medlemmer', 'slettet', 'materiell', 'ml', 'avvik'].includes(v.type) || (v.type === 'kunde' && (v.fane ?? 'oppgaver') !== 'oppgaver');
-  $('hurtig').hidden = !lager.kanEndre || ['skjemaer', 'dokumenter', 'kunder', 'kalender', 'medlemmer', 'slettet', 'materiell', 'ml', 'avvik'].includes(v.type);
+  $('hurtig').hidden = !visHurtigPaa(v.type, lager.kanEndre);
   liste.className = `liste vis-${v.type}`;
   liste.replaceChildren(...deler.filter(Boolean));
+}
+
+// Jobb 1773 (E2): ny bedrift uten jobber får tre steg på «I dag». De forsvinner når det finnes en jobb.
+function komIGang() {
+  const kanInvitere = kanEndreFolk();
+  const steg = forsteSteg({
+    jobber: [...lager.oppgaver.values()].filter(synlig).length, kunder: kundeListe().length,
+    medlemmer: lager.medlemmer.filter((m) => m.aktiv).length, invitasjoner: antallInviterte(), kanEndre: lager.kanEndre, kanInvitere,
+  });
+  if (!steg) return null;
+  if (kanInvitere) hentMontorer().catch(() => {}); // åpne invitasjoner teller som gjort (høyst én henting i minuttet)
+  const handling = {
+    montorer: () => gaaTil({ type: 'medlemmer' }),
+    kunde: async () => { const k = await kundeDialog(); if (k) gaaTil({ type: 'kunde', id: k.id }); },
+    jobb: () => { const inp = $('hurtig-linje'); inp.scrollIntoView({ block: 'center' }); inp.focus(); },
+  };
+  return el('section', { klasse: 'kom-i-gang', 'data-test': 'kom-i-gang' },
+    el('h2', { tekst: 'Kom i gang' }),
+    el('ol', {}, ...steg.map((x) => el('li', { 'data-test': `steg-${x.id}`, 'data-gjort': x.gjort ? 'ja' : null },
+      el('button', { type: 'button', klasse: 'lenke', tekst: x.tekst, onclick: handling[x.id] }),
+      x.gjort ? el('span', { klasse: 'liten', tekst: ' – gjort' }) : null))),
+    el('p', { klasse: 'liten', tekst: 'Stegene forsvinner når den første jobben er laget.' }));
 }
 
 function slettetRad(tekst, tid, onAngre) {
@@ -1161,7 +1199,7 @@ function tegnSjekk(id, fokus = null) {
       el('button', { type: 'button', klasse: 'knapp liten-knapp', tekst: '+ Tekst', onclick: ny('tekst') }),
       el('button', { type: 'button', klasse: 'knapp liten-knapp', tekst: '+ Overskrift', onclick: ny('overskrift') }),
       fraSkjema),
-    les || !sjekk.length ? null : el('p', { klasse: 'liten', tekst: 'Enter = ny linje · Backspace på tom linje sletter den. Sjekklista vises foreløpig ikke i appen.' })].filter(Boolean));
+    les || !sjekk.length ? null : el('p', { klasse: 'liten', tekst: 'Enter = ny linje · Backspace på tom linje sletter den. Montøren ser sjekklista i appen (fanen Notat).' })].filter(Boolean));
   if (fokus !== null) boks.querySelectorAll('[data-test="sjekk-tekst"]')[fokus]?.focus();
 }
 
@@ -1699,6 +1737,7 @@ async function start() {
   settOppMontorer({ tegn });
   settOppMl({ tegn, gaaTil, romkart: romkartForslagFor });
   settOppAvvik({ tegn, gaaTil });
+  settOppTotrinn({ tegn, loggUt: () => loggUt(), videre: () => etterInnlogging() });
   // B3 (jobb 1355): varselet til montøren gikk ikke (nett, 403, 5xx). Jobben er lagret; det prøves igjen ved neste henting.
   vedPushFeil((hvem, _e, endelig) => vis(endelig ? `Varselet til ${hvem} gikk ikke. Jobben er lagret og vises i appen, men det kom ikke varsel på telefonen.` : `Jobben er lagret. Varselet til ${hvem} ble ikke sendt nå – det går ved neste forsøk.`, { ms: 10_000 }));
   registrerUlagretApp();
@@ -1713,7 +1752,7 @@ async function start() {
   if (o) {
     const g = utloptGrunn();
     if (g) return loggUt(g);
-    try { await etterInnlogging(); return; } catch (e) { console.error(e); return loggUt('borte'); }
+    try { await etterKode(); return; } catch (e) { console.error(e); return loggUt('borte'); }
   }
   visInnlogging();
 }

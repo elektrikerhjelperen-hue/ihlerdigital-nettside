@@ -5,8 +5,8 @@
 // Alt ligger bare i minnet: aldri kundedata i nettleserens lager. Ulagrede endringer varsles før siden lukkes.
 // All tekst settes med textContent (el()).
 import { lager, synlig } from './data.js';
-import { rpc, sendPush, tripletexMaterialliste, tripletexNyVare } from './api.js';
-import { tripletexKoblet, kundeITripletex, navnPaa } from './dok.js';
+import { rpc, sendPush, tripletexMaterialliste, tripletexNyVare, tripletexFunksjon } from './api.js';
+import { tripletexKoblet, kundeITripletex, navnPaa, tt } from './dok.js';
 import { el, vis, bekreft, tidKort, registrerUlagret } from './ui.js';
 import { ikon } from './ikoner.js';
 import * as R from './mlregler.js';
@@ -106,8 +106,18 @@ async function hentVarer() {
   if (ml.varer && Date.now() - ml.varerTid < 5 * 60_000) return;
   if (!tripletexKoblet()) { ml.varer = []; ml.varerTid = Date.now(); return; }
   try {
-    const v = (await rpc('tripletex_varer', { p_bedrift: lager.bedrift.id })) ?? [];
-    ml.varer = Array.isArray(v) ? v : []; ml.varerTid = Date.now(); ml.varerFeil = null;
+    const les = async () => { const v = (await rpc('tripletex_varer', { p_bedrift: lager.bedrift.id })) ?? []; return Array.isArray(v) ? v : []; };
+    let v = await les();
+    // Jobb 1773 (ML1): tom eller gammel kopi → be serveren hente fra Tripletex først. «For ofte» (en annen hentet nettopp)
+    // og andre feil stopper ikke: da brukes det serveren har, og fritekst virker uansett.
+    if (R.trengerVareHenting({ varer: v, varerHentet: tt.status?.varer_hentet })) {
+      try { await tripletexFunksjon('tripletex-hent', { bedrift_id: lager.bedrift.id, hva: 'varer' }); } catch (e) {
+        if (e.status === 401) throw e;
+        if (!(e.kode === 'for_ofte' || e.status === 429)) console.warn('Varene ble ikke hentet fra Tripletex', e.status ?? '', e.kode ?? '');
+      }
+      v = await les();
+    }
+    ml.varer = v; ml.varerTid = Date.now(); ml.varerFeil = null;
   } catch (e) { ml.varer = ml.varer ?? []; ml.varerTid = Date.now() - 4 * 60_000; ml.varerFeil = 'Fikk ikke hentet varene fra Tripletex – fritekst virker.'; }
 }
 

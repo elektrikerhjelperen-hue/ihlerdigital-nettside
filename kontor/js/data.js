@@ -162,9 +162,12 @@ export async function hentMedlemmer() {
   // Visningsnavn, ellers delen av e-posten før @ (som appen). tildeling_medlemmer gir aldri e-post: den hentes
   // fra medlemsliste (krever Medlemmer: Se; uten tilgang står bare navn/«Uten navn» igjen).
   const epostFra = new Map();
-  if ((svar?.medlemmer ?? []).some((m) => !m.navn)) {
+  // Jobb 1773: epostNavn gjelder bare dem som er med nå (en fjernet blir «Tidligere ansatt» i avvikene). Alle har navn: tom.
+  if (!(svar?.medlemmer ?? []).some((m) => !m.navn)) lager.epostNavn.clear();
+  else {
     try {
       const liste = await rpc('medlemsliste', { p_bedrift: lager.bedrift.id });
+      lager.epostNavn.clear();
       for (const m of liste?.medlemmer ?? []) {
         const e = String(m.epost ?? '').split('@')[0].trim();
         if (e) { epostFra.set(m.medlem_id, e); if (m.bruker_id) lager.epostNavn.set(m.bruker_id, e); }

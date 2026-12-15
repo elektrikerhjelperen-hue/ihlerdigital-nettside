@@ -10,6 +10,7 @@ import { lager, harNivaa, endreKunde } from './data.js';
 import { $, el, vis, bekreft, registrerUlagret } from './ui.js';
 import { tt, tripletexKoblet, kundeITripletex, hentTripletex } from './dok.js';
 import { trim } from './ttfletting.js';
+import { erTotrinnFeil, TOTRINN_TEKST } from './feilregler.js';
 import {
   FELT_NAVN, endredeFelt, konflikter, prosjektStatus, sorterProsjekter, prosjektTekst,
   feilTekst, forsokStatus, likNavn, nyttForsok, navnFeil, slaaSammen, tolkNyttSvar, tolkNyttFeil, MAKS_NAVN, TEKST,
@@ -85,7 +86,7 @@ export function valgtLinje(kundeId) {
   if (valgtKart.liste !== ttp.prosjekter) valgtKart = { liste: ttp.prosjekter, kart: new Map(ttp.prosjekter.filter((p) => p.valgt && p.kunde_id).map((p) => [p.kunde_id, prosjektTekst(p)])) };
   return valgtKart.kart.get(kundeId) ?? null;
 }
-const brikke = (kode, tekst) => el('span', { klasse: `brikke ${{ aapent: 'aapen', avsluttet: 'ingen', fjernet: 'ingen', laget: 'ferdig', sender: 'tatt', uviss: 'ingen', feil: 'ingen', avbrutt: 'ingen', valgt: 'ferdig' }[kode] ?? ''}`, 'data-status': kode, tekst });
+const brikke = (kode, tekst) => el('span', { klasse: `brikke ${{ aapent: 'aapen', avsluttet: 'ingen', fjernet: 'ingen', laget: 'ferdig', sender: 'tatt', venter_nett: 'ml-vent', uviss: 'ingen', feil: 'ingen', avbrutt: 'ingen', valgt: 'ferdig' }[kode] ?? ''}`, 'data-status': kode, tekst });
 
 /** Fanen «Prosjekter» på kunden (bare med bryteren på og bedriften koblet). */
 export function ttpFaner(k) {
@@ -394,7 +395,7 @@ async function settPaa(paa) {
     ttp.oppsett = await rpc('tripletex_prosjekt_sett_paa', { p_bedrift: lager.bedrift.id, p_paa: paa });
     await hentTtp().catch(() => {});
     vis(paa ? 'Kunder og prosjekter til Tripletex er slått på. Velg standard prosjektleder.' : 'Kunder og prosjekter til Tripletex er slått av. Usendte endringer blir liggende.', { ms: 6000 });
-  } catch (e) { vis(e.message || 'Kunne ikke endre.', { feil: true }); }
+  } catch (e) { vis(erTotrinnFeil(e) ? TOTRINN_TEKST : (e.message || 'Kunne ikke endre.'), { feil: true }); }
   ttp.bytter = false; kontekst.tegn();
 }
 
@@ -435,7 +436,7 @@ async function lagreLeder(a) {
     ttp.oppsett = await rpc('tripletex_prosjekt_sett_leder', { p_bedrift: lager.bedrift.id, p_ansatt_id: a.id, p_navn: a.navn });
     $('dialog').close();
     vis(`Standard prosjektleder er ${a.navn}.`, { ms: 5000 });
-  } catch (e) { if (ansatteDialog) { ansatteDialog.feil = e.message || 'Kunne ikke lagre.'; tegnAnsatte(); } }
+  } catch (e) { if (ansatteDialog) { ansatteDialog.feil = erTotrinnFeil(e) ? TOTRINN_TEKST : (e.message || 'Kunne ikke lagre.'); tegnAnsatte(); } }
   kontekst.tegn();
 }
 

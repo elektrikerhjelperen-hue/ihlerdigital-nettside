@@ -169,6 +169,7 @@ input, textarea, select { font: inherit; color: var(--tekst); background: var(--
 .merke-punkter { right: 6px; background: var(--gul); color: #000; }
 .bildetekst { padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; overflow-wrap: anywhere; }
 .tt-send { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.tt-send .tt-send-grunn { flex-basis: 100%; margin-top: 2px; padding: 0; text-align: left; font-size: 13px; }
 .tegning { position: relative; display: inline-block; max-width: 100%; line-height: 0; background: #fff; }
 .tegning img.stort { max-width: 100%; max-height: 68vh; display: block; }
 .tegning .punktlag { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; font-family: -apple-system, Helvetica, Arial, sans-serif; }
@@ -211,7 +212,7 @@ dialog h2 { margin-top: 0; }
 dialog p { white-space: pre-wrap; }
 .dialog-topp { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #1c1c1e; color: #fff; padding: 10px 16px; border-radius: 10px; display: flex; gap: 14px; align-items: center; z-index: 20; max-width: 90vw; border: 1px solid #3a3a40; }
+.toast { position: fixed; left: 50%; top: 72px; /* øverst, så den ikke dekker knappene nederst (1570) */ transform: translateX(-50%); background: #1c1c1e; color: #fff; padding: 10px 16px; border-radius: 10px; display: flex; gap: 14px; align-items: center; z-index: 20; max-width: 90vw; border: 1px solid #3a3a40; }
 .toast.feil { background: #c62828; }
 .toast button { background: none; border: 0; color: var(--gul); font-weight: 700; }
 .rad[draggable=true] { cursor: grab; }
@@ -586,7 +587,7 @@ dialog.stor .tt-liste { max-height: 70vh; }
 .ml-status.ml-ok { background: var(--gronn-lys); }
 .ml-status.ml-feil { background: var(--rod-lys); }
 .ml-status.ml-info { background: var(--bla-lys); }
-.brikke.ml-vent { background: var(--gul-lys); }
+.brikke.ml-vent { background: var(--oransje-lys); } /* «Venter på nett»: samme oransje som på iPhone */
 .brikke.ml-fri { margin-left: 8px; font-size: 12px; }
 .ml-detalj { padding-bottom: 14px; }
 .ml-melding { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; margin: 8px 0 12px; border-radius: 10px; background: var(--bla-lys); }
@@ -663,3 +664,22 @@ dialog.stor .tt-liste { max-height: 70vh; }
   .toppsok { min-width: 0; }
   .side, .innhold, .panel { min-width: 0; }
 }
+
+/* Totrinnsinnlogging (jobb 1732): kortet under Montører og kodespørsmålet ved innlogging */
+.totrinn-kort p { max-width: 640px; }
+.totrinn-qr { display: block; width: 180px; height: 180px; margin: 8px 0 4px; background: #fff; padding: 8px; border-radius: 8px; border: 1px solid var(--linje); }
+.totrinn-hemmelig { font-size: 16px; letter-spacing: .06em; word-spacing: .3em; user-select: all; margin: 2px 0 10px; }
+.totrinn-skjema label { display: block; font-weight: 600; margin-top: 10px; }
+.totrinn-skjema input { width: 9em; padding: 8px 10px; border: 1px solid var(--inn-kant); border-radius: 8px; font-size: 18px; letter-spacing: .15em; background: var(--flate); color: var(--tekst); }
+.totrinn-krav { font-weight: 600; }
+.totrinn-kort .feil-tekst { color: var(--rod); }
+#skjema-totrinn p.liten { margin: 4px 0; }
+#skjema-totrinn .hoved + p.liten { margin-top: 12px; }
+
+/* Jobb 1773: «Kom i gang» på I dag for en ny bedrift. Vanlig liste, ingen kort. */
+.kom-i-gang { margin: 20px 0 8px; }
+.kom-i-gang h2 { font-size: 17px; margin: 0 0 6px; }
+.kom-i-gang ol { margin: 0 0 6px; padding-left: 1.4em; }
+.kom-i-gang li { margin: 4px 0; font-size: 15px; }
+.kom-i-gang .lenke { font-size: 15px; }
+.kom-i-gang li[data-gjort] .lenke { color: var(--gra); }

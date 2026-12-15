@@ -277,12 +277,16 @@ export function avvikTittel(id) {
   return { tittel: 'Avvik', under: 'Registrert i firmaet. Bare intern registrering – ingenting sendes til myndigheter.' };
 }
 
+/** Første linje av «Hva er galt?» (maks 90 tegn), så to avvik av samme type kan skilles i lista – som på iPhone. */
+const galtLinje = (tekst) => { const l = String(tekst ?? '').split('\n').map((x) => x.trim()).find(Boolean) ?? ''; return l.length > 90 ? `${l.slice(0, 89)}…` : l; };
+
 function koRad(k) {
   const sted = k.kundeId ? kundeNavn(k.kundeId) : 'Jobb';
   return el('div', { klasse: 'rad avvik-rad', 'data-test': 'avvik-ko', 'data-id': k.id },
     ikon('notat'),
     el('div', { klasse: 'midt' }, el('div', { klasse: 'tekst', tekst: R.typeNavn(k.type) }),
-      el('div', { klasse: 'under', tekst: [sted, tid(k.tid), k.status === 'feil' ? k.feil : null].filter(Boolean).join(' · ') })),
+      el('div', { klasse: 'under', tekst: [sted, tid(k.tid), k.status === 'feil' ? k.feil : null].filter(Boolean).join(' · ') }),
+      R.harTekst(k.type) && galtLinje(k.hvaGalt) ? el('div', { klasse: 'under', 'data-test': 'avvik-galt-linje', tekst: galtLinje(k.hvaGalt) }) : null),
     el('div', { klasse: 'hoyre' },
       el('span', { klasse: `brikke ${k.status === 'feil' ? 'ingen' : 'ml-vent'}`, tekst: k.status === 'feil' ? R.STATUS.kunne_ikke : R.STATUS.venter_nett }),
       k.status === 'feil' ? el('button', { type: 'button', klasse: 'knapp liten-knapp', tekst: 'Prøv igjen', onclick: () => { k.status = 'venter'; kontekst.tegn(); proevKoen({ ogsaaFeilet: true }); } }) : null,
@@ -295,10 +299,11 @@ async function kopier(k) {
 }
 
 function listeRad(a) {
-  const under = [R.stedTekst(a, a.kunde_id ? kundeNavn(a.kunde_id) : ''), `registrert ${tid(a.registrert_tid)}`, `av ${R.navnEllerTidligere(a.registrert_av_navn)}`].filter(Boolean).join(' · ');
+  const under = [R.stedTekst(a, a.kunde_id ? kundeNavn(a.kunde_id) : ''), `registrert ${tid(a.registrert_tid)}`, `av ${R.navnEllerTidligere(a.registrert_av_navn, a.registrert_av, lager.epostNavn)}`].filter(Boolean).join(' · ');
   return el('div', { klasse: 'rad avvik-rad', 'data-test': 'avvik-rad', 'data-avvik': a.id, onclick: () => kontekst.gaaTil({ type: 'avvik', id: a.id }) },
     ikon('notat'),
-    el('div', { klasse: 'midt' }, el('div', { klasse: 'tekst', tekst: R.typeNavn(a.type) }), el('div', { klasse: 'under', tekst: under })),
+    el('div', { klasse: 'midt' }, el('div', { klasse: 'tekst', tekst: R.typeNavn(a.type) }), el('div', { klasse: 'under', tekst: under }),
+      R.harTekst(a.type) && galtLinje(a.hva_galt) ? el('div', { klasse: 'under', 'data-test': 'avvik-galt-linje', tekst: galtLinje(a.hva_galt) }) : null),
     el('div', { klasse: 'hoyre' }, el('span', { klasse: `brikke ${R.erApent(a) ? 'ml-vent' : 'ferdig'}`, 'data-test': 'avvik-status', tekst: R.statusTekst(a) })));
 }
 
@@ -333,10 +338,11 @@ function enAvvik(id) {
     ['Type', R.typeNavn(a.type)],
     ['Sted', a.kunde_fjernet ? 'Kunde fjernet' : (a.kunde_id ? kundeNavn(a.kunde_id) : null)],
     ['Jobb', a.oppgave_id ? (a.oppgave_fjernet ? 'Jobb fjernet' : (lager.oppgaver.get(a.oppgave_id)?.tekst || 'Jobb')) : null],
-    ['Registrert', `${tid(a.registrert_tid)} av ${R.navnEllerTidligere(a.registrert_av_navn)}`],
-    ['Lukket internt', a.lukket_tid ? `${tid(a.lukket_tid)} av ${R.navnEllerTidligere(a.lukket_av_navn)}` : null],
+    ['Registrert', `${tid(a.registrert_tid)} av ${R.navnEllerTidligere(a.registrert_av_navn, a.registrert_av, lager.epostNavn)}`],
   ].filter(([, v]) => v);
-  const kort = el('section', { klasse: 'kort ml-detalj avvik-detalj', 'data-test': 'avvik-detalj' }, el('dl', {}, ...info.flatMap(([n, v]) => [el('dt', { tekst: n }), el('dd', { tekst: v })])));
+  const kort = el('section', { klasse: 'kort ml-detalj avvik-detalj', 'data-test': 'avvik-detalj' },
+    R.erApent(a) ? null : el('div', { klasse: 'ml-melding ok', 'data-test': 'avvik-lukket-banner', tekst: `Lukket internt${a.lukket_tid ? ` ${tid(a.lukket_tid)} av ${R.navnEllerTidligere(a.lukket_av_navn, a.lukket_av, lager.epostNavn)}` : ''}. Notater kan fortsatt skrives.` }),
+    el('dl', {}, ...info.flatMap(([n, v]) => [el('dt', { tekst: n }), el('dd', { tekst: v })])));
   if (k && synlig(k) && !a.kunde_fjernet) kort.append(el('p', {}, el('button', { type: 'button', klasse: 'lenke', tekst: `Åpne ${k.navn}`, onclick: () => kontekst.gaaTil({ type: 'kunde', id: k.id }) })));
   if (R.harTekst(a.type)) {
     kort.append(el('h3', { klasse: 'avvik-h3', tekst: 'Hva er galt?' }), el('p', { klasse: 'avvik-tekst', 'data-test': 'avvik-hva-galt', tekst: a.hva_galt ?? '' }));
@@ -346,7 +352,7 @@ function enAvvik(id) {
     if (!notater.length) kort.append(el('p', { klasse: 'liten', tekst: 'Ingen notater ennå.' }));
     for (const n of notater) {
       kort.append(el('div', { klasse: 'avvik-notat', 'data-test': 'avvik-notat' },
-        el('div', { klasse: 'liten' }, `${R.navnEllerTidligere(n.skrevet_av_navn)} · ${tid(n.tid)}`),
+        el('div', { klasse: 'liten' }, `${R.navnEllerTidligere(n.skrevet_av_navn, n.skrevet_av, lager.epostNavn)} · ${tid(n.tid)}`),
         el('div', { klasse: 'avvik-tekst', tekst: n.tekst })));
     }
     for (const n of [...notatKo.values()].filter((x) => x.avvikId === a.id)) {
@@ -357,10 +363,12 @@ function enAvvik(id) {
     }
     if (R.kanNotat(a, av.oppsett)) kort.append(notatSkjema(a));
   } else {
-    kort.append(el('p', { klasse: 'liten', 'data-test': 'avvik-person-info', tekst: 'Hendelse med person har ingen tekst og ingen notater. Bare dato, sted, hvem som registrerte og status.' }));
+    kort.append(el('p', { klasse: 'liten', 'data-test': 'avvik-person-info', tekst: 'Denne typen har ingen tekst og ingen notater. Bare dato, sted, hvem som registrerte og status.' }));
   }
   if (R.kanLukke(a, av.oppsett)) {
-    kort.append(el('div', { klasse: 'knapper' }, el('button', { type: 'button', klasse: 'knapp', 'data-test': 'avvik-lukk', tekst: 'Lukket internt', onclick: () => lukk(a.id) })));
+    kort.append(el('h3', { klasse: 'avvik-h3', tekst: 'Er avviket håndtert?' }),
+      el('p', { klasse: 'liten', tekst: 'Lagre over gjelder bare notatet. Lukket internt setter hele avviket til lukket, og det kan ikke åpnes igjen.' }),
+      el('div', { klasse: 'knapper' }, el('button', { type: 'button', klasse: 'knapp', 'data-test': 'avvik-lukk', tekst: 'Lukket internt', onclick: () => lukk(a.id) })));
   }
   return [topp, kort];
 }

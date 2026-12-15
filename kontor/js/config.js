@@ -6,4 +6,6 @@ export const SERVER = Object.freeze({
   test: true,
   turnstile: null,
   apple: false,
+  // Totrinnsinnlogging (jobb 1732): kortet under Montører og kodespørsmålet ved innlogging. På her: testbasen har 068 (jobb 1737, 15.12).
+  totrinn: true,
 });

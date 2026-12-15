@@ -7,6 +7,7 @@
 // tripletex_kunde_valg og tripletex_kunde_forrige. Ingen nye migreringer. Bare den som kan endre kunder (installatør, og kontor
 // med «endre» på kunder – som appen og serveren). All tekst med textContent (el()). Ingenting i nettleserens lager.
 import { rpc, tripletexFunksjon, ApiFeil } from './api.js';
+import { erTotrinnFeil, TOTRINN_TEKST } from './feilregler.js';
 import { lager, synlig, nyKundeMedId, endreKunde, angreSlettKunde, slettKunde } from './data.js';
 import { $, el, vis, bekreft, tidKort } from './ui.js';
 import { tt, tripletexKoblet, hentTripletex, tripletexFeil } from './dok.js';
@@ -34,7 +35,7 @@ const FEIL = {
   22023: 'Kunden er allerede koblet til en annen Tripletex-kunde.',
   mangler_tilgang: 'Koblingen mangler tilgang i Tripletex (f.eks. Kunde). Installatøren må gi tilgang der.',
 };
-export const kundeFeil = (e) => (e instanceof ApiFeil && FEIL[e.kode]) || (e instanceof ApiFeil && (e.status === 0 || e.kode)
+export const kundeFeil = (e) => (erTotrinnFeil(e) && TOTRINN_TEKST) || (e instanceof ApiFeil && FEIL[e.kode]) || (e instanceof ApiFeil && (e.status === 0 || e.kode)
   ? tripletexFeil(e) : 'Noe gikk galt med Tripletex. Prøv igjen.');
 
 const appKunde = (k) => ({ id: k.id, navn: k.navn ?? '', adresse: k.adresse ?? '', telefon: k.telefon ?? '', epost: k.epost ?? '', notater: k.notater ?? '' });

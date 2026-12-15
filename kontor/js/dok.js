@@ -1,6 +1,7 @@
 // Dokumentasjon per kunde (jobb 1135): skjema (bedriftens maler og utfyllinger, E3 + 3.13), bilder/PDF med punkter (1042)
 // og «Send til Tripletex» (1062, testmodus). Alt ligger bare i minnet; ingenting lagres i nettleseren.
 import { rpc, kall, hentFil, tripletexSend, ApiFeil } from './api.js';
+import { erTotrinnFeil, TOTRINN_TEKST } from './feilregler.js';
 import { lager, forsoksId, forsoksIdFerdig, brukRad, harNivaa, synlig, tegnPaaNytt, KOLONNER } from './data.js';
 import { Pdf, Flyt, A4, jpegInfo, brytLinjer } from './pdf.js';
 import { lesPunkter, telling, tellingTekst, SYMBOLER, kursFarge } from './punkter.js';
@@ -236,6 +237,7 @@ const TT_FEIL = {
   prosjekt_borte: 'Prosjektet finnes ikke lenger i Tripletex. Velg prosjekt på nytt i appen.',
 };
 export function tripletexFeil(e) {
+  if (erTotrinnFeil(e)) return TOTRINN_TEKST; // jobb 1732
   if (e instanceof ApiFeil && TT_FEIL[e.kode]) return TT_FEIL[e.kode];
   if (e instanceof ApiFeil && e.status === 0) return 'Får ikke kontakt med Tripletex-tjenesten. Sjekk nettet og prøv igjen.';
   return e?.message || 'Sendingen feilet.';

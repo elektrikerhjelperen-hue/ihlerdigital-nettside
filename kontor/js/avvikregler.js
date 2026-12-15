@@ -1,6 +1,7 @@
 // Avvik og skader (jobb 1451, kontrakt ~/Apper-filer/Elektrikerhjelpen/avvik/FORMAT.md): de rene reglene – tekster, typer, validering,
 // innsendingens form, feilkoder og sortering. Ingen DOM, ingen nett (testet i test/avvik.test.mjs). Modul i grunnmuren: prefiks avvik,
 // ingen firmanavn. Tekstene er de samme som i appene (FORMAT §1): endres de der, endres de her.
+import { erTotrinnFeil, TOTRINN_TEKST } from './feilregler.js';
 
 export const MAKS_TEKST = 1000;
 export const FAST_LINJE = 'Bare intern registrering i firmaet. Ingenting sendes til myndigheter.';
@@ -11,10 +12,11 @@ export const TYPER = [
   { kode: 'materiell', navn: 'Feil på materiell eller utstyr' },
   { kode: 'eiendom', navn: 'Skade på kundens eiendom' },
   { kode: 'person', navn: 'Hendelse med person (nestenulykke eller skade)' },
+  { kode: 'selv', navn: 'Skade på deg selv' },
 ];
 export const typeNavn = (kode) => TYPER.find((t) => t.kode === kode)?.navn ?? 'Avvik';
-/** «Hendelse med person» har aldri tekstfelt, heller ikke notater (K4). */
-export const harTekst = (type) => type !== 'person';
+/** «Hendelse med person» og «Skade på deg selv» har aldri tekstfelt, heller ikke notater (K4; helseopplysning, jobb 1672). */
+export const harTekst = (type) => type !== 'person' && type !== 'selv';
 
 export const STATUS = {
   ny: 'Ny',
@@ -26,9 +28,10 @@ export const statusTekst = (a) => STATUS[a?.status] ?? '';
 
 export const FEIL_TEKST = {
   ikke_tilgang: 'Du har ikke tilgang til dette avviket',
+  totrinn: TOTRINN_TEKST,
   av: 'Avvik er slått av i bedriften',
   ugyldig: 'Noe i avviket er ugyldig',
-  person_uten_tekst: 'Hendelse med person kan ikke ha tekst',
+  person_uten_tekst: 'Hendelse med person og skade på deg selv kan ikke ha tekst',
   ukjent_kunde: 'Fant ikke kunden',
   ukjent_jobb: 'Fant ikke jobben',
   endret_av_andre: 'Avviket er endret et annet sted – last inn på nytt',
@@ -41,11 +44,16 @@ export function feilKode(e) {
   if (!e) return null;
   if (e.status === 0) return 'ingen_nett';
   for (const k of [e.message, e.kode]) if (typeof k === 'string' && FEIL_TEKST[k]) return k;
+  if (erTotrinnFeil(e)) return 'totrinn'; // jobb 1732
+  if (e.kode === '42501') return 'ikke_tilgang'; // «Ikke lov» fra serveren (rolle/RLS), jobb 1674
   return null;
 }
 export function feilTekst(e) {
   const k = feilKode(e);
-  return k ? FEIL_TEKST[k] : (e?.message || 'Noe gikk galt.');
+  if (k) return FEIL_TEKST[k];
+  // Jobb 1674 (sikkerhet 11): ukjent feil = rå servertekst. Den vises ikke, bare i konsollen.
+  if (e) console.warn('Ukjent serverfeil (avvik):', e?.kode ?? '', e?.message ?? e);
+  return 'Noe gikk galt på serveren – prøv igjen';
 }
 /** Feil som betyr at serveren ikke fikk saken (nett/5xx): avviket ligger i køen og prøves igjen med samme id. */
 export const erMidlertidig = (e) => e?.status === 0 || e?.status === 408 || e?.status === 429 || e?.status >= 500 || feilKode(e) === 'ingen_nett';
@@ -106,7 +114,12 @@ export function flettInn(kart, rader) {
   return ut;
 }
 
-export const navnEllerTidligere = (navn) => (navn ? navn : 'Tidligere ansatt');
+/**
+ * Navnet på den som registrerte/skrev/lukket. Jobb 1773 (AV2): et aktivt medlem uten navn vises med e-postnavnet
+ * (`epostNavn`: bruker_id → delen før @, bare aktive medlemmer, som ellers på siden). «Tidligere ansatt» bare for fjernede.
+ */
+export const navnEllerTidligere = (navn, brukerId = null, epostNavn = null) =>
+  navn || (brukerId && epostNavn?.get?.(brukerId)) || 'Tidligere ansatt';
 
 /** Notat kan skrives av installatør/faglig ansvarlig, aldri på person. */
 export const kanNotat = (a, oppsett) => !!oppsett?.ser_alle && harTekst(a?.type);

@@ -36,6 +36,23 @@ function bildeEl(sti, alt, klasse = '') {
   return img;
 }
 
+/** «Koble kunden til Tripletex først»: lenke til kundekortet, der «Koble til Tripletex» får fokus. */
+function tilKundekortet(kundeId) {
+  return el('button', {
+    type: 'button', klasse: 'lenke tt-send-grunn', 'data-test': 'tt-send-grunn', tekst: 'Koble kunden til Tripletex først',
+    onclick: (e) => {
+      e.stopPropagation();
+      lukkDokPanel();
+      kontekst.gaaTil({ type: 'kunde', id: kundeId });
+      requestAnimationFrame(() => {
+        const mal = document.querySelector('[data-test="tt-koble"]') ?? document.querySelector('[data-test="tt-kunde"]');
+        mal?.scrollIntoView({ block: 'center' });
+        if (mal?.tagName === 'BUTTON') mal.focus();
+      });
+    },
+  });
+}
+
 /** Status/knapp for «Send til Tripletex» på ett dokument. */
 function sendKnapp(dok, { stor = false } = {}) {
   const boks = el('span', { klasse: 'tt-send', 'data-test': 'tt-send' });
@@ -63,6 +80,9 @@ function sendKnapp(dok, { stor = false } = {}) {
     return b;
   };
   boks.append(tegnKnapp());
+  // Jobb 1773 (P12): grunnen til at knappen er grå står synlig under den, ikke bare i musepekerteksten.
+  if (!koblet) boks.append(tilKundekortet(dok.kundeId));
+  else if (!kanSende()) boks.append(el('span', { klasse: 'liten tt-send-grunn', 'data-test': 'tt-send-grunn', tekst: 'Du har ikke lov til å sende dokumenter.' }));
   kvittering(dok).then(({ egen, annen }) => {
     if (egen?.status === 'sendt') boks.replaceChildren(el('span', { klasse: 'brikke ferdig', 'data-status': 'sendt', tekst: `Sendt ${tid(egen.sendt_tid)} ✓` }));
     else if (annen) {

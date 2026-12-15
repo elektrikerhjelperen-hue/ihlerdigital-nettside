@@ -18,6 +18,12 @@ export const ROLLER = [
 export const rolleNavn = (r) => ROLLER.find((x) => x.kode === r)?.navn ?? r;
 // Lenka appen åpner (InvitasjonsKode.lenke i iOS-appen).
 export const lenke = (kode) => `elektrikerhjelpen://bli-med?kode=${encodeURIComponent(kode)}`;
+// Jobb 1773 (P3): e-postprogrammer gjør sjelden elektrikerhjelpen://-lenker trykkbare. E-posten får derfor en vanlig nettlenke
+// til mottakssiden (web/bli-med.html, ingen innlogging, ingen nettkall), som har knappen til appen og viser koden.
+// `kort` (6 tegn) er med så siden kan vise koden å skrive inn. Koden står etter # (fragment): den sendes aldri til nettstedet,
+// så den havner ikke i vertens logger (gjennomgangen i jobb 1773). Siden godtar også ?kode=….
+export const BLI_MED_SIDE = 'https://ihlerdigital.no/kontor/bli-med.html';
+export const nettLenke = (kode, kortKode) => `${BLI_MED_SIDE}#kode=${encodeURIComponent(kode)}${kortKode ? `&kort=${encodeURIComponent(kortKode)}` : ''}`;
 export const visKortKode = (k) => (String(k ?? '').length === 6 ? `${k.slice(0, 3)} ${k.slice(3)}` : String(k ?? ''));
 export const gyldigEpost = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s ?? '').trim()) && String(s).trim().length <= 254;
 
@@ -27,7 +33,7 @@ export const dagerIgjen = (utloper, naa = new Date()) => (utloper ? Math.max(1, 
 export function invitasjonTekst({ bedrift, rolle, kode, kortKode, utloper }, naa = new Date()) {
   const dager = dagerIgjen(utloper, naa);
   return `Bli med i ${bedrift} i Elektrikerhjelpen som ${rolleNavn(rolle).toLocaleLowerCase('nb')}.\n\n`
-    + `Trykk på lenka på telefonen (iPhone eller Android) der appen er installert:\n${lenke(kode)}\n\n`
+    + `Trykk på lenka på telefonen (iPhone eller Android) der appen er installert:\n${nettLenke(kode, kortKode)}\n\n`
     + `Eller åpne appen › Konto og info › Sikkerhetskopi og synk › «Jeg har en invitasjon», og skriv koden ${visKortKode(kortKode)}.\n\n`
     + `Koden virker én gang og i ${dager} dager, og bare når du logger inn med denne e-posten.`;
 }
@@ -38,6 +44,45 @@ export function epostLenke(epost, tekst, bedrift) {
   return `mailto:${encodeURIComponent(String(epost).trim())}?subject=${encodeURIComponent(emne)}&body=${encodeURIComponent(tekst)}`;
 }
 
+// ---------------------------------------------------------------- plasser (jobb 1773, F1 fra «Karls første dag»)
+// `plasser` = plass_info fra medlemsliste (det høyeste av kjøpte plasser og avtalens). `avtale` = svaret fra plass_avtale
+// (migrering 69): null = ingen avtale, undefined = ukjent (funksjonen mangler på serveren). `harAvtale` = min_tilgang.firma finnes.
+// Firma per person regnes bare mot avtalen, så med avtale er det avtalens tall som gjelder.
+
+/** Linja over tabellen, eller null når tallet ikke er kjent (avtale uten plass_avtale: heller ingen linje enn feil tall). */
+export function plassLinje({ plasser, avtale, harAvtale = false }) {
+  if (avtale) {
+    const uten = avtale.uten_firma?.length ?? 0;
+    return `Plasser i avtalen: ${avtale.brukt} av ${avtale.plasser} brukt · lærlinger: ${avtale.laerlinger} av ${avtale.laerlingplasser}`
+      + (uten ? ` · ${uten} er med uten Firma` : '');
+  }
+  if (!plasser || harAvtale) return null;
+  return `Plasser i abonnementet: ${plasser.brukt} av ${plasser.plasser} brukt · lærlinger har egne plasser: ${plasser.laerlinger} av ${plasser.laerlingplasser}`;
+}
+
+/**
+ * Før en invitasjon når bedriften har avtale og alle avtalens plasser for rollen er brukt:
+ *   { type: 'sporsmal', tekst } – serveren slipper personen inn (eierens eget kjøp gir flere plasser), men uten Firma
+ *   { type: 'stopp', tekst }    – serveren sier nei uansett (ingen ledige plasser)
+ * null = ingen advarsel (ledig plass, ingen avtale eller ukjent).
+ */
+export function plassAdvarsel({ plasser, avtale }, rolle) {
+  if (!avtale) return null;
+  const laerling = rolle === 'laerling';
+  const brukt = laerling ? avtale.laerlinger : avtale.brukt;
+  const grense = laerling ? avtale.laerlingplasser : avtale.plasser;
+  if (!(brukt >= grense)) return null;
+  const server = laerling ? plasser?.laerlingplasser : plasser?.plasser;
+  const serverBrukt = laerling ? plasser?.laerlinger : plasser?.brukt;
+  const hvem = laerling ? 'Lærlingen' : rolle === 'montor' ? 'Montøren' : 'Personen';
+  const alle = laerling ? 'Alle lærlingplassene er brukt.' : 'Alle plassene er brukt.';
+  // Ukjent servertall: spør, serveren avgjør (jobb 1786)
+  if (!Number.isFinite(server) || !Number.isFinite(serverBrukt) || serverBrukt < server) {
+    return { type: 'sporsmal', tekst: `${alle} ${hvem} kan bli med, men får ikke Firma. Ring Kristian for flere plasser.` };
+  }
+  return { type: 'stopp', tekst: `${alle} Ring Kristian for flere plasser.` };
+}
+
 /** Adgangskoder: alt over «ingen» er tilgang (jobb 1153: Full eller Ingen; lærling får Endre). */
 export const harKoder = (nivaa) => !!nivaa && nivaa !== 'ingen';
 
@@ -45,7 +90,8 @@ export const harKoder = (nivaa) => !!nivaa && nivaa !== 'ingen';
  * Radene på siden. `liste` = svaret fra medlemsliste (null for kontor: da brukes tildeling_medlemmer, uten e-post),
  * `inv` = åpne invitasjoner, `aapne` = medlem_id → antall åpne oppgaver.
  */
-export function rader({ liste, medlemmer, inv = [], aapne = new Map() }) {
+export function rader({ liste, medlemmer, inv = [], aapne = new Map(), utenFirma = [] }) {
+  const uten = new Set(utenFirma);
   const ut = [];
   if (liste) {
     for (const m of liste.medlemmer ?? []) {
@@ -54,6 +100,7 @@ export function rader({ liste, medlemmer, inv = [], aapne = new Map() }) {
         type: 'medlem', id: m.medlem_id, navn: m.navn || epost.split('@')[0] || 'Uten navn', epost, rolle: m.rolle,
         status: m.status === 'aktiv' ? 'med' : 'fjernet', erEier: !!m.er_eier, erMeg: m.medlem_id === lager.tilgang?.medlem_id,
         koder: m.nivaa?.adgangskoder ?? null, aapne: aapne.get(m.medlem_id) ?? 0, fjernetTid: m.fjernet_tid ?? null,
+        utenFirma: m.status === 'aktiv' && uten.has(m.medlem_id),
       });
     }
   } else {
@@ -76,6 +123,7 @@ let ctx = { tegn: () => {} };
 export function settOppMontorer(c) { ctx = c; }
 
 let liste = null; // medlemsliste-svaret (installatør; kontor har ikke Medlemmer: Se)
+let avtale; // plass_avtale (jobb 1773): null = ingen avtale, undefined = ukjent
 let inv = []; // åpne invitasjoner (bare installatøren)
 let hentetTid = 0;
 let henter = null;
@@ -91,7 +139,7 @@ registrerUlagret('invitasjon', {
   gjenopprett: (d) => { utkast = { epost: String(d.epost ?? ''), rolle: d.rolle || 'montor' }; },
 });
 export function tomMontorer() {
-  liste = null; inv = []; hentetTid = 0; henter = null; feil = null; ny = null; travel = false; visFjernet = false;
+  liste = null; avtale = undefined; inv = []; hentetTid = 0; henter = null; feil = null; ny = null; travel = false; visFjernet = false;
   utkast = { epost: '', rolle: 'montor' }; generasjon++;
 }
 // Kolonnene som leses fra invitasjon (bare installatøren, RLS: Medlemmer Full). Koden trengs for «Send igjen».
@@ -116,12 +164,14 @@ export async function hentMontorer({ tving = false } = {}) {
   const p = Promise.resolve().then(async () => {
     try {
       const l = harNivaa('medlemmer', 'se') ? await rpc('medlemsliste', { p_bedrift: b }) : null;
+      // Jobb 1773: avtalens plasser (migrering 69). Mangler funksjonen (produksjonen før 69), står tallet som ukjent.
+      const a = l ? await rpc('plass_avtale', { p_bedrift: b }).catch((e) => { if (e.status === 401) throw e; return undefined; }) : undefined;
       const i = harNivaa('medlemmer', 'full')
         ? await kall('GET', `/rest/v1/invitasjon?select=${KOLONNER_INV}&bedrift_id=eq.${b}`
           + `&brukt_tid=is.null&trukket_tid=is.null&utloper=gt.${encodeURIComponent(new Date().toISOString())}&order=utloper.desc`)
         : [];
       if (gen !== generasjon || lager.bedrift?.id !== b) return; // byttet bedrift / logget ut imens
-      liste = l; inv = i ?? []; feil = null; hentetTid = Date.now();
+      liste = l; avtale = a; inv = i ?? []; feil = null; hentetTid = Date.now();
     } catch (e) {
       if (e.status === 401) throw e; // api.js logger ut
       if (gen !== generasjon) return;
@@ -169,6 +219,10 @@ async function inviter(skjema) {
   if (finnes?.status === 'med') { vis(`${epost} er allerede med i bedriften.`, { feil: true }); return; }
   if (finnes?.status === 'invitert'
     && !(await bekreft('Invitere på nytt?', `${epost} har allerede en åpen invitasjon. Den gamle koden virker fortsatt til du trekker den tilbake.`, 'Lag ny'))) return;
+  // Jobb 1773 (F1): alle avtalens plasser er brukt → si det før invitasjonen, ikke etter at personen er med uten Firma.
+  const adv = plassAdvarsel({ plasser: liste?.plasser, avtale }, rolle);
+  if (adv?.type === 'stopp') { vis(adv.tekst, { feil: true, ms: 10000 }); return; }
+  if (adv?.type === 'sporsmal' && !(await bekreft('Alle plassene er brukt', adv.tekst, 'Inviter likevel'))) return;
   utkast = { epost, rolle };
   await endring(async () => {
     const for_ = new Set(inv.map((i) => i.id));
@@ -245,6 +299,9 @@ export function antallMed() {
   return rader({ liste, medlemmer: lager.medlemmer }).filter((x) => x.status === 'med').length;
 }
 
+/** Åpne invitasjoner (0 før lista er hentet). */
+export const antallInviterte = () => inv.length;
+
 export function montorerTittel() {
   const r = rader({ liste, medlemmer: lager.medlemmer, inv });
   const med = r.filter((x) => x.status === 'med').length;
@@ -277,10 +334,13 @@ function inviterSkjema() {
     el('p', { klasse: 'under', tekst: 'Personen logger inn i appen med e-posten og skriver koden (eller trykker på lenka). Lærlinger bruker egne lærlingplasser.' }));
 }
 
+const harAvtale = () => lager.tilgang?.firma != null; // min_tilgang.firma: bare med avtale som gjelder nå
+
 function plassTekst() {
-  const p = liste?.plasser;
-  if (!p) return null;
-  return el('p', { klasse: 'under', 'data-test': 'plasser', tekst: `Plasser i abonnementet: ${p.brukt} av ${p.plasser} brukt · lærlinger har egne plasser: ${p.laerlinger} av ${p.laerlingplasser}` });
+  const tekst = plassLinje({ plasser: liste?.plasser, avtale, harAvtale: harAvtale() });
+  if (!tekst) return null;
+  const forMange = !!avtale && (avtale.uten_firma?.length > 0 || avtale.brukt > avtale.plasser || avtale.laerlinger > avtale.laerlingplasser);
+  return el('p', { klasse: forMange ? 'feil-tekst' : 'under', 'data-test': 'plasser', tekst });
 }
 
 function rolleCelle(r, endre) {
@@ -313,7 +373,8 @@ function radEl(r, endre) {
   const status = { med: 'Med', invitert: 'Invitert', fjernet: 'Fjernet' }[r.status];
   const under = r.type === 'inv'
     ? `Kode ${visKortKode(r.kortKode)} · gjelder til ${datoKort(new Date(r.utloper))}`
-    : r.status === 'fjernet' ? (r.fjernetTid ? `fjernet ${datoKort(new Date(r.fjernetTid))}` : '') : (r.epost || '');
+    : r.status === 'fjernet' ? (r.fjernetTid ? `fjernet ${datoKort(new Date(r.fjernetTid))}` : '')
+      : [r.epost, r.utenFirma ? 'uten Firma (ingen ledig plass i avtalen)' : ''].filter(Boolean).join(' · ');
   let handling = null;
   if (endre && r.type === 'inv') {
     handling = el('span', { klasse: 'knapper' },
@@ -337,7 +398,7 @@ export function montorerVisning() {
   const endre = kanEndreFolk();
   const aapne = new Map();
   for (const o of aapneOppgaver()) { const t = tildeltTil(o); if (t) aapne.set(t, (aapne.get(t) ?? 0) + 1); }
-  const alle = rader({ liste, medlemmer: lager.medlemmer, inv, aapne });
+  const alle = rader({ liste, medlemmer: lager.medlemmer, inv, aapne, utenFirma: avtale?.uten_firma ?? [] });
   const synlige = alle.filter((r) => r.status !== 'fjernet');
   const fjernet = alle.filter((r) => r.status === 'fjernet');
   const deler = [];
