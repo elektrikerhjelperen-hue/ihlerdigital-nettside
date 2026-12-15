@@ -121,3 +121,9 @@ Bruke femlederen som gjennomgående motiv (ledninger nedover siden, avgreninger,
 - Kort, tørt og konkret, «dere/deres» hele veien. Ingen slagord, ingen «ikke X, men Y», ingen engelske ord, ingen kodeaktig tekst (små bokstaver som data, fargekoder).
 - Menyen har hele navn: Tjenester · Slik jobber vi · Elektrikerhjelpen · Be om demo. Aldri forkortelser; på telefon (under 640 px) tas Elektrikerhjelpen ut av menyen i stedet.
 - Ikke lov noe som ikke er bestemt eller i drift (binding, «gjennomprøvd», virker uten dekning). `test-forside.mjs` stopper disse.
+
+## Forhåndsvisningen «MotionSites-forsøket» (jobb 1801, 15.12.2026)
+`/forhandsvisning/motionsites/` er et forsøk Kristian ba om (noindex): en ny forside bygget etter metoden i MotionSites-skillen (velg forbilde, plan, bygg, skjermbilde, rett) med «Orvante Agency» som forbilde. Våre skrifter, farger, tekster og skjermbilder; ingen av skillens bilder eller videoer, ingen eksterne filer.
+- Filer: `forhandsvisning/motionsites/index.html`, `ms.css`, `ms.js`, `bilder/`. Bare lys utgave. Simulatoren er ikke med (lenke til `/prov/`).
+- Bilder og film: `node _bygg/ms-film.mjs <mappe> <navn> <sti> [--film] [--rolig]`. Måling: `node _bygg/ms-ytelse.mjs <mappe> <antall> <sti> ...` (`wow-ytelse.mjs` henger mot lokal server fordi `spawnSync` stopper serveren i samme prosess).
+- Vurderingen står i `~/Apper-filer/ihlerdigital-nettside-filer/motionsites-forsok/SAMMENLIGNING.md`. Regelen i `regler/design.md` om ikke å bruke motionsites.ai gjelder fortsatt for alt annet.
