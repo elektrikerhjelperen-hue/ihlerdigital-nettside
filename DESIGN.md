@@ -11,7 +11,14 @@ Skjermbilder og tekst fra Panic, Teenage Engineering, Playdate, Lux (Halide) og 
 
 Fellesnevner for de særegne: ett eget *system* hentet fra det de faktisk driver med, ikke en stil.
 
-## Utseende nå: Taste Skill (Kristians valg 12.12.2026, jobb 1628/1630/1631)
+## Forsiden nå: MotionSites-forslaget (Kristians valg 16.12.2026 kl. 12:24, jobb 1846)
+Forsiden (`index.html`) er forslaget fra `/forhandsvisning/motionsites/` (jobb 1801). Filene ligger i `forside/` (`ms.css`, `ms.js`, `bilder/`); den gamle forhåndsvisningsadressen sender videre til `/`. Tittel, beskrivelse og delingsbilde er som før, og siden har kanonisk adresse. Ankrene som de andre sidene lenker til (`/#startpakken`, `/#slik`, `/#elektrikerhjelpen`) finnes, og Elektrikerhjelpen-delen med App Store og Google Play er tatt med fra den gamle forsiden. Undersidene bruker fortsatt `style.css` + `taste.css`. `test-forside.mjs` prøver den nye forsiden; `test-prov.mjs` prøver den kompakte prøveutgaven på den gamle.
+
+**Den gamle forsiden** (Taste Skill, under) ligger urørt på `/forhandsvisning/gammel-forside/` med noindex og ingen lenker inn. Den bruker de samme filene i roten som før (`style.css`, `taste.css`, `taste.js`, `prov/`).
+
+**Bytte tilbake med én commit:** `git revert <commit-en «Ny forside … (jobb 1846)»>` og push. Det flytter `index.html` tilbake, fjerner noindex-linja og setter testene tilbake. For hånd: kopier `forhandsvisning/gammel-forside/index.html` til `index.html`, slett linja `<meta name="robots" content="noindex, nofollow">`, sett `test-forside.mjs` og `test-prov.mjs` tilbake til versjonen før jobb 1846, og kjør `node _bygg/sitemap.mjs`.
+
+## Utseende for undersidene og den gamle forsiden: Taste Skill (Kristians valg 12.12.2026, jobb 1628/1630/1631)
 Forsiden og /prov/ er håndskrevne (`index.html`, `prov/index.html`) og bygges ikke av `_bygg/bygg.mjs`; `taste.css` og `taste.js` ligger i roten, bildene i `bilder/forside/`. Alle sider bruker `style.css` + `taste.css`, så meny og bunn er like overalt. Det betyr:
 - Én seksjon per skjerm, hero alene på første skjerm med ekte skjermbilder av kalenderen og telefonen, lik venstre og høyre kant.
 - Overskrifter i Schibsted Grotesk vekt 500 med stram sporing; små etiketter i vanlig skrift (ingen versaler).
@@ -123,7 +130,7 @@ Bruke femlederen som gjennomgående motiv (ledninger nedover siden, avgreninger,
 - Ikke lov noe som ikke er bestemt eller i drift (binding, «gjennomprøvd», virker uten dekning). `test-forside.mjs` stopper disse.
 
 ## Forhåndsvisningen «MotionSites-forsøket» (jobb 1801, 15.12.2026)
-`/forhandsvisning/motionsites/` er et forsøk Kristian ba om (noindex): en ny forside bygget etter metoden i MotionSites-skillen (velg forbilde, plan, bygg, skjermbilde, rett) med «Orvante Agency» som forbilde. Våre skrifter, farger, tekster og skjermbilder; ingen av skillens bilder eller videoer, ingen eksterne filer.
+`/forhandsvisning/motionsites/` var et forsøk Kristian ba om (noindex); fra 16.12.2026 er det forsiden, og filene ligger i `forside/` (se øverst): en ny forside bygget etter metoden i MotionSites-skillen (velg forbilde, plan, bygg, skjermbilde, rett) med «Orvante Agency» som forbilde. Våre skrifter, farger, tekster og skjermbilder; ingen av skillens bilder eller videoer, ingen eksterne filer.
 - Filer: `forhandsvisning/motionsites/index.html`, `ms.css`, `ms.js`, `bilder/`. Bare lys utgave. Simulatoren er ikke med (lenke til `/prov/`).
 - Bilder og film: `node _bygg/ms-film.mjs <mappe> <navn> <sti> [--film] [--rolig]`. Måling: `node _bygg/ms-ytelse.mjs <mappe> <antall> <sti> ...` (`wow-ytelse.mjs` henger mot lokal server fordi `spawnSync` stopper serveren i samme prosess).
 - Vurderingen står i `~/Apper-filer/ihlerdigital-nettside-filer/motionsites-forsok/SAMMENLIGNING.md`. Regelen i `regler/design.md` om ikke å bruke motionsites.ai gjelder fortsatt for alt annet.

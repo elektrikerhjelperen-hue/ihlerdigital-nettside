@@ -1,4 +1,4 @@
-// Forhåndsvisning «MotionSites-forsøket» (jobb 1801). Alt innhold er synlig uten dette skriptet.
+// Forsiden fra jobb 1846 («MotionSites-forsøket», jobb 1801). Alt innhold er synlig uten dette skriptet.
 // Skriptet gir: glidende markør i menyen, ord som fylles mens man ruller, innfasing av delene og et motiv som driver litt.
 (() => {
   const rolig = matchMedia('(prefers-reduced-motion: reduce)');

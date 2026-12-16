@@ -1,4 +1,4 @@
-/* Forhåndsvisning «MotionSites-forsøket» (jobb 1801). Bygget etter metoden i MotionSites-skillen med «Orvante Agency» som forbilde:
+/* Forsiden fra jobb 1846 («MotionSites-forsøket», jobb 1801). Bygget etter metoden i MotionSites-skillen med «Orvante Agency» som forbilde:
    lys hero med ett stort motiv, mørk del der ordene fylles mens man ruller, og et innrammet panel med kort.
    Ihler Digitals egne skrifter, farger, tekster og skjermbilder. Ingen eksterne filer. */
 html,body{background:#f0f3f0;color:#18201b}
@@ -226,3 +226,12 @@ h1{font:400 clamp(1.75rem,8.3vw,3.25rem)/1.03 var(--serif);letter-spacing:-.024e
 .ms-fot img{height:24px;width:auto}
 .ms-fot nav{display:flex;flex-wrap:wrap;gap:8px 24px}
 .ms-fot a{color:#fff;text-underline-offset:.2em;text-decoration-thickness:1px}
+
+/* ---- Elektrikerhjelpen (jobb 1846: fra den gamle forsiden, med butikklenkene) ---- */
+.ms-ehdel{background:var(--papir);padding:clamp(72px,10vw,130px) max(var(--x),calc((100vw - 1320px)/2));display:grid;gap:40px;border-top:1px solid var(--strek)}
+.ms-ehdel h2{font:400 clamp(2rem,3.9vw,3.4rem)/1.06 var(--serif);letter-spacing:-.022em;margin-bottom:18px}
+.ms-ehdel-tekst>p:not(.ms-etikett):not(.ms-valg){max-width:28em;color:var(--dempet);font-size:1.125rem;margin-bottom:28px}
+.ms-ehdel .ms-valg{margin-bottom:0}
+.ms-ehdel-bilder{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:460px}
+.ms-ehdel-bilder img{width:100%;border-radius:22px;border:6px solid var(--blekk);background:#fff}
+@media (min-width:900px){.ms-ehdel{grid-template-columns:minmax(0,1fr) 460px;align-items:center;gap:64px}}

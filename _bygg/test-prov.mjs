@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fast prøve for prøveutgaven (jobb 1480, runde 2 i jobb 1491): /prov/ og den kompakte utgaven på forsiden.
+// Fast prøve for prøveutgaven (jobb 1480, runde 2 i jobb 1491): /prov/ og den kompakte utgaven på den gamle forsiden (flyttet til /forhandsvisning/gammel-forside/ i jobb 1846).
 // Del 1 (uten nettleser): bare lokale skript, ingenting lastes utenfra, skriptet sender og lagrer ingenting, teksten er ærlig.
 // Del 2 (Chrome via playwright-core): kalenderen er det første på begge skjermene, en jobb som flyttes på kontoret flytter seg
 //   på telefonen (trykk, mus og tastatur), start/fullfør/godkjenn går begge veier, deler, skjemafelt, ord, utseende og roller slår
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { lesProv } from './prov.mjs';
 const les = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const html = les('prov/index.html'), js = les('prov/prov.js'), css = les('prov/prov.css'), forside = les('index.html');
+const html = les('prov/index.html'), js = les('prov/prov.js'), css = les('prov/prov.css'), forside = les('forhandsvisning/gammel-forside/index.html');
 const P = lesProv();
 const ren = (h) => h.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
 const tekst = ren(html);
@@ -378,7 +378,7 @@ if (chromium) {
     }
     // ===== Forsiden: den kompakte utgaven er den samme prøveutgaven, og valgene følger med til /prov/. =====
     for (const w of [1440, 390]) {
-      const f = await ny(w, {}, '/');
+      const f = await ny(w, {}, '/forhandsvisning/gammel-forside/');
       const forK = f.kall.length;
       krev(f.kall.every((u) => u.startsWith(base)), 'forsiden henter noe utenfra');
       krev(await ant(f.s, '#sim-pc .k-rad') === 5 && await ant(f.s, '#sim-tlf .t-kropp[data-vis=kal]') === 1, `forsiden ${w}: den kompakte utgaven viser ikke kalenderen`);
@@ -427,7 +427,7 @@ if (chromium) {
       krev(await a3.s.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('#tp-roller select, #tp-roller input')].every((e) => e.getBoundingClientRect().right <= innerWidth)), 'roller på 320: ingenting skal stikke ut til høyre');
       await a3.kx.close();
     }
-    for (const sti of ['/prov/', '/']) {
+    for (const sti of ['/prov/', '/forhandsvisning/gammel-forside/']) {
       const u2 = await ny(390, { javaScriptEnabled: false }, sti);
       krev(!(await u2.s.locator('#sim').isVisible()) && await u2.s.locator('.p-statisk a.knapp-merke').isVisible(), `uten skript (${sti}): prøveutgaven skal være skjult og «Be om demo» synlig`);
       await u2.s.locator('.p-statisk').scrollIntoViewIfNeeded(); await u2.s.waitForTimeout(400);
