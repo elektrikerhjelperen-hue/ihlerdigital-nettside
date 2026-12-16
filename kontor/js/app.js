@@ -42,6 +42,7 @@ import {
   registrerKoType, lagreMedKo, iKo, tomKo, provKoIgjen, vedKoEndring, ikkeLagretMerke, koStoppet, ikkeLagret, registrerDialog, vaktDialog, merkSkrevet,
 } from './ui.js';
 import { erUtdatert } from './feilregler.js';
+import { lesAktiveringFraAdressen, aktiveringVenter, visAktivering, glemAktivering } from './ttaktiver.js';
 
 // ---------------------------------------------------------------- innlogging og økt
 
@@ -62,6 +63,7 @@ async function loggUt(grunn) {
   if (utloggerer) return;
   utloggerer = true;
   apning++;
+  glemAktivering(); // jobb 1808: neste bruker i samme fane skal ikke få «Koble til Tripletex»
   // Avvik som venter på nett bevares uansett grunn (aldri tapt); resten av teksten ved borte/tid/stille/annen (jobb 1517).
   const ulagret = ['borte', 'tid', 'stille', 'annen'].includes(grunn) ? samleUlagret() : (harUlagretAvvik() ? { avvik: samleAvvikUlagret() } : {});
   const behold = Object.keys(ulagret).length > 0 && brukerId() ? { bruker: brukerId(), bedrift: lager.bedrift?.id ?? null, data: ulagret } : null;
@@ -186,7 +188,8 @@ async function etterInnlogging() {
   if (bedrifter.length === 1) return aapneBedrift(bedrifter[0], andre);
   $('innlogging').hidden = true; $('hoved').hidden = true; $('velg').hidden = false;
   $('velg-tittel').textContent = 'Velg bedrift';
-  $('velg-tekst').textContent = '';
+  // Jobb 1808: kom fra «Aktiver» i Tripletex – bedriften som velges her, er den som kobles (etter et trykk til).
+  $('velg-tekst').textContent = aktiveringVenter() ? 'Velg bedriften som skal kobles til Tripletex.' : '';
   $('velg-liste').replaceChildren(...bedrifter.map((m) => el('li', {},
     el('button', { type: 'button', klasse: 'knapp', tekst: `${m.bedrift_navn} · ${rolleNavn(m.rolle)}`, onclick: () => aapneBedrift(m, andre) }))));
 }
@@ -245,6 +248,8 @@ async function aapneBedriftNr(m, andre, nr) {
   // Jobb 1732: totrinnsinnlogging (bare når SERVER.totrinn er på). Feil her stopper ingenting.
   await hentTotrinn().catch(() => {}); tegn();
   if (nr !== apning) return; // logget ut (eller annen bedrift) mens vi hentet: teksten venter på neste innlogging
+  // Jobb 1808: «Aktiver» fra Tripletex (eller svaret etter koblingen) – vises når bedriften er åpnet.
+  await visAktivering().catch((e) => console.error(e));
   if (bevart) {
     const b = bevart; bevart = null;
     if (b.bruker === brukerId() && b.bedrift === lager.bedrift?.id) {
@@ -1748,6 +1753,7 @@ async function start() {
   vaktDialog($('dialog'));
   registrerDialog('liste', () => { if (lager.kanEndre) { gaaTil({ type: 'tavle' }); lagListe(); } });
   startTidsvakt();
+  lesAktiveringFraAdressen(); // jobb 1808: ?tripletex=aktiver|koblet|feil fra serveren, bare i minnet
   const o = hentOkt();
   if (o) {
     const g = utloptGrunn();
