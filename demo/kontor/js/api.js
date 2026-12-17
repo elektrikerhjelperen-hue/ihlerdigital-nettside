@@ -260,7 +260,7 @@ export function tripletexSend(meta, blob, filnavn) {
 
 /** Edge Functions «tripletex-kunde» og «tripletex-hent» (JSON, jobb 1191). I testene: samme falske 127.0.0.1-tjeneste som tripletex-send. */
 export function tripletexFunksjon(navn, kropp) {
-  if (!['tripletex-kunde', 'tripletex-hent'].includes(navn)) throw new Error('Ukjent funksjon');
+  if (!['tripletex-kunde', 'tripletex-hent', 'tripletex-start'].includes(navn)) throw new Error('Ukjent funksjon');
   const sti = SERVER.tripletexSend ? SERVER.tripletexSend.replace(/\/tripletex-send$/, `/${navn}`) : `/functions/v1/${navn}`;
   return kall('POST', sti, { kropp, ms: 40_000 }); // aldri uendelig ventetid: «Sender …» må alltid ta slutt
 }
