@@ -46,7 +46,7 @@ const GRUNN = {
   utlopt: 'Koblingen tok for lang tid (over 10 minutter), er allerede brukt eller ble startet av en annen bruker. Ingenting er lagret. Trykk «Aktiver» i Tripletex på nytt.',
   mangler_orgnr: 'Bedriften mangler organisasjonsnummer. Legg det inn under Bedriften i appen, og trykk «Aktiver» i Tripletex på nytt. Koblingen er ikke lagret.',
   tripletex_mangler_orgnr: 'Firmaet i Tripletex har ikke organisasjonsnummer. Legg det inn i Tripletex, og prøv igjen. Koblingen er ikke lagret.',
-  ikke_lov: 'Bare installatøren som startet koblingen kan fullføre den (med totrinnsinnlogging når bedriften krever det). Ingenting er lagret.',
+  ikke_lov: 'Bare installatøren som startet koblingen kan fullføre den. Ingenting er lagret. Be installatøren trykke «Aktiver» i Tripletex på nytt.',
   annen_bedrift: 'Dette Tripletex-firmaet er allerede koblet til en annen bedrift. Koblingen er ikke lagret.',
   annet_firma: 'Organisasjonsnummeret i Tripletex er et annet enn bedriftens. Koblingen er ikke lagret.',
   tripletex_nede: 'Tripletex svarte ikke. Koblingen er ikke lagret. Prøv igjen om litt.',
