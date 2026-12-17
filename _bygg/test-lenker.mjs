@@ -95,6 +95,41 @@ for (const a of g.filer.filter((x) => x.endsWith('/') && x !== '/')) {
 // Filer GitHub Pages trenger for domenet og for at _bygg ikke behandles av Jekyll.
 for (const f of ['CNAME', '.nojekyll']) if (!fs.existsSync(path.join(ROT, f))) feil.push(`${f} mangler`);
 if (fs.existsSync(path.join(ROT, 'CNAME')) && fs.readFileSync(path.join(ROT, 'CNAME'), 'utf8').trim() !== 'ihlerdigital.no') feil.push('CNAME er endret');
+
+// 6. Test- og pilotsider (/demo/, /kontor/, /forhandsvisning/) skal ha noindex, stå utenfor sitemap.xml og robots-lenker,
+//    og ingen offentlig side (uten noindex) skal lenke dit. Rød hvis en ny side i disse mappene mangler noindex.
+const SKJULT = /^\/(demo|kontor|forhandsvisning)(\/|$)/;
+const htmlFiler = [];
+const gaa = (d) => { for (const e of fs.readdirSync(path.join(ROT, d), { withFileTypes: true })) {
+  if (e.name.startsWith('.') || e.name === 'node_modules' || (d === '' && e.name.startsWith('_'))) continue;
+  const rel = path.posix.join(d, e.name);
+  if (e.isDirectory()) gaa(rel); else if (e.name.endsWith('.html')) htmlFiler.push(rel); } };
+gaa('');
+const harNoindex = (h) => /<meta[^>]+name=["']robots["'][^>]*noindex/i.test(h);
+const sitemap = fs.readFileSync(path.join(ROT, 'sitemap.xml'), 'utf8');
+const sitemapAdr = [...sitemap.matchAll(/<loc>https?:\/\/[^/]+(\/[^<]*)<\/loc>/g)].map((m) => m[1]);
+let skjulte = 0, offentlige = 0;
+for (const f of htmlFiler) {
+  const adr = tilAdresse(f), html = fs.readFileSync(path.join(ROT, f), 'utf8');
+  if (SKJULT.test(adr)) {
+    skjulte++;
+    if (!harNoindex(html)) feil.push(`${adr}: test-/pilotside uten noindex`);
+  } else if (!harNoindex(html)) {
+    offentlige++;
+    for (const m of html.matchAll(/(?:href|src|action)="([^"#?]*)/g)) {
+      const mål = m[1].startsWith('http') ? m[1].replace(/^https?:\/\/(www\.)?ihlerdigital\.no/, '') : m[1];
+      if (SKJULT.test(mål)) feil.push(`${adr}: offentlig side lenker til skjult side ${mål}`);
+    }
+  }
+}
+for (const a of sitemapAdr) {
+  if (SKJULT.test(a)) feil.push(`sitemap.xml inneholder skjult side ${a}`);
+  const f = a.endsWith('/') ? a.slice(1) + 'index.html' : a.slice(1);
+  if (fs.existsSync(path.join(ROT, f)) && harNoindex(fs.readFileSync(path.join(ROT, f), 'utf8'))) feil.push(`sitemap.xml inneholder noindex-side ${a}`);
+}
+const robots = fs.readFileSync(path.join(ROT, 'robots.txt'), 'utf8');
+if (/^\s*Allow:\s*\/(demo|kontor|forhandsvisning)/mi.test(robots)) feil.push('robots.txt tillater skjult mappe');
+console.log(`Skjulte sider med noindex: ${skjulte}. Offentlige sider uten lenker til skjulte sider: ${offentlige}. Sitemap: ${sitemapAdr.length} adresser.`);
 srv.close();
 console.log(`${ok}/${g.filer.length} gamle adresser svarer 200. Butikklenker sjekket på ${Object.keys(g.sider).length} sider.`);
 console.log('Elektrikerhjelpen-lenker før:', [...gamleAlle].filter((u) => EH.test(u)).join(' '));
