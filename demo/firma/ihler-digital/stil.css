@@ -1,0 +1,1407 @@
+/* Ihler Digital – farger fra firma.json. Lys og mørk. */
+@font-face{font-family:"Schibsted Grotesk";src:url("firma/ihler-digital/skrift/schibsted.woff2") format("woff2");font-weight:400 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Schibsted Grotesk";src:url("firma/ihler-digital/skrift/schibsted-kursiv.woff2") format("woff2");font-weight:400 900;font-style:italic;font-display:swap}
+:root{
+  --gul:#a8390b; --gul-tekst:#ffffff; --paa-sort:#ff8a4c; --gul-lys:var(--tema-gul-lys,#ebe0d7); --gul-kant:#d4a893; --sort:var(--tema-topp,#14161a); --tekst:var(--tema-tekst,#14161a); --gronn:var(--tema-gronn,#1e7e47); --gronn-lys:#d4e3d7; --rod:var(--tema-rod,#b3261e); --rod-lys:#ecded9;
+  --gra:var(--tema-gra,#5a5f64); --felt-ramme:var(--tema-ramme,#cacac8); --linje:var(--tema-linje,#cacac8); --flate:var(--tema-flate,#e7e8e3); --kortflate:var(--tema-kortflate,#f2f2ee); --dempet:#dadbd7; --rute-a:#e1e2dd; --rute-b:#d2d3cf;
+  --sekundar:var(--tema-sekundar,#14161a); --sekundar-tekst:#ffffff; --aksent:var(--tema-aksent,#a8390b); --oransje:var(--tema-oransje,#9a5000); --oransje-lys:#ffe8cc;
+  --r:var(--tema-r,6px); --r-felt:var(--tema-r-felt,2px); --skygge:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.05); --avt-bland:#f2f2ee;
+  --skrift:var(--tema-skrift,"Schibsted Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif); --skrift-overskrift:var(--tema-skrift-overskrift,"Schibsted Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif);
+  font-family:var(--skrift);
+  color:var(--tekst); -webkit-text-size-adjust:100%; color-scheme:light;
+}
+:root[data-tema=mork]{
+  --gul-lys:var(--tema-mork-gul-lys,#382b24); --gul-kant:#744730; --tekst:var(--tema-mork-tekst,#e9e9e2); --gronn:var(--tema-mork-gronn,#3dbe74); --gronn-lys:#1e352c; --rod:var(--tema-mork-rod,#ff8a80); --rod-lys:#382b2c;
+  --gra:var(--tema-mork-gra,#9aa0a6); --linje:var(--tema-mork-linje,#3e4041); --flate:var(--tema-mork-flate,#101214); --kortflate:var(--tema-mork-kortflate,#181b1e); --dempet:#1f2122; --rute-a:#17181a; --rute-b:#262829;
+  --sekundar:#111111; --sekundar-tekst:#ffffff; --aksent:var(--tema-mork-aksent,#ff8a4c); --oransje:var(--tema-mork-oransje,#ffb35c); --oransje-lys:#3a2a12;
+  --skygge:0 1px 2px rgba(0,0,0,.4); --avt-bland:#181b1e; --felt-ramme:var(--linje); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--flate)}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{margin:0;line-height:1.2}
+h1{font-size:1.6rem}
+h2{font-size:1.05rem}
+a{color:inherit}
+.muted{color:var(--gra)}
+.liten{font-size:.82rem}
+.ikon{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+
+/* Topp */
+.topp{position:sticky;top:0;z-index:30;background:var(--sort);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 18px;padding-top:max(10px,env(safe-area-inset-top))}
+.merke{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.2px;white-space:nowrap;min-width:0}
+.merke>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.merke .prikk{width:30px;height:30px;border-radius:8px;background:var(--paa-sort);color:#111;display:grid;place-items:center;font-weight:900;flex:0 0 30px}
+.merke small{font-weight:600;color:var(--paa-sort);font-size:.75rem;display:block;letter-spacing:.3px;overflow:hidden;text-overflow:ellipsis}
+.merke.stor{font-size:1.4rem;color:var(--tekst);margin-bottom:18px}
+.merke.stor .prikk{width:42px;height:42px;flex-basis:42px;font-size:1.3rem;border-radius:11px}
+.faner{display:flex;gap:4px;margin-left:18px}
+.faner button{background:none;border:0;color:#ddd;padding:8px 12px;border-radius:10px;font-weight:600;font-size:.92rem;display:flex;gap:7px;align-items:center}
+.faner button .ikon{width:18px;height:18px}
+.faner button.aktiv{background:color-mix(in srgb,var(--sort),#fff 13%);color:var(--paa-sort)}
+.faner button:hover{color:#fff}
+.testmerke{background:var(--gul);color:var(--gul-tekst);font-weight:800;font-size:.75rem;padding:5px 10px;border-radius:999px;white-space:nowrap}
+.topp .testmerke{margin-left:auto}
+.topp-bil{display:none;align-items:center;gap:6px;min-height:48px;min-width:48px;padding:0 12px;border:0;border-radius:10px;background:var(--gul);color:var(--gul-tekst);font-weight:800;font-size:.95rem;margin-left:auto}
+.topp-bil .ikon{width:24px;height:24px}
+.topp-bil:not([hidden])~.brukermeny{margin-left:0}
+.testmerke:not([hidden])+.topp-bil{margin-left:0}
+.brukermeny{position:relative;margin-left:auto}
+.testmerke:not([hidden])~.brukermeny{margin-left:0}
+.menyknapp{background:color-mix(in srgb,var(--sort),#fff 13%);border:0;color:#fff;border-radius:10px;width:42px;height:42px;display:grid;place-items:center}
+.meny{position:absolute;right:0;top:48px;background:var(--kortflate);color:var(--tekst);border:1px solid var(--linje);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.2);min-width:230px;padding:6px;display:grid;gap:2px;z-index:60}
+.meny button,.meny select{text-align:left;background:none;border:0;padding:11px 12px;border-radius:8px;font-weight:600}
+.meny select{border:1px solid var(--linje);background:var(--kortflate)}
+.meny button:hover{background:var(--dempet)}
+.meny .meny-konto{color:var(--gra);font-weight:400;font-size:.85rem;margin-top:10px;border-top:1px solid var(--linje);border-radius:0 0 8px 8px}
+.meny-hvem{padding:8px 12px;font-size:.82rem;color:var(--gra);border-bottom:1px solid var(--linje);margin-bottom:4px;overflow-wrap:anywhere}
+.meny-hvem b,.meny-hvem .meny-epost{display:block}
+.epostlinje,.meny-hvem .meny-epost{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ansatt .hvem{min-width:0}
+.ansatt .hvem>span.epostlinje{overflow-wrap:normal;margin-top:6px}
+
+main{max-width:1320px;margin:0 auto;padding:18px 18px 110px}
+.visning{display:none}
+.visning.aktiv{display:block}
+.sidehode{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+
+.kort{background:var(--kortflate);border:1px solid var(--linje);border-radius:var(--r);box-shadow:var(--skygge);padding:16px}
+.rad{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.knapp{border:1px solid var(--sekundar,#111);background:var(--sekundar,#111);color:var(--sekundar-tekst,#fff);border-radius:var(--r-felt,10px);padding:9px 14px;font-weight:700;font-size:.92rem;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;white-space:nowrap}
+.knapp.gul{background:var(--gul);border-color:var(--gul);color:var(--gul-tekst)}
+.knapp.lys{background:var(--kortflate);color:var(--tekst);border-color:var(--linje)}
+.knapp.fare{background:var(--rod);border-color:var(--rod);color:#fff}
+.knapp.gronn{background:var(--gronn);border-color:var(--gronn);color:#fff}
+:root[data-tema=mork] .knapp.gronn{color:#111}
+.knapp:disabled{opacity:.45;cursor:not-allowed}
+/* Opptatt (ui.js vakt, jobb 1403): lagringen går – nye trykk teller ikke. */
+[aria-busy="true"]:is(button,a,input){opacity:.6;cursor:progress;pointer-events:none}
+.stor-knapp{width:100%;min-height:50px;font-size:1rem;margin-top:12px}
+.lenke{background:none;border:0;color:var(--gra);text-decoration:underline;padding:10px 0;font-size:.9rem}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:.78rem;font-weight:700;background:var(--dempet);white-space:nowrap}
+.chip i{width:10px;height:10px;border-radius:3px;display:inline-block;background:var(--c)}
+.typechip{background:color-mix(in srgb,var(--c) 16%,var(--avt-bland));color:color-mix(in srgb,var(--c) 80%,var(--tekst))}
+
+/* Skjema */
+label{display:block;font-weight:700;font-size:.86rem;margin:12px 0 5px}
+input,select,textarea{width:100%;border:1px solid var(--felt-ramme);border-radius:var(--r-felt,10px);padding:10px 12px;background:var(--kortflate);min-height:46px;font-size:16px}
+textarea{min-height:80px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--aksent,#111);outline-offset:0;border-color:var(--tekst)}
+.to-felt{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.tre-felt{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 12px}
+.feiltekst{color:var(--rod);font-weight:700;font-size:.9rem}
+.info{background:var(--gul-lys);border:1px solid var(--gul-kant);border-radius:10px;padding:10px 12px;font-size:.9rem}
+.varsel{background:var(--rod-lys);border:1px solid color-mix(in srgb,var(--rod) 40%,transparent);color:var(--tekst);border-radius:10px;padding:10px 12px;font-size:.9rem;font-weight:600;margin-top:12px}
+.varsel b{color:var(--rod)}
+.forslag-info{background:var(--gul-lys);border:1px solid var(--gul-kant);border-radius:10px;padding:10px 12px;font-size:1rem;font-weight:700;margin-top:12px}
+
+/* Innlogging */
+.innlogging{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:24px}
+.innlogging .boks{width:100%;max-width:380px;min-width:0}
+.innlogging .testmerke{display:inline-block;margin:0 0 10px}
+.demo-roller{display:grid;gap:8px;margin-top:14px}
+.demo-roller .demo-ledetekst{margin:6px 0 0;color:var(--gra);font-size:.9rem}
+.demo-roller .knapp{width:100%}
+.laas-dialog{border:0;padding:0;margin:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;background:var(--flate);color:var(--tekst);overflow:auto}
+.laas-dialog::backdrop{background:var(--flate)}
+/* Utlogget med en dialog åpen (jobb 1405, B5): dialogen står urørt bak innloggingen, men vises ikke. */
+body.laast dialog[open]:not(.laas-dialog):not(#dialog-bekreft){visibility:hidden}
+.laas-dialog .innlogging{min-height:100dvh}
+.okt-varsel{position:sticky;z-index:29;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;background:var(--oransje-lys,#fff1d6);color:var(--tekst);border-bottom:3px solid var(--oransje,#e08a00);font-weight:700;font-size:1rem}
+.okt-varsel::before{content:'⏱';font-size:1.3rem}
+.laas-dialog #laas-logg-ut{display:flex;width:100%;justify-content:center;margin-top:14px;border:1px solid var(--linje);border-radius:var(--r-felt,10px);min-height:48px;align-items:center;text-decoration:none;color:var(--tekst);font-weight:700}
+.okt-varsel .okt-kode{display:flex;gap:8px;align-items:center}
+.okt-varsel input{min-width:0;width:11em}
+.okt-varsel .feiltekst{flex-basis:100%}
+
+/* Dialog */
+.dialog{border:0;border-radius:18px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--kortflate);color:var(--tekst);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.dialog::backdrop{background:rgba(0,0,0,.45)}
+.dialog form,.dialog .innhold{padding:18px 18px 0}
+.dialog h2{font-size:1.15rem;margin-bottom:2px}
+.dialog .knapper{position:sticky;bottom:0;background:var(--kortflate);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;padding:12px 18px max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--linje);margin-top:16px}
+.dialog .knapper .venstre{margin-right:auto}
+.liten-dialog{width:min(420px,calc(100vw - 24px))}
+/* To har rettet det samme (jobb 1404): begge tekstene side om side (under hverandre på mobil), store valg-knapper */
+.konfliktdialog{width:min(720px,calc(100vw - 24px));padding:18px}
+.konfliktboksene{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.konfliktboks{border:1px solid var(--linje);border-radius:var(--r-felt,10px);padding:10px 12px;background:var(--flate);min-width:0}
+.konfliktboks.deres{border-style:dashed}
+.konfliktboks h3{font-size:.95rem;margin:0 0 6px}
+.konflikttekst{white-space:pre-wrap;overflow-wrap:anywhere;max-height:40dvh;overflow:auto;margin:0;user-select:text}
+.dialog .knapper .tilgang-endret{flex-basis:100%;margin:0}
+.konfliktknapper{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.konfliktknapper .stor-knapp{min-height:56px;width:100%;font-size:1.05rem;justify-content:center}
+.konfliktknapper .tilbake{margin-top:6px;align-self:center;min-height:48px}
+.liten-dialog h2{padding:18px 18px 0}
+.liten-dialog p{padding:0 18px}
+.typevalg{display:flex;flex-wrap:wrap;gap:6px}
+.typevalg button{border:1px solid var(--linje);background:var(--kortflate);border-radius:999px;padding:8px 12px;font-weight:700;font-size:.86rem;display:inline-flex;gap:7px;align-items:center;min-height:40px}
+.typevalg button i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.typevalg button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 18%,var(--avt-bland));border-color:var(--c);box-shadow:0 0 0 1px var(--c)}
+.kundevalg{position:relative}
+.forslag{position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--kortflate);border:1px solid var(--linje);border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.15);max-height:260px;overflow:auto;margin-top:4px}
+.forslag button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--linje);padding:10px 12px}
+.forslag button:hover,.forslag button:focus{background:var(--gul-lys)}
+.forslag button b{display:block}
+.valgt-kunde{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--linje);border-radius:10px;padding:8px 8px 8px 12px;background:var(--dempet)}
+.valgt-kunde b{display:block}
+
+/* Kalender */
+.kalverktoy{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.datonav{display:flex;gap:4px;align-items:center}
+.datonav button{border:1px solid var(--linje);background:var(--kortflate);border-radius:10px;min-width:44px;min-height:44px;font-weight:800;padding:0 12px}
+.datonav .tittel{font-weight:800;padding:0 8px;min-width:200px}
+.bryter{display:inline-flex;background:var(--kortflate);border:1px solid var(--linje);border-radius:10px;padding:3px}
+.bryter button{border:0;background:none;padding:8px 16px;border-radius:8px;font-weight:700;font-size:.9rem;min-height:38px}
+.bryter button.aktiv{background:var(--gul);color:var(--gul-tekst)}
+.typer{display:flex;gap:6px;flex-wrap:wrap;font-size:.78rem;align-items:center}
+.mfilter{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:thin}
+.mfilter button{border:1px solid var(--linje);background:var(--kortflate);border-radius:99px;padding:7px 13px;font-weight:700;font-size:.82rem;white-space:nowrap;min-height:38px}
+.mfilter button.aktiv{background:var(--sekundar,#111);color:var(--sekundar-tekst,#fff);border-color:var(--sekundar,#111)}
+:root[data-tema=mork] .mfilter button.aktiv{background:var(--gul);color:var(--gul-tekst);border-color:var(--gul)}
+.kalboks{background:var(--kortflate);border:1px solid var(--linje);border-radius:var(--r);box-shadow:var(--skygge);overflow:auto;max-height:calc(100vh - 230px);min-height:380px;position:relative;overscroll-behavior:contain}
+.dag{display:grid;grid-template-columns:48px repeat(var(--n),minmax(140px,1fr))}
+.dag .hj,.dkh{position:sticky;top:0;z-index:4;background:var(--kortflate);border-bottom:1px solid var(--linje)}
+.dkh{padding:8px;font-size:.82rem;border-left:1px solid var(--linje);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dkh b{font-size:.86rem}
+.dag .hj{left:0;z-index:5}
+.tidkol{position:sticky;left:0;z-index:3;background:var(--kortflate)}
+.tidkol div{height:54px;font-size:.7rem;color:var(--gra);text-align:right;padding-right:6px;transform:translateY(-7px)}
+.dkol{position:relative;border-left:1px solid var(--linje);background:repeating-linear-gradient(to bottom,transparent 0 26px,var(--rute-a) 26px 27px,transparent 27px 53px,var(--rute-b) 53px 54px);cursor:copy}
+.avt{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;text-align:left;border:0;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 15%,var(--avt-bland));color:var(--tekst);border-radius:8px;padding:4px 7px;font-size:.76rem;line-height:1.25;overflow:hidden;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.avt b{display:block;font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avt.kort1{flex-direction:row;gap:6px;align-items:center;white-space:nowrap}
+.avt.kort1 .s{display:none}
+.avt .t{font-weight:800;color:color-mix(in srgb,var(--c) 78%,var(--tekst))}
+.avt .s{color:var(--gra);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avt.ferdig{opacity:.55}
+.avt.ferdig b::before{content:"✓ "}
+.avt:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 45%,transparent)}
+.avt.lesbar{cursor:pointer}
+.dkol .avt{position:absolute}
+.avt.drar{opacity:.3}
+.avt.ny{animation:blink 1.6s ease 2}
+@keyframes blink{50%{box-shadow:0 0 0 3px var(--gul)}}
+.spokelse{position:fixed!important;pointer-events:none;z-index:95;box-shadow:0 12px 30px rgba(0,0,0,.28);transform:rotate(-1.5deg);opacity:.95;margin:0}
+body.drar-pagar,body.drar-pagar *{cursor:grabbing!important}
+body.drar-pagar{touch-action:none;overflow:hidden}
+.malplass{position:absolute;left:3px;right:3px;border:2px dashed var(--tekst);border-radius:8px;background:rgba(254,221,16,.3);pointer-events:none;z-index:2;font-size:.74rem;font-weight:800;padding:3px 6px}
+.naa{position:absolute;left:0;right:0;height:2px;background:var(--rod);z-index:2;pointer-events:none}
+.naa::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--rod)}
+.uke{border-collapse:separate;border-spacing:0;width:100%;min-width:900px;table-layout:fixed;font-size:.8rem}
+.uke th,.uke td{border-bottom:1px solid var(--linje);border-left:1px solid var(--linje);vertical-align:top;padding:5px}
+.uke thead th{position:sticky;top:0;background:var(--kortflate);z-index:3;text-align:left;font-size:.82rem;padding:8px 6px}
+.uke thead th button{background:none;border:0;font-weight:800;padding:0;text-align:left}
+.uke thead th.idag{background:var(--gul-lys);box-shadow:inset 0 -3px 0 var(--gul)}
+.uke .mnavn{position:sticky;left:0;background:var(--kortflate);z-index:2;width:110px;min-width:110px;text-align:left;font-size:.84rem}
+.uke td{min-width:112px;height:76px;cursor:copy}
+.uke td.idag{background:color-mix(in srgb,var(--gul-lys) 50%,transparent)}
+.uke td.over,.dkol.over{background:var(--gul-lys)}
+.uke .avt{margin-bottom:4px}
+.tom-kal{padding:30px;text-align:center;color:var(--gra)}
+
+/* Månedvisning (jobb 1692): antall og navn per dag, trykk åpner dagen */
+.maned{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.maned .ukedag{padding:8px 6px;font-size:.8rem;font-weight:800;border-bottom:1px solid var(--linje);text-align:left}
+.mdag{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:84px;padding:5px 6px;border:0;border-left:1px solid var(--linje);border-bottom:1px solid var(--linje);background:none;text-align:left;font:inherit;color:inherit;overflow:hidden;min-width:0}
+.mdag .nr{font-weight:700;font-size:.85rem}
+.mdag .ant{font-size:.78rem}
+.mdag .kundenavn{font-size:.75rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mdag.utenfor{color:var(--dempet,#767676);background:color-mix(in srgb,var(--linje) 25%,transparent)}
+.mdag.idag{background:var(--gul-lys);box-shadow:inset 0 -3px 0 var(--gul)}
+@media (max-width:760px){.mdag{min-height:64px;padding:4px}.mdag .kundenavn{display:none}.mdag .ant{font-size:.72rem}}
+/* Lister (kunder, ansatte) */
+.sok{flex:1;min-width:200px;max-width:420px}
+.liste{display:grid;gap:8px;margin-top:12px}
+.linje{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--kortflate);border:1px solid var(--linje);border-radius:12px;padding:12px 14px;text-align:left;width:100%}
+button.linje:hover{border-color:var(--gra)}
+.linje b{display:block}
+.linje .muted{font-size:.84rem}
+.kundegrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.avtliste{display:grid;gap:8px}
+.tilbake{background:none;border:0;font-weight:700;padding:8px 0;margin-bottom:6px;color:var(--gra)}
+.handlinger{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+
+/* Ansatte */
+.ansatt{display:grid;grid-template-columns:minmax(0,1.4fr) 150px auto auto auto;gap:10px;align-items:center;background:var(--kortflate);border:1px solid var(--linje);border-radius:12px;padding:10px 14px}
+.ansatt.fjernet{opacity:.55}
+.ansatt select{min-height:42px;padding:6px 10px}
+.status{font-size:.74rem;font-weight:800;border-radius:6px;padding:2px 7px;white-space:nowrap;display:inline-block;margin-left:6px}
+.status.invitert{background:var(--gul-lys);color:var(--tekst);border:1px solid var(--gul-kant)}
+.status.eier{background:var(--sekundar,#111);color:var(--paa-sort)}
+.status.fjernet{background:var(--dempet)}
+.bryterboks{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:.86rem;margin:0;cursor:pointer;min-height:44px}
+.bryterboks input{appearance:none;-webkit-appearance:none;width:44px;height:26px;min-height:0;border-radius:99px;background:var(--linje);position:relative;padding:0;border:0;cursor:pointer;flex:0 0 44px}
+.bryterboks input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.bryterboks input:checked{background:var(--gronn)}
+.bryterboks input:checked::after{left:21px}
+.bryterboks input:disabled{opacity:.5}
+
+/* Min dag */
+.mhode{background:var(--sekundar,#111);color:var(--sekundar-tekst,#fff);border-radius:18px;padding:16px 18px;margin-bottom:14px}
+.mhode .dato{color:#ccc;font-size:.9rem}
+.mhode h1{font-size:1.5rem;margin:2px 0}
+.mhode .rad{margin-top:10px}
+.mhode .datonav button{background:color-mix(in srgb,var(--sekundar,#111),#fff 13%);border-color:color-mix(in srgb,var(--sekundar,#111),#fff 20%);color:var(--sekundar-tekst,#fff)}
+/* Ingen jobber (jobb 1783): vanlig tekst på arket, ingen boks */
+.tomdag{padding:6px 4px 18px}
+.tomdag .tomdag-tittel{font-size:1.15rem;font-weight:700;margin:0 0 4px}
+.tomdag .muted{margin:0}
+.tomdag .rad{margin-top:14px}
+.jobb{background:var(--kortflate);border:1px solid var(--linje);border-left:6px solid var(--c);border-radius:16px;padding:14px 16px;margin-bottom:12px;box-shadow:var(--skygge)}
+.jobb .topplinje{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.jobb .tid{font-size:1.25rem;font-weight:800}
+.jobb h2{font-size:1.15rem;margin:4px 0 6px}
+.jobb .adr{display:flex;gap:6px;align-items:flex-start;color:var(--gra)}
+.jobb .adr .ikon{width:18px;height:18px;margin-top:1px}
+.jobb .notat{margin:8px 0 0;font-size:.92rem;white-space:pre-wrap}
+.jobb .knapper{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.jobb .knapper .knapp{min-height:52px;font-size:1rem}
+.jobb.ferdig{opacity:.7}
+.jobb.ferdig h2::before{content:"✓ ";color:var(--gronn)}
+.tlf{display:inline-flex;gap:6px;align-items:center;margin-top:6px;font-weight:700;text-decoration:none;min-height:36px}
+.tlf .ikon{width:18px;height:18px}
+
+/* Firma / ingen tilgang */
+.midtboks{max-width:440px;margin:40px auto}
+
+/* Melding */
+.toast{position:fixed;right:24px;bottom:24px;background:var(--sekundar,#111);color:var(--sekundar-tekst,#fff);border-radius:12px;padding:12px 16px;z-index:200;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:calc(100vw - 24px);font-weight:600}
+.toast.feil{background:var(--rod);color:#fff}
+
+/* Bunnmeny (mobil) */
+.bunnmeny{display:none}
+
+@media (max-width:1100px){
+  .kundegrid{grid-template-columns:minmax(0,1fr)}
+  .ansatt{grid-template-columns:1fr 1fr;}
+  .ansatt .hvem{grid-column:1/-1}
+}
+@media (max-width:760px){
+  .faner{display:none}
+  .topp-bil:not([hidden]){display:flex}
+  .mhode #bil-pa{display:none} /* G6: bare én bil-knapp på mobil (den faste i toppen) */
+  .mfilter{flex-wrap:wrap;overflow:visible} /* G6: alle personene synes (ingen skjult rulling) */
+  .topp .merke .logo-under{display:none}
+  .topp .menyknapp{width:48px;height:48px}
+  .topp .testmerke{padding:4px 7px;font-size:.7rem}
+  .topp{padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}
+  main{padding:12px 12px calc(96px + env(safe-area-inset-bottom))}
+  h1{font-size:1.35rem}
+  .bunnmeny{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--kortflate);border-top:1px solid var(--linje);padding:6px 4px max(6px,env(safe-area-inset-bottom))}
+  .bunnmeny button{flex:1;background:none;border:0;display:grid;justify-items:center;gap:2px;font-size:min(.7rem,3.8vw);line-height:1.1;min-width:0;overflow-wrap:anywhere;text-align:center;font-weight:700;color:var(--gra);padding:4px 0;min-height:52px}
+  .bunnmeny button .ikon{width:26px;height:26px;padding:2px}
+  .bunnmeny button.aktiv{color:var(--tekst)}
+  .bunnmeny button.aktiv .ikon{background:var(--gul);color:var(--gul-tekst);border-radius:8px}
+  .toast{left:50%;right:auto;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom))}
+  .kalboks{max-height:calc(100dvh - 300px);min-height:420px}
+  .datonav{flex:1 1 100%}
+  .datonav .tittel{min-width:0;flex:1;font-size:.92rem}
+  .kalverktoy .bryter{flex:1}
+  .kalverktoy .bryter button{flex:1}
+  .kalverktoy .knapp.gul{flex:1}
+  .dag{grid-template-columns:42px repeat(var(--n),minmax(150px,1fr))}
+  .to-felt,.tre-felt{grid-template-columns:1fr}
+  .tre-felt.adr{grid-template-columns:1fr 1fr}
+  .tre-felt.adr>div:first-child{grid-column:1/-1}
+  .sok{max-width:none;flex-basis:100%}
+  .sidehode .knapp{flex:1}
+  .dialog{width:100vw;max-width:100vw;max-height:100dvh;height:100dvh;border-radius:0;margin:0}
+  .konfliktboksene{grid-template-columns:1fr}
+  .konfliktdialog{overflow:auto}
+  .typer{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Rettinger etter gjennomgang (jobb 1156) */
+.fare-lenke{color:var(--rod);font-weight:700;display:block;margin-top:18px}
+.dialog .knapper .lagre{min-width:120px}
+.dialog .handlinger{margin:8px 0 4px}
+.dialog .handlinger .knapp{flex:1}
+.ansatt .hvem b,.ansatt .hvem>span{display:block}
+.ansatt .hvem>span{overflow-wrap:anywhere}
+.naa{z-index:1}
+.dkol .avt{z-index:2}
+.jobb .knapper .ferdigknapp{grid-column:1/-1}
+.ukeliste{display:grid;gap:12px;padding:10px}
+.ukeliste h3{font-size:.95rem;margin:4px 0 6px}
+.ukeliste h3.idag{color:var(--tekst);background:var(--gul-lys);border-radius:8px;padding:4px 8px}
+.ukeliste .avt{margin-bottom:6px;padding:8px 10px;font-size:.84rem}
+.ukeliste .avt b{white-space:normal}
+.ukeliste .avt .m{color:var(--gra);font-weight:600}
+@media (max-width:760px){
+  .dag{grid-template-columns:42px repeat(var(--n),minmax(calc((100vw - 70px) / 2),1fr))}
+  .kalboks{scroll-snap-type:x proximity}
+  .dkol,.dkh{scroll-snap-align:start}
+  .ansatt{grid-template-columns:1fr 1fr}
+  .ansatt select{grid-column:1/-1}
+  .ansatt [data-fjern],.ansatt .inviter-igjen{grid-column:1/-1;justify-self:end;min-height:40px;font-size:.84rem}
+  .datonav button{min-height:48px;min-width:48px}
+}
+
+/* ---------------------------------------------------------------- Etappe 2 (jobb 1172): svært enkel, farge per person, tilbud */
+
+/* Store trykkflater (≥ 48 px) overalt */
+.knapp{min-height:48px;font-size:1rem;padding:10px 16px}
+.lenke{min-height:48px;display:inline-flex;align-items:center}
+.tilbake{min-height:48px;font-size:1rem}
+.menyknapp{width:48px;height:48px}
+.meny button,.meny select{min-height:48px}
+.datonav button{min-width:48px;min-height:48px}
+.bryter button{min-height:48px}
+.mfilter button{min-height:48px;display:inline-flex;align-items:center;gap:8px;font-size:.92rem;padding:8px 16px}
+.typevalg button{min-height:48px;font-size:.92rem}
+.typevalg button .ikon{width:18px;height:18px}
+.bryterboks{min-height:48px;font-size:.95rem}
+.linje{min-height:64px}
+.forslag button{min-height:52px}
+input,select{min-height:48px}
+
+/* Farge = person, ikon = type */
+.fargeprikk{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);flex:0 0 12px;vertical-align:middle;margin-right:6px}
+.mfilter button .fargeprikk{margin:0}
+.mfilter button.aktiv .fargeprikk{box-shadow:0 0 0 2px #fff}
+.dkh{border-top:5px solid var(--c)}
+.uke .mnavn[style]{box-shadow:inset 5px 0 0 var(--c);padding-left:12px}
+.avt .t{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.avt .t .ikon{width:14px;height:14px;stroke-width:2.4}
+.typer .chip .ikon{width:15px;height:15px}
+.typemerke{background:var(--dempet);color:var(--tekst);font-size:.82rem;padding:4px 10px}
+.typemerke .ikon{width:16px;height:16px}
+.dkol.bare-se,.uke td.bare-se{cursor:default}
+
+/* Godtatte tilbud øverst i kalenderen */
+.godtatte{display:grid;gap:8px;margin-bottom:10px}
+.godtatte:empty{display:none}
+.godtatt{display:flex;align-items:center;gap:12px;background:var(--gronn-lys);border:1px solid color-mix(in srgb,var(--gronn) 35%,transparent);border-radius:12px;padding:8px 8px 8px 14px}
+.godtatt .hvem{flex:1;min-width:0;display:grid}
+.godtatt .hvem b,.godtatt .hvem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Status */
+.status.sendt{background:var(--dempet)}
+.status.apnet{background:#dbe7ff;color:#1d3f8f}
+.status.akseptert{background:var(--gronn);color:#fff}
+.status.planlagt{background:var(--gronn-lys);color:var(--gronn)}
+.status.utlopt{background:var(--rod-lys);color:var(--rod)}
+.status.utkast,.status.trukket{background:var(--dempet);color:var(--gra)}
+.status.snart{background:var(--oransje-lys,#ffe8cc);color:var(--oransje,#9a5000)}
+:root[data-tema=mork] .status.apnet{background:#1d2a4a;color:#a9c4ff}
+:root[data-tema=mork] .status.akseptert{color:#111}
+:root[data-tema=mork] .status.snart{background:#3a2a12;color:#ffc27a}
+
+/* Ansatte */
+.ansatt{grid-template-columns:10px minmax(0,1fr) auto;gap:14px;padding:12px 14px}
+.ansatt .fargeflate{align-self:stretch;border-radius:6px;background:var(--c)}
+.ansatt .hvem{grid-column:auto}
+.tilgang{display:flex!important;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tilgang span{font-size:.8rem;font-weight:700;background:var(--dempet);border-radius:6px;padding:3px 8px}
+.ansatt [data-endre],.ansatt .inviter-igjen{min-width:96px}
+.fargevalg{display:flex;flex-wrap:wrap;gap:10px}
+.fargevalg button{width:48px;height:48px;border-radius:50%;border:3px solid var(--kortflate);background:var(--c);box-shadow:0 0 0 1px var(--linje)}
+.fargevalg button[aria-pressed=true]{box-shadow:0 0 0 3px var(--tekst)}
+.tilgangvalg{display:flex;flex-wrap:wrap;gap:4px 20px}
+
+.meny .meny-logg-ut{border-bottom:1px solid var(--linje);border-radius:8px 8px 0 0;margin-bottom:4px}
+#e-logg-ut-alle,.lenke.fare-lenke{display:flex;margin-top:18px}
+/* Tilbud */
+.storknapper{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.storknapper .knapp{min-height:64px;font-size:1.1rem}
+.storknapper .knapp .ikon{width:24px;height:24px}
+.storknapper .knapp:only-child{grid-column:1/-1}
+.fliser{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}
+.fliser:has(.flis:nth-child(5):last-child){grid-template-columns:repeat(5,1fr)} /* fem brikker: én rad på PC, ikke 4+1 (jobb 1692) */
+@media (max-width:620px){.fliser:has(.flis:nth-child(5):last-child){grid-template-columns:repeat(3,1fr)}}
+.flis{display:grid;justify-items:center;gap:2px;min-height:72px;border:1px solid var(--linje);background:var(--kortflate);border-radius:12px;padding:8px 4px;font-weight:700}
+.flis b{font-size:1.6rem;line-height:1}
+.flis span{font-size:.82rem;color:var(--gra)}
+.flis.akseptert b{color:var(--gronn)}
+.flis.utloper b{color:var(--oransje,#9a5000)}
+.flis[aria-pressed=true]{background:var(--sekundar,#111);border-color:var(--sekundar,#111);color:var(--sekundar-tekst,#fff)}
+.flis[aria-pressed=true] span,.flis[aria-pressed=true] b{color:#fff}
+:root[data-tema=mork] .flis[aria-pressed=true]{background:var(--gul);border-color:var(--gul)}
+:root[data-tema=mork] .flis[aria-pressed=true] span,:root[data-tema=mork] .flis[aria-pressed=true] b{color:#111}
+.tilbudlinje{display:grid;gap:6px}
+.tilbudlinje .linje{border-left:5px solid var(--c)}
+.tilbudlinje .linje>div:first-child{display:grid;gap:2px;min-width:0}
+.tilbudlinje .hoyre{display:grid;justify-items:end;gap:6px;text-align:right}
+.tilbudlinje .hoyre .status{margin:0}
+.tilbudlinje .sett-opp{width:100%}
+.stor-dialog{width:min(720px,calc(100vw - 24px))}
+.dialog .testmerke{display:inline-block;margin:6px 0}
+.talefelt{display:grid;gap:8px;margin-top:10px}
+.mik{min-height:64px;font-size:1.1rem;width:100%}
+.mik .ikon{width:26px;height:26px}
+.mik.lytter{background:var(--rod);border-color:var(--rod);color:#fff;animation:lytt 1.2s ease-in-out infinite}
+@keyframes lytt{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--rod) 30%,transparent)}}
+.pakker{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pakker button{display:grid;justify-items:start;gap:2px;min-height:72px;text-align:left;border:2px solid var(--linje);background:var(--kortflate);border-radius:12px;padding:10px 12px}
+.pakker button span{color:var(--gra);font-weight:700}
+.pakker button[aria-pressed=true]{border-color:var(--tekst);background:var(--gul-lys);box-shadow:inset 0 0 0 1px var(--tekst)}
+:root[data-tema=mork] .pakker button[aria-pressed=true]{border-color:var(--gul);box-shadow:inset 0 0 0 1px var(--gul)}
+.tillegg{display:grid;gap:6px}
+.tilleggrad{display:flex;align-items:center;gap:10px;border:1px solid var(--linje);border-radius:12px;padding:6px 6px 6px 12px}
+.tilleggrad.valgt{border-color:var(--tekst);background:var(--gul-lys)}
+:root[data-tema=mork] .tilleggrad.valgt{border-color:var(--gul)}
+.tilleggrad .hvem{flex:1;min-width:0;display:grid}
+.teller{display:flex;align-items:center;gap:4px}
+.teller button{width:48px;height:48px;border-radius:12px;border:1px solid var(--linje);background:var(--kortflate);display:grid;place-items:center}
+.teller button:disabled{opacity:.35}
+.teller span{min-width:28px;text-align:center;font-weight:800;font-size:1.1rem}
+.sumboks b{display:flex;align-items:center;min-height:48px;font-size:1.5rem}
+.nykunde .kundevalg{position:relative}
+.lenkeboks{background:var(--gul-lys);border:1px solid var(--gul-kant);border-radius:12px;padding:12px;margin:12px 0}
+.lenkeboks input{font-size:.85rem}
+
+/* Arket (tilbudet som dokument): alltid hvitt papir */
+.ark{background:#fff;color:#111;border:1px solid #e2ded2;border-radius:10px;padding:20px;margin:12px 0;box-shadow:0 2px 10px rgba(0,0,0,.08);border-top:6px solid var(--gul)}
+.ark header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.ark header h2{font-size:1.2rem}
+.ark .nr{display:grid;justify-items:end;font-size:.9rem;color:#555}
+.ark .nr b{color:#111;font-size:1rem}
+.ark .til{display:grid;margin:16px 0;font-size:.95rem}
+.ark table{width:100%;border-collapse:collapse;font-size:.95rem}
+.ark th{text-align:left;font-size:.78rem;background:#f5f3ec;padding:6px 8px}
+.ark td{padding:8px;border-bottom:1px solid #eee;vertical-align:top}
+.ark td small{display:block;color:#666}
+.ark .tall{text-align:right;white-space:nowrap}
+.ark .sum{display:flex;justify-content:space-between;font-size:1.2rem;font-weight:800;margin-top:12px;padding:0 8px}
+.ark .mva{display:flex;justify-content:space-between;color:#666;font-size:.85rem;padding:0 8px}
+.ark .merknad{margin:14px 0 0;white-space:pre-wrap}
+
+/* Lenke laget – ikke sendt (jobb 1783): noe å gjøre, samme farge som «Utløper snart». Seks brikker: én rad på PC, 3+3 på mobil. */
+.status.laget{background:var(--oransje-lys,#ffe8cc);color:var(--oransje,#9a5000)}
+:root[data-tema=mork] .status.laget{background:#3a2a12;color:#ffc27a}
+.flis.laget b{color:var(--oransje,#9a5000)}
+:root[data-tema=mork] .flis.laget b{color:#ffc27a}
+.fliser:has(.flis:nth-child(6):last-child){grid-template-columns:repeat(6,1fr)}
+@media (max-width:620px){.fliser:has(.flis:nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}}
+/* Kundens side (t.html) */
+body.kundeside main{max-width:720px;padding:16px 16px 40px}
+.kundetopp{display:flex;align-items:center;gap:12px;background:var(--sort);color:#fff;border-radius:14px;padding:12px 16px;margin-bottom:12px;font-size:1.1rem}
+.kundetopp .prikk{width:36px;height:36px;border-radius:9px;background:var(--paa-sort);color:#111;display:grid;place-items:center;font-weight:900}
+.kundeside .stor-knapp{min-height:60px;font-size:1.15rem}
+.kundeside .testmerke{display:inline-block}
+.kvittering{display:grid;gap:4px;background:var(--gronn-lys);border:1px solid color-mix(in srgb,var(--gronn) 40%,transparent);border-radius:12px;padding:14px 16px;font-size:1rem}
+.kvittering b{color:var(--gronn);font-size:1.2rem}
+
+@media (max-width:760px){
+  html{font-size:17px}
+  .knapp{min-height:52px}
+  input,select{min-height:52px}
+  .bunnmeny button{min-height:60px;font-size:min(.74rem,3.8vw)}
+  .bunnmeny button .ikon{width:30px;height:30px}
+  .storknapper{grid-template-columns:1fr}
+  .fliser{gap:6px}
+  .flis{min-height:68px}
+  .pakker{grid-template-columns:1fr}
+  .ansatt{grid-template-columns:10px minmax(0,1fr)}
+  .ansatt [data-endre],.ansatt .inviter-igjen{grid-column:2;justify-self:stretch}
+  .ark{padding:14px;font-size:.92rem}
+  .ark .nr{justify-items:start}
+  .godtatt{flex-wrap:wrap}
+  .godtatt .knapp{flex:1 1 100%}
+}
+@media (max-width:760px){
+  .nykunde .to-felt{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+}
+.teller button:disabled{opacity:.55}
+@media (max-width:760px){
+  .stor-dialog{width:100vw;max-width:100vw}
+}
+
+/* Jobb 1658: kunden skriver ut tilbudet (Skriv ut → Lagre som PDF): knappene hører ikke hjemme på papiret. */
+@media print{body.kundeside [data-godta],body.kundeside .handlinger{display:none}}
+/* Bil-modus: alltid mørk bakgrunn og høy kontrast, 3–4 kjempestore knapper, ingen meny (jobb 1174) */
+html:has(body.bilmodus),body.bilmodus{background:#000}
+body.bilmodus .topp,body.bilmodus .bunnmeny{display:none!important}
+body.bilmodus main{max-width:640px;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+body.bilmodus .toast{bottom:max(16px,env(safe-area-inset-bottom));font-size:1.2rem}
+.mhode #bil-pa{background:#2a2a2a;border-color:#444;color:#fff;min-height:48px}
+.bil{display:flex;flex-direction:column;gap:12px;min-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));color:#fff}
+.bilknapp{flex:1 1 0;min-height:112px;display:flex;align-items:center;gap:18px;padding:16px 22px;border-radius:22px;border:3px solid #3a3a3a;background:#1b1b1b;color:#fff;text-decoration:none;text-align:left;font:inherit;-webkit-tap-highlight-color:transparent}
+.bilknapp:active{transform:scale(.98);filter:brightness(1.2)}
+.bilknapp .ikon{width:52px;height:52px;stroke-width:2.4}
+.bilknapp .bt{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bilknapp b{font-size:2rem;font-weight:900;line-height:1.1}
+.bilknapp small{font-size:1.15rem;font-weight:600;opacity:.85;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.bilknapp.gul{background:var(--paa-sort);border-color:var(--paa-sort);color:#111}
+.bilknapp.gronn{background:#2f9e0f;border-color:#2f9e0f;color:#fff}
+.bilknapp[disabled]{opacity:.45}
+/* Forslag (jobb 1485): «Mente du …?» – stiplet kant i firmafargen, så det ses at det er et forslag og ikke valgt */
+.bilknapp.bilforslag{border-style:dashed;border-color:var(--paa-sort)!important;background:#16160f}
+.bilknapp.bilforslag b{font-size:1.5rem}
+#bil-adresse-forslag{flex:0 0 auto;min-height:96px}
+#t-adresse-forslag .knapp,#t-kjent .knapp{border-style:dashed;border-width:2px}
+.bilknapp.bilforslag small{-webkit-line-clamp:4}
+/* Merkefargen i bil-modus (jobb 1275): ikonene og en svak kant i firmafargen på sort (--paa-sort er alltid minst 7:1 mot sort) */
+.bilknapp:not(.gul):not(.gronn):not([disabled]){border-color:color-mix(in srgb,var(--paa-sort) 45%,#1b1b1b)}
+.bilknapp:not(.gul):not(.gronn):not([disabled]) .ikon{color:var(--paa-sort)}
+.bilvanlig{margin-top:10px;min-height:60px;border-radius:16px;border:2px solid #3a3a3a;background:transparent;color:#ddd;font-size:1.2rem;font-weight:800}
+.billytt{display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:12px}
+.billytt .ikon{width:96px;height:96px;color:#111;background:var(--paa-sort);border-radius:50%;padding:20px;animation:bilpuls 1.4s ease-in-out infinite}
+@keyframes bilpuls{50%{box-shadow:0 0 0 18px rgba(254,221,16,.25)}}
+.billytt h1,.bilfeil h1,.bilok h1{font-size:2.2rem;color:#fff}
+.bilhint{text-align:center;font-size:1.15rem;color:#bbb!important;margin:0}
+.biltale{flex:1 1 auto;font-size:1.6rem;font-weight:700;line-height:1.35;margin:6px 4px;min-height:3em}
+.bil textarea{font-size:1.4rem;min-height:7.5em;border-radius:16px;background:#111;color:#fff;border:2px solid #444;padding:14px}
+.bilover{margin:6px 0 0;font-size:1.2rem;color:#bbb;font-weight:700}
+.biltittel{font-size:2.4rem;font-weight:900;color:#fff;line-height:1.1;overflow-wrap:anywhere}
+.bilunder{margin:0;font-size:1.25rem;color:#ddd}
+.billinjer{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:6px}
+.billinjer li{display:flex;justify-content:space-between;gap:12px;font-size:1.35rem;font-weight:700;border-bottom:1px solid #333;padding:6px 0}
+.bilsum{margin:0;font-size:2.8rem;font-weight:900;color:var(--paa-sort)}
+.bilsitat{margin:0;font-size:1.25rem;color:#ddd;background:#141414;border-radius:14px;padding:12px 14px;overflow-wrap:anywhere}
+.bilbekreft{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:8px;text-align:center}
+.bilbekreft .bilsum{font-size:3.4rem}
+.bilok{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.bilok .ikon{width:120px;height:120px;background:#2f9e0f;color:#fff;border-radius:50%;padding:22px;stroke-width:3}
+.bilok p{font-size:1.3rem;color:#ddd;margin:0}
+.bilfeil{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.bil:has(textarea) .billytt .ikon{width:56px;height:56px;padding:10px}
+.bil:has(textarea) .billytt h1{font-size:1.7rem}
+.bil:has(textarea) .bilknapp{flex:0 0 auto}
+.biltale:empty::before{content:'Lytter …';color:#888}
+
+/* Sjekk etter tale (jobb 1690): gult betyr «sjekk dette»; resten er rolig. Gult brukes bare her og betyr bare det. */
+.sjekk{display:flex;flex-direction:column;gap:8px}
+.sjekkrad{display:flex;flex-direction:column;gap:2px;text-align:left;font:inherit;color:#fff;background:#141414;border:2px solid #333;border-radius:14px;padding:10px 14px;min-height:64px}
+.sjekkrad[disabled]{opacity:1}
+.sjekkrad .sjl{font-size:1rem;color:#bbb;font-weight:700}
+.sjekkrad b{font-size:1.6rem;font-weight:800;overflow-wrap:anywhere}
+.sjekkrad small{font-size:1rem;color:#bbb}
+.sjekkrad.gul{border-color:#f2c300;background:#1d1a05}
+.sjekkrad.gul small{color:#f2c300}
+.sjekkgul{color:#f2c300}
+.sjekkpanel{display:flex;flex-direction:column;gap:10px;padding:10px;border:2px solid #555;border-radius:14px}
+.sjekkpanel input{font-size:1.6rem;min-height:56px;border-radius:12px;background:#111;color:#fff;border:2px solid #666;padding:8px 12px}
+.sjekkknapper{display:flex;flex-direction:column;gap:8px}
+.sjekkknapper .bilknapp,.sjekkpanel .bilknapp{min-height:72px}
+.tilleggliste{display:grid;gap:8px}
+.tilleggliste .tillegg{display:flex;flex-direction:column;gap:6px}
+.tilleggknapp{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;font:inherit;color:#fff;background:#141414;border:3px solid #3a3a3a;border-radius:16px;padding:12px 16px;min-height:76px}
+.tilleggknapp b{font-size:1.4rem;font-weight:800}
+.tilleggknapp small{grid-column:1;color:#bbb;font-size:1rem}
+.tilleggknapp .tilleggstate{grid-row:1/3;grid-column:2;align-self:center;font-weight:900;font-size:1.3rem;min-width:3.2em;text-align:center;border-radius:12px;padding:8px;border:2px solid #555;color:#bbb}
+.tillegg.pa .tilleggknapp{border-color:#2f9e0f;background:#0e1a0b}
+.tillegg.pa .tilleggstate{background:#2f9e0f;border-color:#2f9e0f;color:#fff}
+.tilleggliste .tillegg .teller{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#fff;font-size:1.8rem;font-weight:800}
+.tilleggliste .tillegg .teller button{flex:0 0 40%;min-height:64px;border-radius:14px;border:2px solid #555;background:#1b1b1b;color:#fff}
+.tilleggliste .tillegg .teller .ikon{width:28px;height:28px}
+.sjekk .bilknapp{flex:0 0 auto}
+.sjekk .bilknapp small{-webkit-line-clamp:5}
+/* ---------------------------------------------------------------- etappe 3: sjekklister, bilder, arkiv */
+.sjekkpunkter{display:grid;gap:8px;margin:12px 0}
+.sjekkpunkt{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px;border:1px solid var(--linje);border-radius:12px;background:var(--kortflate);font-weight:600;font-size:1rem;cursor:pointer;margin:0}
+.sjekkpunkt input{width:28px;height:28px;min-height:0;flex:0 0 28px;accent-color:var(--gronn);margin:0}
+.sjekkpunkt:has(input:checked){background:var(--gronn-lys);border-color:color-mix(in srgb,var(--gronn) 45%,transparent)}
+.sjekkfelter{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:8px}
+.sjekkfelt label{margin-top:0}
+.chip.teller{vertical-align:middle;margin-left:6px}
+.chip.teller.alle,.chip.ok,.chip.status.ok{background:var(--gronn-lys);color:var(--gronn)}
+.chip.status.hoppet{background:var(--rod-lys);color:var(--rod)}
+.ok-info{background:var(--gronn-lys);border-color:color-mix(in srgb,var(--gronn) 40%,transparent)}
+.hoppboks{display:grid;gap:8px;margin-top:10px;padding:12px;border:1px solid var(--linje);border-radius:12px;background:var(--dempet)}
+.hoppboks label{margin:0}
+.dialog .lenke#s-hopp{margin-top:12px;display:block}
+.bildeboks{margin:12px 0}
+.bildeboks h3{font-size:.95rem;margin:0 0 6px}
+.bilderute{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.miniatyr{border:1px solid var(--linje);border-radius:10px;padding:0;overflow:hidden;aspect-ratio:1;background:var(--dempet);cursor:zoom-in}
+.miniatyr img{width:100%;height:100%;object-fit:cover;display:block}
+.miniatyr img.mangler{object-fit:contain;font-size:.7rem}
+.bildeknapper{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.bildeknapper .knapp{flex:1 1 140px}
+.bildestatus:empty{display:none}
+.bildestatus{flex-basis:100%}
+.jobb .knapper .bildeknapper,.jobb .knapper .hel{grid-column:1/-1;margin:0}
+.jobb .bildeboks{margin:10px 0 0}
+.bildedialog{width:min(900px,calc(100vw - 24px))}
+.bildedialog .stort-bilde{display:block;max-width:100%;max-height:calc(100dvh - 140px);margin:0 auto;object-fit:contain}
+.bildedialog .knapper{margin-top:0;align-items:center}
+.dokkort{margin-top:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 24px}
+.dokkort h2{grid-column:1/-1}
+.dokkort h3{font-size:1rem;margin:4px 0 8px}
+.sjekklinje{flex-wrap:wrap}
+.sjekklinje .begrunnelse{display:block;font-size:.84rem;margin-top:4px}
+.sjekklinje .rad{gap:6px;flex-wrap:nowrap}
+.avtaledok{margin:4px 0 8px}
+.avtaledok>[data-sjekk]{width:100%}
+.arkivrad{gap:10px;flex-wrap:wrap;align-items:center}
+.arkivrad .sok{flex:1 1 260px}
+.arkivtall{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.arkivtall .chip .ikon{width:14px;height:14px}
+.malgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.malkort h3{font-size:1rem;margin:14px 0 6px}
+.malliste{display:grid;gap:6px;margin-bottom:8px}
+.malrad{display:flex;gap:6px;align-items:center}
+.malrad input{flex:1 1 auto;min-width:0}
+.malrad .enhet{flex:0 0 80px}
+.malrad select{flex:0 0 90px}
+.liten-knapp{min-width:44px;padding:0 10px}
+@media (max-width:1100px){.dokkort,.malgrid{grid-template-columns:minmax(0,1fr)}}
+#dialog-sjekk .knapper{flex-wrap:wrap;row-gap:6px}
+#dialog-sjekk .knapper .sjekkstatus{flex:0 0 100%;margin:0;font-size:.85rem;font-weight:600;color:var(--tekst)}
+#dialog-sjekk .knapper .sjekkstatus.ok{color:var(--gronn)}
+#dialog-sjekk .knapper .sjekkstatus.venter{background:var(--gul-lys);border:1px solid var(--gul-kant);border-left:4px solid var(--gul);border-radius:8px;padding:4px 8px}
+#dialog-sjekk .knapper .sjekkstatus.feil{color:var(--rod)}
+.jobb .sjekkvent{grid-column:1/-1;margin:0}
+#dialog-sjekk .knapper .knapp{flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px}
+#dialog-sjekk .knapper .lagre{min-width:0}
+
+/* ---------------------------------------------------------------- etappe 4: oversikt, avvik, eksport */
+.fliser.tre{grid-template-columns:repeat(3,1fr)}
+.fliser.to{grid-template-columns:repeat(2,1fr)}
+.flis[disabled]{cursor:default;background:transparent}
+.flis[disabled] b,.flis[disabled] span{color:var(--gra)}
+.flis.gronn b{color:var(--gronn)}
+.flis.rod b{color:var(--rod)}
+.flis.oransje b{color:var(--oransje,#9a5000)}
+.o-nav{margin-bottom:6px}
+.o-nav #o-tittel{min-width:150px;font-size:1rem}
+.o-seksjon{margin-top:18px}
+.o-seksjon h2{font-size:1.05rem;margin:0 0 8px}
+.o-rad{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin-bottom:8px}
+.o-navn{display:flex;align-items:center;gap:8px;font-weight:800}
+.o-navn .ikon{width:24px;height:24px}
+.o-bilder{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}
+.o-liste .linje{display:grid;grid-template-columns:auto 1fr auto;gap:12px}
+.o-dato{font-weight:700;white-space:nowrap;font-size:.9rem}
+.o-kunde{min-width:0;overflow-wrap:anywhere}
+.chip.rod{background:var(--rod-lys);color:var(--rod)}
+.tilbake{padding:6px 0;font-size:1rem;text-decoration:none;font-weight:700}
+.eksport .knapp{margin-top:4px}
+@media (max-width:760px){
+  .o-rad{grid-template-columns:1fr;gap:6px}
+  .o-liste .linje{grid-template-columns:1fr auto}
+  .o-liste .o-dato{grid-column:1 / -1}
+}
+/* Meld avvik: Send øverst, så den synes med skjermtastaturet oppe */
+.avvik-topp{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--kortflate);border-bottom:1px solid var(--linje)}
+.avvik-topp h2{margin:0 auto 0 0;font-size:1.15rem}
+.avvik-topp .knapp{min-height:48px}
+.avvikdialog .innhold{padding:14px 14px 18px;display:grid;gap:10px}
+.avvik-felt{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch}
+.avvik-felt textarea{min-height:120px;resize:vertical}
+.avvik-felt .mik{width:auto;min-width:78px;flex-direction:column;gap:2px;font-size:.85rem;min-height:0}
+.avvik-valg{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center}
+.avvik-forhand{display:flex;align-items:center;gap:12px}
+.avvik-forhand img{width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--linje)}
+.avvik{display:grid;gap:8px}
+.avvik.apen{border-left:5px solid var(--rod)}
+.avvik.lukket{border-left:5px solid var(--gronn)}
+.avvik-tekst{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1rem}
+.avvikbilde{max-width:min(100%,320px);border-radius:10px;border:1px solid var(--linje)}
+.avvik-tiltak{background:var(--gronn-lys);border-radius:10px;padding:8px 12px}
+.avvik-tiltak p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.avvik-lukk{display:grid;gap:8px}
+.avvik-lukk .knapp{justify-self:start}
+.mhode #mindag-avvik{min-height:48px}
+.bilknapp.liten{flex:0 0 auto;min-height:80px}
+.bilknapp.liten b{font-size:1.6rem}
+.bilknapp.liten .ikon{width:40px;height:40px}
+@media (max-height:760px){
+  body.bilmodus .bilknapp:not(.liten){min-height:100px;padding-top:10px;padding-bottom:10px}
+  /* iPhone SE o.l.: teksten skal få plass i knappen (ikke kuttet adresse) – fortsatt stor tekst */
+  body.bilmodus .bilknapp:not(.liten) b{font-size:1.65rem}
+  body.bilmodus .bilknapp:not(.liten) small{font-size:1.05rem;-webkit-line-clamp:2}
+  body.bilmodus #bil-neste{flex-grow:1.5}
+  body.bilmodus #bil-neste small{-webkit-line-clamp:2}
+  .bilknapp.liten{min-height:64px;padding-top:8px;padding-bottom:8px}
+}
+
+/* Firmatema (jobb 1217): logo, knappestil og overskrifter fra firmaoppsettet. Bil-modus beholder egne knapper og systemskrift. */
+.merke .logo{height:30px;width:auto;display:block;flex:0 0 auto}
+.merke.stor .logo{height:54px}
+.kundetopp .logo{height:34px;width:auto;display:block}
+.kundetopp .logo-under{margin-left:auto;font-weight:700;font-size:.9rem;opacity:.85}
+.logo-mork{display:none!important}
+:root[data-tema=mork] .logo-lys{display:none!important}
+:root[data-tema=mork] .logo-mork{display:block!important}
+:root[data-knapp=pille] .knapp{border-radius:999px;padding-left:20px;padding-right:20px}
+:root[data-overskrift=serif] :is(h1,h2){font-family:var(--skrift-overskrift,inherit);font-weight:600;letter-spacing:0}
+:root:not([data-overskrift=serif]) :is(h1,h2){font-family:var(--skrift-overskrift,inherit)}
+:root[data-overskrift=serif] body.bilmodus :is(h1,h2){font-family:inherit;font-weight:900}
+:root[data-tema=mork] :is(.knapp.gul,.bryter button.aktiv,.mfilter button.aktiv,.bunnmeny button.aktiv .ikon,.testmerke){background:var(--paa-sort);border-color:var(--paa-sort);color:#111}
+:root[data-tema=mork] :is(input,select,textarea):focus{outline-color:var(--aksent,#111)}
+/* Mørk modus (jobb 1275): vanlige knapper er en hevet flate (ikke sort på nesten sort); tilbudsarket følger temaet */
+:root[data-tema=mork] .knapp:not(.gul,.lys,.fare,.gronn){background:var(--dempet);border-color:var(--linje);color:var(--tekst)}
+:root[data-tema=mork] .ark{background:var(--kortflate);color:var(--tekst);border-color:var(--linje);box-shadow:none}
+:root[data-tema=mork] .ark .nr,:root[data-tema=mork] .ark td small,:root[data-tema=mork] .ark .mva{color:var(--gra)}
+:root[data-tema=mork] .ark .nr b{color:var(--tekst)}
+:root[data-tema=mork] .ark th{background:var(--dempet)}
+:root[data-tema=mork] .ark td{border-bottom-color:var(--linje)}
+:root[data-tema=mork] .ark{border-top-color:var(--paa-sort)}
+/* G4: skjema på avtalen, malbygger, Tripletex */
+.skjemaboks{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.skjemaboks h3{margin:0 0 2px;font-size:1rem}
+.skjemaboks select{max-width:280px}
+.skjemarad{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:var(--kortflate);border:1px solid var(--linje);border-radius:10px;padding:10px 12px;min-height:48px;font:inherit;color:inherit;cursor:pointer}
+.skjemarad .navn{flex:1;font-weight:700}
+.skjemarad .ikon{width:18px;height:18px}
+.chip.status-utkast{background:var(--dempet)}
+.chip.status-levert{background:var(--gul-lys,var(--dempet));color:var(--tekst)}
+.chip.status-godkjent{background:var(--gronn-lys);color:var(--gronn)}
+.chip.mangler{background:var(--rod-lys);color:var(--rod)}
+.skjemapunkt{border-bottom:1px solid var(--linje);padding:6px 0}
+.skjemapunkt .bildeboks{margin:4px 0 6px 34px}
+.skjemapunkt .bildeboks .bildetittel{display:none}
+.godkjenning{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.godkjenning h2{margin:0 0 4px}
+.bildevalg{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.skjult-mal{opacity:.6}
+.tripletexboks{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+/* Varsel (ikke feil): fast gult, uavhengig av firmaets merkefarge (jobb 1500: «Sjekk at dette stemmer» var rødt i et firma med rød merkefarge). */
+:root{--varsel-lys:#fff4cc;--varsel-kant:#e6c75a;--varsel-strek:#e0a800}
+:root[data-tema=mork]{--varsel-lys:#3a3217;--varsel-kant:#6b5a1e;--varsel-strek:#e0a800}
+.sjekktale{margin:6px 0;font-weight:700;color:var(--tekst);background:var(--varsel-lys);border:1px solid var(--varsel-kant);border-left:4px solid var(--varsel-strek);border-radius:8px;padding:6px 10px}
+.mik.lytter span{font-size:1.35rem;font-weight:800}
+.bildevalg input{width:22px;height:22px}
+.bildevalg{min-height:44px;font-size:.9rem}
+.skjemapunkt.mangler-bilde{outline:3px solid var(--rod);outline-offset:4px;border-radius:8px}
+
+/* Claude-connectoren (jobb 1277): samtykke og «Utkast fra Claude» */
+.claude-samtykke p{margin:10px 0}
+.claude-samtykke .claude-nei b{color:var(--rod)}
+.claude-utkast{display:grid;gap:4px;padding:12px}
+.claude-knapper{justify-content:flex-end;margin-top:6px}
+.claude-under{margin-top:18px}
+.claude-kobling{justify-content:space-between;border-bottom:1px solid var(--linje);padding:6px 0}
+.claude-adresse{font-size:.78rem;word-break:break-all;background:var(--dempet);border-radius:8px;padding:6px 8px;flex:1}
+
+/* Kundenotater (jobb 1285) */
+.notatkort{margin-top:14px}
+.notatboks h2{margin:0 0 10px}
+.notatpanel{display:grid;gap:8px;margin:10px 0}
+.notatpanel textarea{min-height:110px;font-size:1.05rem}
+.notatliste{display:grid;gap:8px;margin-top:12px}
+.notat{background:var(--kortflate);border:1px solid var(--linje);border-radius:12px;padding:12px 14px;display:grid;gap:6px}
+.notathode{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.notattekst{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.02rem}
+.notathandling{display:flex;gap:8px;align-items:center}
+.notathandling .knapp{min-height:56px;min-width:96px;padding:0 22px;font-size:1rem}
+/* Slett langt unna Rett (hansker): ytterst til høyre, med rød kant (jobb 1500) */
+.notathandling .slett-knapp{margin-left:auto;border-color:var(--rod);color:var(--rod)}
+/* Skrive eller snakke inn (jobb 1406): «Snakk inn notat» stor, «Skriv» ved siden av */
+.notatstart{display:flex;gap:8px}
+.notatstart .mik{flex:1 1 0;width:auto;min-width:0}
+.notatstart [data-skriv-notat]{flex:0 0 auto;min-height:64px;padding-inline:16px}
+/* Lagre størst, alle tre på én rad også på iPhone SE */
+.notatpanel .handlinger{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
+.notatpanel .handlinger .knapp{min-width:0;white-space:normal;padding-inline:8px}
+/* Notat på jobben (Min dag og avtalen) */
+.jobbnotat{margin-top:10px;padding-top:10px;border-top:1px solid var(--linje)}
+.jobbnotat h3{margin:0 0 4px}
+.jobbnotat > .muted.liten{margin:0 0 8px}
+
+/* Notat + Meld avvik side om side (jobb 1285): de store knappene over beholder høyden */
+.bilrad{display:flex;gap:12px;flex:0 0 auto}
+.bilrad .bilknapp{flex:1 1 0;min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;min-height:92px;padding:10px 16px}
+.bilrad .bilknapp .ikon{width:34px;height:34px}
+.bilrad .bilknapp b{font-size:1.4rem}
+.bilrad .bilknapp small{font-size:.95rem;-webkit-line-clamp:2}
+@media (max-height:760px){.bilrad .bilknapp{flex-direction:row;align-items:center;min-height:64px;padding:8px 12px;gap:10px}.bilrad .bilknapp small{display:none}.bilrad .bilknapp b{font-size:1.25rem}.bilrad .bilknapp .ikon{width:30px;height:30px}}
+
+/* Jobb 1314: tekst som brytes i stedet for å kuttes, skrivebeskyttet avtale, knapper og kontrast */
+.malrad:not(.feltrad){flex-wrap:wrap}
+.malrad textarea{flex:1 1 150px;min-width:0;resize:none;overflow:hidden;min-height:48px;line-height:1.3}
+.avtale-les{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:12px 0}
+.avtale-les dt{font-weight:700;color:var(--gra)}
+.avtale-les dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.dialog .handlinger .ferdigknapp{flex:1 0 100%;min-height:52px}
+.dialog .handlinger .knapp{min-height:52px}
+.bildeboks .muted.liten{white-space:normal}
+.datonav + .rad,.mhode .dato{overflow-wrap:normal}
+#avvik-mine,.o-avvikknapp{min-height:44px}
+.bilderute>.muted{grid-column:1/-1}
+#eksport-logg h3{margin:14px 0 4px;font-size:.95rem}
+.eksport-logg{margin:0;padding-left:1.1em;color:var(--gra)}
+.eksport-logg li{margin:2px 0;overflow-wrap:anywhere}
+/* Bildekøen (jobb 1335): bilder som venter på nett eller ble avvist */
+.miniatyr.venter{position:relative;cursor:default;border:2px dashed var(--gul-kant)}
+.miniatyr.venter img{opacity:.75}
+.miniatyr.venter .merke{position:absolute;left:0;right:0;bottom:0;background:var(--gul-lys);color:var(--tekst);font-size:.68rem;font-weight:700;padding:2px 2px;text-align:center;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+.bildeko-linje{margin:0 0 6px}
+.bildeko-avvist{display:flex;gap:10px;align-items:flex-start;margin-top:8px;padding:8px;border:1px solid var(--linje);border-left:4px solid var(--rod);border-radius:8px}
+.bildeko-avvist img{width:64px;height:64px;object-fit:cover;border-radius:6px;flex:none}
+.bildeko-avvist .tekst{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bildeko-avvist .rad{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Tilbud: send lenken til kunden (jobb 1337) */
+.sendtittel{margin:0 0 10px;font-size:1.1rem}
+.sendvalg{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.sendvalg .knapp{min-height:56px;font-size:1.05rem;width:100%;justify-content:flex-start;padding-left:16px}
+.sendvalg .knapp span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;min-width:0}
+.sendvalg .knapp small{font-weight:500;font-size:.85rem;opacity:.85;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sendvalg .varsel{margin:0}
+.feltmerk{margin:4px 0 0;color:var(--rod);font-weight:700;font-size:.9rem}
+.sendvalg .feltmerk{margin:-2px 0 4px}
+.kjentkunde{display:flex;flex-direction:column;gap:6px;margin:6px 0 4px}
+.kjentkunde .knapp{width:100%;justify-content:flex-start;white-space:normal;text-align:left;min-height:52px;border-color:var(--gul-kant)}
+.kjentkunde .knapp span{display:block}
+.kjentkunde .knapp small{display:block;font-weight:500;color:var(--gra)}
+.ikkeapnet{display:block;margin-top:6px;padding:4px 8px;border-radius:8px;font-size:.85rem;font-weight:800;background:var(--oransje-lys,#ffe8cc);color:var(--oransje,#9a5000);white-space:normal;text-align:right}
+:root[data-tema=mork] .ikkeapnet{background:#3a2a12;color:#ffc27a}
+.bilvarsel{margin:4px 0;font-size:1.2rem;font-weight:800;color:#ffb3b3}
+
+/* Godtatte tilbud (jobb 1339): tall i menyen, linje øverst, vilkår på arket, avkryssing før «Godta» */
+.faner button,.bunnmeny button{position:relative}
+.godtatt-tall{background:var(--rod,#c0392b);color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 6px;font-size:.75rem;font-weight:800;line-height:20px;text-align:center}
+.bunnmeny .godtatt-tall{position:absolute;top:0;left:calc(50% + 4px)}
+.godtatt-linje{display:block;width:100%;text-align:left;background:var(--gronn-lys);color:var(--tekst);border:1px solid color-mix(in srgb,var(--gronn) 35%,transparent);border-radius:12px;padding:12px 14px;margin:0 0 10px;font-weight:700;font-size:1rem;min-height:48px}
+.ark .vilkar{margin:16px 0 0;padding-top:12px;border-top:1px solid #ddd}
+.ark .vilkar h3{font-size:.9rem;margin:0 0 4px}
+.ark .vilkar p{margin:0;white-space:pre-wrap;font-size:.85rem;overflow-wrap:anywhere}
+.avkryss{display:flex;gap:12px;align-items:center;padding:8px 18px;font-weight:700;min-height:48px}
+.avkryss{margin:0}
+.avkryss input{width:28px;height:28px;min-height:0;padding:0;flex:none;accent-color:var(--tekst)}
+#vilkar-tekst{width:100%;min-height:200px;font:inherit;padding:10px;border:1px solid var(--linje);border-radius:10px;background:var(--kortflate);color:var(--tekst)}
+/* Firmaets kontaktinfo nederst på tilbudet/kundesiden (jobb 1408) */
+.firmakontakt{margin:18px 0 0;padding-top:12px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);display:flex;flex-direction:column;gap:0;font-size:.95rem}
+.firmakontakt>b{margin-bottom:4px}
+.firmakontakt div{display:flex;gap:10px;flex-wrap:wrap;align-items:center;min-height:44px}
+.firmakontakt div>span:first-child{min-width:4.5em}
+.firmakontakt a{font-weight:700;min-height:44px;display:inline-flex;align-items:center;overflow-wrap:anywhere}
+.firmakontakt span{overflow-wrap:anywhere}
+.midtboks .firmakontakt{text-align:left}
+
+/* Ny versjon / appen er utdatert (jobb 1405): fast linje øverst, over toppen. */
+.ny-versjon{position:sticky;top:0;z-index:31;display:block;width:100%;min-height:48px;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));border:0;background:var(--gul,#f5c400);color:var(--gul-tekst,#111);font:inherit;font-size:1rem;font-weight:800;text-align:center;cursor:pointer}
+body:has(> .ny-versjon:not([hidden])) .topp{top:48px}
+.ny-versjon[hidden]{display:none}
+
+/* Oversikt: «I alt» er summen, skilt fra Ferdig/Ikke ferdig (jobb 1407) */
+.flis.i-alt{background:transparent;border-style:dashed}
+.flis.i-alt span{font-weight:700}
+.o-seksjon .fliser.tre .flis.i-alt{margin-right:6px}
+#prisliste{margin-left:auto}
+#dialog-skjema .liste + .knapp{margin-top:12px}
+
+/* Kalender (jobb 1407): typen kuttes ikke hardt, mange avtaler i én rute ruller i ruta, passerte jobber er merket */
+.avt .t{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
+.avt .t svg{flex:none}
+.avt .t{flex-wrap:wrap}
+.avt.kort1 .t{flex-wrap:nowrap}
+.uke td .cellebox{min-height:64px}
+.uke .celle-flere{background:none;border:0;padding:4px 2px;font-weight:700;font-size:.86rem;color:var(--tekst);text-decoration:underline;text-underline-offset:3px;min-height:32px}
+.uke td{height:auto}
+.avt.passert{border-left-style:dashed}
+.avt .ikke-ferdig{display:inline-block;align-self:flex-start;font-size:.7rem;font-weight:800;color:var(--rod);margin-top:2px}
+.avt.kort1 .ikke-ferdig{margin:0}
+
+/* Stor tekst (200 %) på mobil (jobb 1407): merkene holder seg i toppen og ligger aldri oppå logoen; firmanavnet gir plass */
+.topp .merke{flex:1 1 0;min-width:0}
+.topp .testmerke,.topp .topp-bil,.topp .brukermeny{flex:none}
+@media (max-width:480px){
+  .topp{gap:8px}
+  .topp .testmerke{margin-left:0;padding:3px 6px}
+  .topp .testmerke:not([hidden])+.topp-bil{margin-left:auto}
+}
+@media (max-width:380px){
+  .topp-bil{font-size:0;gap:0;padding:0 10px}
+  .topp .menyknapp{width:44px;height:44px}
+}
+.sjekkfelt.bredt{grid-column:1/-1}
+.sjekkfelt textarea.tekstfelt{resize:none;overflow:hidden;min-height:48px}
+/* Stor tekst på smal skjerm: «Snakk inn notat» brytes i stedet for å kuttes (jobb 1407) */
+.notatstart{flex-wrap:wrap}
+.notatstart .mik{flex:1 1 12rem;white-space:normal;text-align:center;line-height:1.15}
+.notatstart .mik span{min-width:0}
+
+/* Kalenderabonnement (jobb 1593): jobbene i den ansattes egen kalender */
+.kalabo p{margin:8px 0}
+.kalabo-knapper{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.kalabo-knapper .knapp{min-height:52px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.kalabo-knapper .hoved{flex:1 1 100%}
+.kalabo-endre{margin-top:18px;padding-top:14px;border-top:1px solid var(--linje)}
+.kalabo-viktig{font-weight:700}
+.kalabo-vis summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.kalabo-adresse{display:block;font-size:.78rem;word-break:break-all;background:var(--dempet);border-radius:8px;padding:6px 8px}
+.kalabo-leder{margin-top:20px;padding-top:12px;border-top:1px solid var(--linje)}
+.kalabo-leder h3{margin:0 0 4px}
+.kalabo-valg{display:flex;gap:10px;align-items:flex-start;padding:8px 0;margin:0;min-height:48px;cursor:pointer;font-weight:400}
+.kalabo-valg input{width:22px;height:22px;margin:2px 0 0;flex:0 0 auto}
+.kalabo-valg > span{display:grid;gap:2px;font-weight:400}
+.kalabo-valg .muted{font-weight:400}
+/* Fravær og fridager (jobb 1596): rolig grått i kalenderen (ingen ny farge), skrevet ut med ord */
+.dkol.borte,.uke td.borte{background:repeating-linear-gradient(135deg,var(--dempet) 0 6px,transparent 6px 12px)}
+.dkol .fravaer-blokk{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,var(--dempet) 0 6px,transparent 6px 12px);border-top:1px solid var(--linje);border-bottom:1px solid var(--linje);pointer-events:none}
+.fravaer-merke{display:block;width:100%;text-align:left;border:0;background:none;color:var(--gra);font-size:.76rem;font-weight:700;line-height:1.25;padding:2px 0 4px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button.fravaer-merke{cursor:pointer;text-decoration:underline;text-decoration-color:var(--linje);text-underline-offset:2px;min-height:24px}
+.dkh .fravaer-merke{font-weight:600;padding:0}
+.fravaer-linje{display:flex;gap:6px;align-items:baseline;font-size:.84rem;color:var(--gra);padding:2px 0 6px}
+.fravaer-linje .fravaer-merke{display:inline;width:auto;font-size:.84rem}
+.borte-varsel{background:var(--dempet);border-color:var(--linje);font-weight:500}
+.borte-varsel b{color:var(--tekst)}
+.fravaer .fravaer-hel{display:flex;gap:10px;align-items:center;min-height:48px;margin-top:10px;font-weight:600;cursor:pointer}
+.fravaer .fravaer-hel input{width:22px;height:22px;margin:0}
+.fravaer-timer{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:0 12px}
+.fravaer-typer button{min-height:44px}
+.fravaer-typer button[aria-pressed=true]{background:var(--dempet);border-color:var(--tekst);box-shadow:0 0 0 1px var(--tekst)}
+.fravaerliste #fr-ny{margin:4px 0 12px}
+.fravaer-liste{list-style:none;padding:0;margin:0 0 8px}
+.fravaer-liste li{border-top:1px solid var(--linje)}
+.fravaer-rad{display:grid;gap:2px;width:100%;text-align:left;background:none;border:0;padding:10px 2px;min-height:52px;color:var(--tekst);cursor:pointer}
+.fravaer-rad:disabled{cursor:default;color:var(--tekst)}
+@media (max-width:760px){.fravaer-timer{grid-template-columns:1fr 1fr}.fravaer-timer > div:first-child{grid-column:1 / -1}}
+#fr-hel{accent-color:var(--gul)}
+/* Startpakke-demoen (jobb 1374): demolinja under toppen, bare for et demofirma (serveren sier det). */
+.demolinje{display:grid;gap:8px;padding:10px 16px;background:var(--kortflate);border-bottom:1px solid var(--linje);font-size:.9rem}
+.demo-rad{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.demo-merke{font-family:var(--skrift-mono,ui-monospace,Menlo,monospace);font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--tekst);padding:3px 7px;border-radius:2px}
+.demo-etikett{font-weight:700;color:var(--gra)}
+.demo-bryter{flex-wrap:wrap;border-radius:var(--r-felt,10px)}
+.demo-bryter button{min-height:44px;border-radius:var(--r-felt,8px)}
+.demolinje .knapp{min-height:44px}
+.forhand-linje{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--gul-lys);border:1px solid var(--gul-kant);border-radius:var(--r-felt,10px);padding:8px 12px;font-weight:700}
+.forhand-linje small{font-weight:600;color:var(--gra)}
+:root[data-forhand] .topp .merke .logo{background:#fff;padding:3px 6px;border-radius:4px}
+body.bilmodus #demolinje{display:none}
+#dialog-forhand .innhold{display:grid;gap:8px;padding:18px}
+#dialog-forhand label{font-weight:700;margin-top:6px}
+.fh-fargerad{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#fh-farge{width:64px;height:48px;padding:2px;min-height:48px}
+.fh-forslag{display:flex;flex-wrap:wrap;gap:8px}
+.fh-farge{width:36px;height:36px;min-height:36px;border-radius:50%;border:2px solid var(--linje);background:var(--c)}
+.fh-prove{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:var(--r-felt,10px);font-weight:800;justify-self:start}
+@media (max-width:700px){
+  .demolinje{padding:6px 10px;gap:6px;font-size:.82rem}
+  .demo-rad{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .demo-rad::-webkit-scrollbar{display:none}
+  .demo-rad>*{flex:none}
+  .demo-bryter{flex-wrap:nowrap}
+  .demo-bryter button,.demolinje .knapp{padding:6px 10px;font-size:.82rem;white-space:nowrap}
+  .forhand-linje{padding:6px 10px;gap:4px 10px;font-size:.85rem}
+  .forhand-linje .knapp{min-height:40px}
+}
+/* Jobb 1374 etter kristian-agent: navnet står ved logoen i forhåndsvisningen (også på mobil), knappene på én linje, nullstill roligere. */
+:root[data-forhand] .topp .merke .logo-under{display:block;color:#fff;font-size:.9rem;font-weight:800}
+.fh-knapper{display:flex;gap:10px;justify-content:flex-end;flex-wrap:nowrap}
+.fh-knapper .hoved{flex:1 1 auto;max-width:320px}
+.demo-nullstill{min-height:44px;padding:0 6px;font-weight:600;color:var(--gra)}
+/* Bytte firma (jobb 1612): «Demo» øverst, menyknappen og dialogen. Rette kanter og tynne streker, ingen piller, ingen skygger. */
+.demo-topp,.demo-bil{font-size:.82rem;font-weight:600;line-height:1;padding:5px 8px;border:1px solid currentColor;border-radius:var(--r-felt,2px);white-space:nowrap}
+.demo-topp{margin-left:auto;color:var(--paa-sort)}
+.demo-topp[hidden],.demo-bil[hidden]{display:none}
+.topp .demo-topp:not([hidden])~.testmerke{margin-left:8px}
+.demo-bil{display:none}
+body.bilmodus .demo-bil:not([hidden]){display:block;position:fixed;top:8px;right:8px;z-index:60;background:var(--kortflate);color:var(--tekst)}
+.meny-firma{display:grid;justify-items:start;gap:2px;text-align:left}
+.meny-firma[hidden]{display:none}
+.meny-firma small{font-size:.8rem;font-weight:400;color:var(--gra);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bytt-firma{display:grid;gap:12px;padding:18px}
+.bytt-liste{display:grid;gap:8px}
+.bytt-rad{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;min-height:52px;padding:8px 14px;text-align:left;font:inherit;color:var(--tekst);background:var(--kortflate);border:1px solid var(--linje);border-radius:var(--r-felt,2px)}
+.bytt-rad.valgt{border-color:var(--tekst)}
+.bytt-navn{font-weight:600;overflow-wrap:anywhere}
+.bytt-demo{font-size:.8rem;font-weight:600;line-height:1;padding:3px 6px;border:1px solid var(--tekst);border-radius:var(--r-felt,2px)}
+.bytt-her{font-size:.85rem;color:var(--gra)}
+.bytt-feil{margin:0;padding:10px 12px;color:var(--rod);background:var(--rod-lys);border:1px solid var(--rod);border-radius:var(--r-felt,2px)}
+.bytt-feil[hidden]{display:none}
+/* «Demo» står i toppen (chip) og erstatter testbasens «Demo»/«Test»-pille; demolinja har ikke eget merke. Rette kanter i merkene når firmaet har det. */
+body.i-demo #testmerke-topp{display:none}
+.testmerke{border-radius:var(--r-felt,999px)}
+@media (max-width:700px){
+  body.i-demo .topp{gap:8px}
+  body.i-demo .topp .merke .logo{height:24px}
+}
+/* Tilbud etter firmaets mal (jobb 1644, web/js/tilbuddok.js). Alltid lyst papir, 640 px bredt som et brev; smalere enn
+   620 px (telefon, dialog) stables kolonnene. Fargene og skriftene kommer fra malen (--td-*), ellers fra firmaets farger. */
+.td{--td-aksent:var(--gul);--td-aksent-lys:color-mix(in srgb,var(--td-aksent) 12%,#fff);--td-mork:#22242a;--td-tekst:#3a3d44;--td-dempet:#5c6068;
+  --td-etikett:#6b5300;--td-linje:#e4e6ea;--td-flate:#f7f8f9;--td-svak:#8e939b;--td-skrift-o:Georgia,"Times New Roman",serif;--td-skrift:Arial,Helvetica,sans-serif;
+  container-type:inline-size;background:#fff;color:var(--td-tekst);font-family:var(--td-skrift);color-scheme:light;margin:12px 0;border:1px solid #e2e2e2;
+  -webkit-text-size-adjust:100%}
+.td .td-ark{max-width:640px;margin:0 auto;padding:0 0 28px}
+:where(.td) :where(p,h1,h2,h3,figure,ul,ol){margin:0}
+.td a{color:var(--td-etikett);text-decoration:underline}
+.td mark{background:#fde99b;color:inherit}
+.td strong{color:var(--td-mork)}
+.td .td-b{padding:30px 40px 0}
+.td .td-skille::before{content:"";display:block;border-top:1px solid var(--td-linje);margin:4px 0 30px}
+.td .td-bilde{display:block;width:var(--td-b,100%);max-width:100%;height:auto}
+.td .td-figur{margin:22px 0 0}
+.td .td-figur figcaption{font-size:14px;line-height:22px;color:var(--td-dempet);margin-top:8px}
+.td .td-plass-midt .td-bilde{margin:0 auto}
+.td .td-etikett{font-size:14px;line-height:19px;color:var(--td-etikett);margin-bottom:10px}
+.td .td-h{font-family:var(--td-skrift-o);color:var(--td-mork);font-weight:700;font-size:23px;line-height:30px;margin-bottom:18px}
+.td .td-h-stor{font-size:26px;line-height:33px}
+.td .td-h-liten{font-size:19px;line-height:27px;margin-bottom:12px}
+.td .td-h-del{font-family:var(--td-skrift);font-size:16px;line-height:24px;margin-bottom:8px}
+.td .td-strek::after{content:"";display:block;width:40px;height:4px;background:var(--td-aksent);margin-top:12px}
+.td .td-h3{font-size:16px;line-height:24px;color:var(--td-mork);font-weight:700;margin:16px 0 6px}
+.td .td-h3.stor{font-size:17px;line-height:25px;margin:0 0 4px}
+.td .td-brod{font-size:16px;line-height:27px;margin-bottom:15px}
+.td .td-brod-l{font-size:15px;line-height:25px;margin-bottom:12px}
+.td .td-brod-m{font-size:16px;line-height:26px}
+.td .td-liten{font-size:14px;line-height:21px;color:var(--td-dempet)}
+.td .td-liten.l{font-size:15px;line-height:25px;margin-top:18px}
+.td .td-fot{font-size:15px;line-height:25px;color:var(--td-dempet);margin-top:10px}
+.td .td-svak{font-size:12px;line-height:19px;color:var(--td-svak);text-align:center}
+.td .td-hr{border:0;border-top:1px solid var(--td-linje);margin:18px 0}
+
+/* topp og tittel */
+.td .td-type-topp{padding:0}
+.td .td-stripe{height:5px;background:var(--td-aksent)}
+.td .td-topprad{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:28px 40px 22px;border-bottom:1px solid var(--td-linje);margin:0 40px 0;padding-left:0;padding-right:0}
+.td .td-toppmerker{display:flex;gap:14px;align-items:center}
+.td .td-type-tittel{padding-top:26px}
+.td .td-h1{font-family:var(--td-skrift-o);color:var(--td-mork);font-weight:700;font-size:35px;line-height:43px}
+.td .td-h1.td-strek::after{width:64px;margin-top:20px}
+.td .td-under{font-family:var(--td-skrift-o);font-style:italic;font-size:18px;line-height:28px;color:var(--td-dempet);margin-top:18px}
+
+/* prisboks */
+.td .td-prisboks{display:grid;grid-template-columns:1fr auto;gap:22px;background:var(--td-aksent-lys);border-top:4px solid var(--td-aksent);padding:26px 30px}
+.td .td-pris{font-family:var(--td-skrift-o);font-size:43px;line-height:50px;color:var(--td-mork);margin:8px 0 6px;white-space:nowrap}
+.td .td-pris-h{border-left:3px solid var(--td-aksent);padding-left:16px;display:grid;gap:14px;align-content:start;min-width:200px;max-width:250px}
+.td .td-felt-t{font-size:14px;line-height:21px;color:var(--td-mork);font-weight:700}
+
+/* punktliste med hake */
+.td .td-liste{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:18px 26px}
+.td .td-liste.en{grid-template-columns:1fr}
+.td .td-liste li{display:grid;grid-template-columns:18px 1fr;gap:11px;font-size:15px;line-height:23px}
+.td .td-hake{width:18px;height:18px;background:var(--td-aksent);color:var(--td-mork);font-size:13px;line-height:19px;font-weight:700;text-align:center;margin-top:3px}
+
+/* brev */
+.td .td-hilsen{font-family:var(--td-skrift-o);font-size:22px;line-height:30px;color:var(--td-mork);margin-bottom:16px}
+.td .td-type-brev .td-figur{margin-top:24px}
+
+/* tekst med bilde til venstre, små priser */
+.td .td-to{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:start}
+.td .td-to .td-figur{margin:0}
+.td .td-smaapris{background:var(--td-aksent-lys);border-top:4px solid var(--td-aksent);padding:16px 20px;margin-top:4px}
+.td .td-pris-m{font-family:var(--td-skrift-o);font-size:26px;line-height:32px;color:var(--td-mork);margin-bottom:8px}
+.td .td-del .td-h3{margin-top:18px}
+
+/* flater */
+.td .td-kant{background:var(--td-flate);border-left:4px solid var(--td-aksent);padding:26px 30px}
+.td .td-kant>:last-child{margin-bottom:0}
+.td .td-panel{background:var(--td-flate);margin:30px 40px 0;padding-bottom:30px}
+.td .td-panel .td-b{padding:30px 30px 0}
+.td .td-panel .td-skille::before{margin-bottom:26px}
+.td .td-ramme{border:2px solid var(--td-mork);padding:26px 28px}
+.td .td-ramme .td-h{margin-bottom:10px}
+
+/* bilder med tekst */
+.td .td-kort{display:grid;gap:22px;margin-top:22px}
+.td .td-kort-rader .td-k{display:grid;grid-template-columns:240px 1fr;gap:28px;align-items:start}
+.td .td-kort-rader .td-k .td-h3{margin-top:10px}
+.td .td-kort-kolonner{grid-template-columns:1fr 1fr;gap:22px 40px;align-items:start}
+.td .td-kort-kolonner .td-h3{margin-top:14px}
+.td .td-kort-media{grid-template-columns:1fr 1fr;gap:20px}
+.td .td-kort-media .td-k{background:#fff;border-left:3px solid var(--td-aksent);padding:20px 22px}
+.td .td-kort-media .td-etikett{font-size:13px;line-height:18px;margin-bottom:6px}
+.td .td-kort-media .td-h3{font-size:15px;line-height:23px;margin:0 0 6px}
+.td .td-kort-media .td-brod-l{font-size:14px;line-height:23px;color:var(--td-dempet)}
+.td .td-lenke{font-size:14px;line-height:22px}
+
+/* nummerert liste */
+.td .td-nr{list-style:none;padding:0;display:grid;gap:24px;margin-top:26px}
+.td .td-nr li{display:grid;grid-template-columns:26px 1fr;gap:22px}
+.td .td-nr-tall{width:26px;height:28px;background:var(--td-aksent);color:var(--td-mork);font-family:var(--td-skrift-o);font-weight:700;font-size:16px;line-height:28px;text-align:center}
+
+/* oppsummering og pristabell */
+.td .td-opps{width:100%;border-collapse:collapse}
+.td .td-opps td{padding:12px 0;border-bottom:1px solid var(--td-linje);font-size:15px;line-height:24px}
+.td .td-opps td.tall{text-align:right;font-size:16px;white-space:nowrap;padding-left:12px}
+.td .td-opps tr.pakke td.tall{font-weight:700;color:var(--td-mork)}
+.td .td-opps tr.tilvalg td{color:var(--td-dempet)}
+.td .td-opps tr.sum td{border-bottom:0;padding-top:20px;font-weight:700;color:var(--td-mork);font-size:16px}
+.td .td-opps tr.sum td.tall{font-family:var(--td-skrift-o);font-weight:400;font-size:26px;line-height:32px}
+.td .td-felttabell{width:100%;border-collapse:collapse;margin-top:4px}
+.td .td-felttabell th,.td .td-felttabell td{text-align:left;padding:10px 0;border-bottom:1px solid var(--td-linje);font-size:15px;line-height:23px;font-weight:400;vertical-align:top}
+.td .td-felttabell th{color:var(--td-dempet);width:40%;padding-right:12px}
+.td .td-felttabell td{color:var(--td-mork)}
+.td .td-felttabell tr.fet th{color:var(--td-mork);font-weight:700}
+.td .td-type-pristabell .td-h3{margin-top:30px}
+.td .td-rull{overflow-x:auto}
+.td .td-varer{width:100%;border-collapse:collapse}
+.td .td-varer th{font-size:13px;line-height:18px;color:var(--td-mork);text-align:left;padding:8px 6px 8px 0;border-bottom:2px solid var(--td-mork)}
+.td .td-varer td{font-size:14px;line-height:22px;padding:9px 6px 9px 0;border-bottom:1px solid var(--td-linje)}
+.td .td-varer .tall{text-align:right;white-space:nowrap}
+.td .td-varer tr.sumrad td{border-bottom:1px solid var(--td-linje)}
+.td .td-varer tr.sumrad td:first-child{color:var(--td-dempet)}
+.td .td-varer tr.sumrad td:last-child{color:var(--td-mork)}
+.td .td-varer tr.total td{font-weight:700;color:var(--td-mork)}
+.td .td-varer tr.total td:last-child{font-size:16px}
+.td .td-gyldig{font-style:italic;font-size:15px;line-height:24px;color:var(--td-dempet);margin-top:16px}
+.td .td-type-merker .td-svak:first-child{margin-top:4px}
+.td .td-logoer{display:flex;justify-content:center;align-items:center;gap:28px;flex-wrap:wrap;margin-top:14px}
+
+/* vilkår og kontaktinfo fra grunnmuren nederst */
+.td .vilkar,.td .firmakontakt{margin:30px 40px 0}
+.td .vilkar h3{font-size:16px;color:var(--td-mork)}
+.td .vilkar p{white-space:pre-wrap;font-size:15px;line-height:25px}
+
+/* redigering (selgeren) */
+.td .td-rediger .td-b{position:relative;outline:1px dashed transparent}
+.td .td-rediger .td-b:hover{outline-color:#c9cdd4}
+.td .td-verktoy{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f1f2f4;border:1px solid #dcdfe4;padding:6px 8px;margin:0 0 12px;font-family:var(--skrift);color:#22242a}
+.td .td-verktoy-navn{flex:1;min-width:0;font-size:.85rem;font-weight:700}
+.td .td-verktoy .knapp{min-height:44px}
+.td .td-av>:not(.td-verktoy){opacity:.35}
+.td .td-type-topp .td-verktoy{margin:8px 40px 0}
+
+/* skjemaet: pris, rabatt og tilvalg per linje; lagrestatus */
+.juster{display:grid;gap:10px;margin-top:8px}
+.juster>.lenke{justify-self:start}
+.justerrad{display:grid;gap:6px;border:1px solid var(--linje);border-radius:12px;padding:10px 12px}
+.justerrad .avkryss{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400}
+.justerrad .avkryss input{width:24px;height:24px;min-height:0}
+.lagrestatus{min-height:1.4em;margin:4px 0}
+.lagrestatus.varsel{color:var(--oransje,#9a5000);font-weight:700}
+.blokkgruppe{margin-top:14px}
+#t-blokkskjema textarea{min-height:5em;line-height:1.45}
+
+/* smalt (telefon og smale dialoger): som originalens @media (max-width:620px) */
+@container (max-width:620px){
+.td .td-b{padding:26px 22px 0}
+.td .td-topprad{margin:0 22px}
+.td .td-type-topp .td-verktoy{margin:8px 22px 0}
+.td .td-panel{margin:26px 22px 0}
+.td .td-panel .td-b{padding:26px 18px 0}
+.td .td-pris{font-size:37px;line-height:43px}
+.td .td-prisboks{grid-template-columns:1fr;padding:22px 20px}
+.td .td-pris-h{max-width:none}
+.td .td-liste,.td .td-kort-kolonner,.td .td-kort-media{grid-template-columns:1fr}
+.td .td-kort-rader .td-k,.td .td-to{grid-template-columns:1fr;gap:14px}
+.td .td-varer th,.td .td-varer td{font-size:13px;padding-right:4px}
+.td .td-varer th.tall{white-space:normal}
+.td .td-topprad{gap:10px}
+.td .td-toppmerker{gap:8px;flex:none}
+.td .td-logo{min-width:0}
+.td .td-ramme{padding:20px 18px}
+.td .td-kant{padding:22px 20px}
+.td .vilkar,.td .firmakontakt{margin:26px 22px 0}
+}
+/* Kundesiden på telefon: dokumentet går helt ut til kanten, som originalen */
+@media (max-width:760px){
+body.kundeside .td{margin-left:-16px;margin-right:-16px;border-left:0;border-right:0}
+}
+@media print{
+.td{border:0;margin:0}
+.td .td-verktoy{display:none}
+.td .td-b,.td .td-k,.td .td-nr li,.td .td-figur,.td .td-prisboks,.td .td-ramme,.td .td-varer tr{break-inside:avoid}
+}
+.td .td-kort-rader .td-k:has(> img[hidden]){grid-template-columns:1fr}
+.td .td-panel .td-brod{font-size:15px;line-height:25px;margin-bottom:12px}
+.td .td-type-tekst .td-kant .td-h-del + .td-brod-l{font-size:16px;line-height:26px}
+.td .td-pris{white-space:normal;overflow-wrap:anywhere}
+#dialog-tilbud .knapper .hel{flex:1 1 100%;order:9}
+.kunden-ser{margin:4px 0 0}
+.justerrad input:invalid{border-color:var(--rod);box-shadow:inset 0 0 0 1px var(--rod)}
+/* Jobb 1655: overskriftene i dokumentet følger malen, ikke appens tema (:root[data-overskrift] :is(h1,h2) i 72-firmatema er
+   sterkere enn .td .td-h). Tittelen beholder 35 px på telefon, som firmaets original viser den. */
+:root .td :is(.td-h,.td-h1){font-family:var(--td-skrift-o);font-weight:700;letter-spacing:normal}
+:root .td .td-h-del{font-family:var(--td-skrift)}
+/* Svært lange ord (lenker o.l.) brytes i stedet for å stikke ut av arket; tall og varelinjer brytes ikke midt i ord. */
+.td{overflow-wrap:anywhere}
+.td .td-varer :is(th,td),.td .tall{overflow-wrap:normal}
+/* Forhåndsvisningen: en del som er lagt sammen viser bare linja med navnet (jobb 1783; kunden ser alltid alt) */
+.td .td-lukket>:not(.td-verktoy){display:none}
+.td .td-lukket{padding-top:10px;padding-bottom:0}
+.td .td-lukket .td-verktoy{margin-bottom:0}
+/* Dokumentasjon til kunden (jobb 2022): kundens side (d.html) og «Del med kunden» på sluttkontrollen i appen. */
+.dok-ark h1{font-size:1.45rem;margin:4px 0 8px}
+.dok-ark h2{font-size:1.05rem;margin:22px 0 8px}
+.dok-kunde{display:grid;gap:2px;margin:0 0 4px}
+.dok-punkter{list-style:none;margin:0;padding:0}
+.dok-punkter li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--felt-ramme)}
+.dok-punkter .merke{font-weight:800}
+.dok-punkter .ok .merke,.dok-punkter .ok .status{color:var(--gronn)}
+.dok-punkter .status{font-size:.88rem;color:var(--gra);white-space:nowrap}
+.dok-felt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;margin:0}
+.dok-felt dt{color:var(--gra)}
+.dok-felt dd{margin:0;font-weight:700;text-align:right}
+.dok-notat{white-space:pre-wrap;margin:0}
+.dok-bilder{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.dok-bilde{margin:0}
+.dok-bilde img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--dempet)}
+.dok-bilde figcaption{font-size:.86rem;color:var(--gra);margin-top:4px}
+.dok-bilde.mangler img{visibility:hidden}
+body.dokside .handlinger{margin:12px 0}
+@media print{body.dokside .handlinger{display:none}}
+
+/* Appen: «Del med kunden» (dialogen på sluttkontrollen) */
+.dok-velg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:8px 0}
+.dok-velg label{display:grid;gap:4px;padding:6px;border:1px solid var(--felt-ramme);border-radius:8px;cursor:pointer}
+.dok-velg label:has(input:checked){border-color:var(--tekst);box-shadow:inset 0 0 0 1px var(--tekst)}
+.dok-velg img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--dempet)}
+.dok-velg span{display:flex;gap:6px;align-items:center;font-size:.86rem}
+.dok-velg input[type=checkbox]{flex:none;width:22px;height:22px;min-height:0;margin:0}
+.dok-lenke{width:100%;font-size:.9rem}
+.dok-status{margin:6px 0 0}
+/* Henvendelse fra publikum (jobb 1657): skjemaet (h.html) og kontorets liste i appen. */
+body.henvendelseside main{max-width:560px}
+.hv-boks h1{font-size:1.45rem;margin:6px 0 6px}
+.hv-boks h2{font-size:1.05rem;margin:18px 0 8px}
+.hv-ingress{margin:0 0 4px;line-height:1.45}
+.hv-valg{display:grid;gap:6px}
+.hv-valg button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:50px;padding:8px 14px;font-size:1.02rem;font-weight:700;
+  border:1px solid var(--felt-ramme);border-radius:var(--r-felt,10px);background:var(--kortflate);color:var(--tekst)}
+.hv-valg button::before{content:"";flex:0 0 auto;width:20px;height:20px;border-radius:50%;border:2px solid var(--gra);background:var(--kortflate)}
+.hv-valg button[aria-checked=true]{border-color:var(--tekst);box-shadow:inset 0 0 0 1px var(--tekst);background:var(--dempet)}
+.hv-valg button[aria-checked=true]::before{border-color:var(--tekst);box-shadow:inset 0 0 0 4px var(--kortflate);background:var(--tekst)}
+.hv-valgfritt{font-weight:400;color:var(--gra)}
+.hv-boks textarea{min-height:84px;resize:vertical}
+.hv-boks .feiltekst{margin:6px 0 0}
+#hv-sendfeil{margin-top:14px}
+.hv-hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+.hv-personvern{font-size:.85rem;color:var(--gra);margin-top:16px;line-height:1.4}
+.hv-annet{margin-top:10px}
+
+/* Kontorets liste */
+.hv-liste{list-style:none;margin:10px 0 0;padding:0}
+.hv-rad{border-top:1px solid var(--linje);padding:12px 0}
+.hv-rad:last-child{border-bottom:1px solid var(--linje)}
+.hv-hode{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.hv-hode b{font-size:1.05rem}
+.hv-linje,.hv-tekst,.hv-kunde{margin:4px 0 0}
+.hv-hva{font-weight:700}
+.hv-tekst{white-space:pre-wrap;overflow-wrap:anywhere}
+.hv-knapper{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hv-ferdig{color:var(--gra)}
+.hv-ferdige{margin-top:16px}
+.hv-ferdige summary{cursor:pointer;font-weight:700;min-height:44px;display:list-item;padding-top:10px}
+.hv-knapper [data-ferdig]{margin-left:auto}
+.hv-lenke{margin-top:20px;border-top:1px solid var(--linje);padding-top:12px}
+.hv-lenke h3{font-size:1rem;margin:0 0 4px}
+@media (max-width:760px){
+  .hv-knapper .knapp{flex:1 1 auto}
+}
+.hv-egne{margin:4px 0 0;display:grid;grid-template-columns:max-content 1fr;gap:2px 10px}
+.hv-egne dt{color:var(--gra)}
+.hv-egne dd{margin:0;overflow-wrap:anywhere}
+/* Leverandørens support (jobb 1845): fast linje under toppen når man er inne som support, egen bolk i Ansatte og loggen. Rolig, ingen piller. */
+.support-merke{position:sticky;top:0;z-index:28;padding:10px 14px;background:var(--gul-lys,#fff6d6);color:var(--tekst);border-bottom:2px solid var(--gul-kant,#c9a227);font-weight:600;font-size:.95rem;line-height:1.35}
+.support-bolk{margin-top:28px}
+.support-bolk h2{margin:0 0 6px}
+.support-bolk>p{margin:0 0 12px;max-width:62ch}
+.support-bolk .liste{margin-bottom:12px}
+.ansatt.support{grid-template-columns:minmax(0,1fr) auto}
+.support-logg{list-style:none;margin:0;padding:0;max-height:60vh;overflow:auto}
+.support-logg li{display:grid;grid-template-columns:11.5em 1fr;gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--linje)}
+@media (max-width:560px){.support-logg li{grid-template-columns:1fr}}
+/* Påminnelser og oppfølging (jobb 1688, modul 28): «Mine påminnelser» på Min dag og lista i menyen. */
+.pm-mindag{margin:0 0 14px}
+.pm-mindag h2,.paaminnelser h3{font-size:1.05rem;margin:14px 0 8px}
+.pm-liste{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pm-rad{border:1px solid var(--linje);border-radius:var(--r-felt,10px);background:var(--kortflate);padding:10px 12px}
+.pm-rad.pm-forfalt{border-color:var(--tekst);box-shadow:inset 4px 0 0 var(--tekst)}
+.pm-topp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.pm-tekst{margin:4px 0;line-height:1.4;overflow-wrap:anywhere}
+.pm-linje{margin:0 0 4px}
+.pm-knapper,.pm-valg{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.paaminnelse textarea{width:100%}
+/* Kontorets forside (jobb 1795): I dag (tidslinje per person), Følg opp, Tilbud ute hos kunder og ukas tall. PC og nettbrett først. */
+.f-hode{align-items:flex-start;margin-bottom:6px}
+.f-hode h1{margin:0}
+.f-dato{margin:2px 0 0}
+.f-venter{margin:12px 0 0;line-height:1.6}
+.f-venter-lenke{background:none;border:0;padding:0;color:var(--tekst);text-decoration:underline;text-underline-offset:3px;font:inherit}
+.f-to{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:36px;align-items:start}
+.f-del{margin-top:22px;min-width:0}
+.f-delhode{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--tekst);padding-bottom:6px;margin-bottom:10px}
+.f-delhode h2{font-size:1.15rem;margin:0}
+.f-delhode .lenke{margin-left:auto;padding:0}
+.f-nav{margin-left:auto}
+.f-nav button{min-height:36px;min-width:40px;padding:0 10px;font-size:.88rem}
+.f-tom{margin:10px 0}
+.f-delfot{display:flex;align-items:center;gap:16px;margin-top:12px}
+
+/* Tidslinja: én rad per person, timene bortover. Blokkene er kalenderens (.avt), farget etter type. */
+.f-tidslinje{display:grid}
+.f-rad-person{display:grid;grid-template-columns:132px minmax(0,1fr);gap:10px;align-items:stretch;border-bottom:1px solid var(--linje)}
+.f-navn{padding:9px 0;display:grid;align-content:center;gap:1px;min-width:0}
+.f-navn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f-spor{position:relative;min-height:62px}
+.f-akse{border-bottom:1px solid var(--linje)}
+.f-akse .f-navn{padding:0}
+.f-akse .f-spor{min-height:22px}
+.f-akse .f-spor span{position:absolute;top:2px;font-size:.74rem;color:var(--gra);padding-left:4px;font-variant-numeric:tabular-nums}
+.f-time{position:absolute;top:0;bottom:0;width:1px;background:var(--linje)}
+.f-na{position:absolute;top:0;bottom:0;width:2px;background:var(--rod);z-index:3}
+.f-jobb{position:absolute;top:5px;bottom:5px;width:auto;min-width:0;cursor:pointer;z-index:2;justify-content:center}
+.f-jobb .t .ikon{width:14px;height:14px;flex:none}
+.f-jobb .t{flex-wrap:nowrap}
+.f-jobb .f-type{white-space:pre}
+.f-jobb.smal{padding-left:5px;padding-right:3px}
+.f-jobb.smal .t .ikon,.f-jobb.smal .f-type{display:none}
+
+/* Følg opp: grupper med rader, én knapp per rad. */
+.f-gruppe{margin-bottom:16px}
+.f-gruppe h3{font-size:.86rem;margin:0;color:var(--gra);font-weight:700}
+.f-folg-liste{list-style:none;margin:0;padding:0}
+.f-folg-rad{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--linje)}
+.f-folg-tekst{min-width:0;display:grid;gap:1px}
+.f-folg-tekst b{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.f-folg-tekst .muted{font-size:.86rem}
+.f-folg-rad.fare .f-folg-tekst .muted{color:var(--rod)}
+.f-knapp{min-height:40px;padding:7px 14px;white-space:nowrap;flex:none;text-decoration:none;display:inline-flex;align-items:center}
+.f-gruppe>.lenke{padding:6px 0 0;margin-right:14px}
+
+/* Tilbud: trinnene som en linje med tall, og en tabell under. */
+.f-trinn{display:flex;flex-wrap:wrap;gap:0;margin-bottom:4px}
+.f-trinnknapp{background:none;border:0;border-bottom:3px solid transparent;padding:6px 26px 8px 0;margin-right:26px;text-align:left;display:grid;grid-template-columns:auto auto;column-gap:8px;align-items:baseline;color:var(--tekst)}
+.f-trinnknapp b{font-size:1.25rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.f-trinnknapp span{font-weight:700}
+.f-trinnknapp small{grid-column:1/-1;color:var(--gra);font-size:.82rem;min-height:1.1em}
+.f-trinnknapp[aria-pressed=true]{border-bottom-color:var(--tekst)}
+.f-trinnknapp[aria-pressed=false] span{color:var(--gra)}
+.f-trinnknapp.f-t-purres{margin-left:auto;margin-right:0;padding-left:22px;border-left:1px solid var(--linje)}
+.f-trinnknapp.f-t-purres.har b{color:var(--oransje,#9a5000)}
+.f-trinnknapp.f-t-godtatt.har b{color:var(--gronn)}
+.f-tabell{width:100%;border-collapse:collapse}
+.f-tabell th{text-align:left;font-size:.8rem;color:var(--gra);font-weight:700;padding:8px 12px 6px 0;border-bottom:1px solid var(--linje)}
+.f-tabell td{padding:9px 12px 9px 0;border-bottom:1px solid var(--linje);vertical-align:middle}
+.f-tabell td>span{display:block}
+.f-tabell .f-sum{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+.f-tabell .f-handling{text-align:right;padding-right:0;width:1%;white-space:nowrap}
+.f-apne{background:none;border:0;padding:0;font-weight:700;text-align:left;color:var(--tekst);text-decoration:underline;text-decoration-color:var(--linje);text-underline-offset:3px;display:block}
+.f-apne:hover{text-decoration-color:var(--tekst)}
+.f-tlf{font-size:.86rem;color:var(--gra)}
+
+/* Uka: én vanlig setning med tallene i. */
+.f-ukelinje{margin:0;color:var(--gra);line-height:1.7}
+.f-ukelinje b{color:var(--tekst)}
+:root[data-tema=mork] .f-jobb .t{color:color-mix(in srgb,var(--c) 45%,var(--tekst))}
+
+/* «Ny» i toppen: ny jobb, nytt tilbud, ny kunde fra alle skjermer. */
+.nyboks{position:relative;margin-left:auto}
+.nyboks~.brukermeny,.nyboks~.topp-bil{margin-left:0}
+.topp .testmerke:not([hidden])~.nyboks,.topp .demo-topp:not([hidden])~.nyboks{margin-left:0}
+.nyknapp{display:flex;align-items:center;gap:6px;min-height:42px;padding:0 14px 0 10px;border:0;border-radius:10px;background:var(--gul);color:var(--gul-tekst);font-weight:800;font-size:.92rem}
+.nyknapp .ikon{width:20px;height:20px}
+.nyboks .meny{min-width:190px}
+.nyboks .meny button{display:flex;align-items:center;gap:10px}
+.nyboks .meny .ikon{width:20px;height:20px}
+
+@media (max-width:1100px){
+  .f-to{grid-template-columns:minmax(0,1fr);gap:0}
+  .f-trinnknapp.f-t-purres{margin-left:0;padding-left:0;border-left:0}
+  /* Nettbrett: «Ny» tar plass i toppen, så menyvalgene står uten ikon og på én linje. */
+  .topp:has(.nyboks) .faner{margin-left:6px;gap:0}
+  .topp:has(.nyboks) .faner button{padding:8px 9px;white-space:nowrap}
+  .topp:has(.nyboks) .faner button .ikon{display:none}
+}
+@media (max-width:760px),(max-width:1100px) and (orientation:portrait){
+  /* Smal skjerm og stående nettbrett (jobb 1877, W10): jobbene som en liste under hver person med hele navnet, ikke smale blokker med «E…». */
+  .f-akse,.f-time,.f-na{display:none}
+  .f-rad-person{grid-template-columns:minmax(0,1fr);gap:0;padding:8px 0}
+  .f-navn{padding:0 0 4px;display:flex;justify-content:space-between;align-items:baseline}
+  .f-spor{min-height:0;display:grid;gap:6px}
+  .f-jobb{position:static;width:auto!important}
+  .f-jobb.smal .t .ikon{display:block}
+  .f-jobb.smal .f-type{display:inline}
+}
+@media (max-width:760px){
+  /* Smal skjerm: tabellen som rader. */
+  .f-tabell thead{display:none}
+  .f-tabell tr{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--linje)}
+  .f-tabell td{border:0;padding:0}
+  .f-tabell .f-handling{grid-column:1/-1;text-align:left;width:auto;padding-top:6px}
+  .f-trinnknapp{margin-right:14px;padding-right:8px}
+  .nyknapp span{display:none}
+  .nyknapp{padding:0 10px;min-height:48px;min-width:48px;justify-content:center}
+}
