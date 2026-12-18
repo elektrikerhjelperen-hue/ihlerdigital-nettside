@@ -1,0 +1,16 @@
+.pk{max-width:44rem;margin:0 auto;padding:clamp(32px,6vw,72px) 20px 64px}
+.pk h1{font-family:"Source Serif",Georgia,serif;font-weight:400;font-size:clamp(2rem,5vw,3rem);line-height:1.12;margin:.2em 0 .5em}
+.pk h2{font-family:"Source Serif",Georgia,serif;font-weight:400;font-size:1.55rem;line-height:1.2;margin:2.4em 0 .5em}
+.pk p,.pk li{font-size:1.05rem;line-height:1.6;max-width:38rem}
+.pk-inn{font-size:1.2rem!important}
+.pk-merke{font-size:.9rem;opacity:.7;margin:0}
+.pk ul{padding-left:1.2em}
+.pk li{margin:.4em 0}
+.pk-bilde{margin:1.6em 0}
+.pk-bilde img{display:block;width:100%;height:auto;border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:6px}
+.pk-bilde figcaption{font-size:.9rem;opacity:.75;margin-top:.5em;max-width:38rem}
+.pk-bred{margin-left:0}
+@media (min-width:1000px){.pk-bred{width:min(64rem,calc(100vw - 96px));margin-left:calc(44rem/2 - min(64rem,calc(100vw - 96px))/2)}}
+.pk-par{display:flex;gap:16px;flex-wrap:wrap}
+.pk-tlf{flex:1 1 200px;max-width:260px;margin:1em 0}
+@media (max-width:700px){.pk-pc{display:none}}
