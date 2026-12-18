@@ -14,3 +14,7 @@
 .pk-par{display:flex;gap:16px;flex-wrap:wrap}
 .pk-tlf{flex:1 1 200px;max-width:260px;margin:1em 0}
 @media (max-width:700px){.pk-pc{display:none}}
+
+.pk-skjema{max-width:420px}
+.pk-bilde picture{display:block}
+@media (prefers-color-scheme:dark){.pk-bilde img{border-color:color-mix(in srgb,currentColor 28%,transparent)}}
