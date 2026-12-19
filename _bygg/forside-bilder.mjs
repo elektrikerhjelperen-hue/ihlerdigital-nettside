@@ -118,7 +118,7 @@ try {
   await pc.waitForSelector('#vis-kalender.aktiv #kal-boks .avt');
   await pc.click('.bryter [data-v="uke"]').catch(() => {});
   await vent(800);
-  await bilde(pc, 'pc-kalender.png');
+  await bilde(pc, 'pc-kalender.png', { clip: { x: 0, y: 0, width: 480, height: 300 } }); // øverst til venstre: merket, kalenderen, godtatt-raden
   const rute = await pc.locator('#kal-boks').boundingBox();
   await bilde(pc, 'pc-kalender-utsnitt.png', { clip: { x: Math.round(rute.x) + 1, y: Math.round(rute.y) + 1, width: 557, height: 362 } });
 
@@ -155,10 +155,10 @@ try {
 if (!feil) {
   const UT = [
     ['tlf-mindag.png', 'forside/bilder/tlf-1.webp', 1170],
-    ['pc-kalender.png', 'forside/bilder/pc-1.webp', 2400],
+    ['pc-kalender.png', 'forside/bilder/pc-1.webp', 1440],
     ['pc-kalender-utsnitt.png', 'bilder/forside/kalender-uke.webp', 1671],
     ['pc-tilbud-topp.png', 'bilder/forside/tilbud-kontor.webp', 2280],
-    ['tlf-sjekkliste.png', 'bilder/forside/tlf-sjekkliste.webp', 960],
+    ['tlf-sjekkliste.png', 'bilder/forside/tlf-sjekkliste.webp', 1170],
   ];
   for (const [fra, til, bredde] of UT) {
     const tmp = join(RAA, `skalert-${fra}`);
