@@ -20,6 +20,12 @@ Forsiden (`index.html`) er forslaget fra `/forhandsvisning/motionsites/` (jobb 1
 
 **Bytte tilbake med én commit:** `git revert <commit-en «Ny forside … (jobb 1846)»>` og push. Det flytter `index.html` tilbake, fjerner noindex-linja og setter testene tilbake. For hånd: kopier `forhandsvisning/gammel-forside/index.html` til `index.html`, slett linja `<meta name="robots" content="noindex, nofollow">`, sett `test-forside.mjs` og `test-prov.mjs` tilbake til versjonen før jobb 1846, og kjør `node _bygg/sitemap.mjs`.
 
+## Tekst (jobb 2128, 19.12.2026)
+- Siden lover bare det som finnes i verktøyet (sjekk `~/Apper-filer/Grunnmur/MODULKATALOG.md`). Valgfrie moduler heter «Tillegg» på /prov/; det som ikke finnes, står ikke på siden. `test-forside.mjs` og `test-prov.mjs` stopper de gamle løftene (faste svar, AI-utkast, «Kan bygges»).
+- Titler beskriver hva ting er («Servicebok for bilen»), ikke slagord. Flertall: «laget av elektrikere».
+- Appsidene: App Store-lenke så snart appen er ute (`store` i `data.mjs`) og ny linje i `lenker-grunnlinje.json`. Prosjektmappa bruker App Store-bildene, men ikke bilde 7 og 8 (kundelogo).
+- `og.jpg` er et skjermbilde av forsidens topp (1200 × 630). Ta nytt når toppen endres.
+
 ## Utseende for undersidene og den gamle forsiden: Taste Skill (Kristians valg 12.12.2026, jobb 1628/1630/1631)
 Forsiden og /prov/ er håndskrevne (`index.html`, `prov/index.html`) og bygges ikke av `_bygg/bygg.mjs`; `taste.css` og `taste.js` ligger i roten, bildene i `bilder/forside/`. Alle sider bruker `style.css` + `taste.css`, så meny og bunn er like overalt. Det betyr:
 - Én seksjon per skjerm, hero alene på første skjerm med ekte skjermbilder av kalenderen og telefonen, lik venstre og høyre kant.
