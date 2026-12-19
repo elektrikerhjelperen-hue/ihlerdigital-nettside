@@ -94,7 +94,7 @@ const abonnement = (ap) => ap.abonnement ? `<dl class="abo">${ap.abonnement.map(
 
 // ---- Alle apper (lite synlig, bare fra footeren) ------------------------------
 const harPersonvern = (slug) => finnes(`${slug}/personvern/index.html`);
-const alle = [...apper.map((x) => ({ slug: x.slug, navn: x.navn, side: true, store: x.store, play: x.play, status: x.kommer ? 'Kommer' : x.underArbeid ? 'Under arbeid' : x.play ? 'App Store og Google Play' : 'App Store' })), ...BARE_PERSONVERN.map((x) => ({ ...x, side: false, status: 'App Store' }))]
+const alle = [...apper.map((x) => ({ slug: x.slug, navn: x.navn, side: true, store: x.store, play: x.play, status: x.kommer ? 'Kommer' : x.underArbeid ? 'Under arbeid' : x.play ? 'App Store og Google Play' : 'App Store' })), ...BARE_PERSONVERN.map((x) => ({ ...x, side: false, status: 'Under arbeid' }))]
   .sort((x, y) => (x.slug === 'elektrikerhjelpen' ? -1 : y.slug === 'elektrikerhjelpen' ? 1 : x.navn.localeCompare(y.navn, 'nb')));
 skriv('apper/index.html', HODE({ tittel: 'Alle apper – Ihler Digital', beskrivelse: 'Oversikt over alle appene fra Ihler Digital, med støtte og personvern.', klasse: 'dok' }) + `<main id="innhold"><div class="ark">
 <section class="innrykk apper-hode" aria-labelledby="h1">
@@ -126,7 +126,7 @@ function stotte(ap) {
 }
 const stotteSeksjon = (ap) => {
   const st = stotte(ap);
-  return `<section class="innrykk stotte" id="stotte" aria-labelledby="h-st"><h2 class="mellom" id="h-st">${akse('C')}Støtte</h2><div class="tekst"${st.attr}>${st.kropp || `<p>Spørsmål eller ønsker? Send e-post til <a href="mailto:${firma.epost}">${firma.epost}</a>.</p>`}</div></section>`;
+  return `<section class="innrykk stotte" id="stotte" aria-labelledby="h-st"><h2 class="mellom" id="h-st">${akse('C')}Støtte</h2>${/lang=["']?en/.test(st.attr) ? '<p>Spørsmål og svar under er på engelsk, som spillet. Skriv gjerne på norsk.</p>' : ''}<div class="tekst"${st.attr}>${st.kropp || `<p>Spørsmål eller ønsker? Send e-post til <a href="mailto:${firma.epost}">${firma.epost}</a>.</p>`}</div></section>`;
 };
 const fagFor = (slug) => fagsider.filter((s) => s.app === slug);
 const faglenker = (slug) => fagFor(slug).length ? `<section class="innrykk underlenker fagliste"><h2 class="mellom">Fagsider</h2><nav aria-label="Fagsider">${fagFor(slug).map((s) => `<a href="/${s.sti}/">${s.kort}</a>`).join('')}</nav></section>\n` : '';
@@ -150,12 +150,11 @@ ${abonnement(ap)}
 <div class="rekke" tabindex="0" role="group" aria-label="Skjermbilder">${ap.bilder.map((_, i) => telefon(ap, i, '(min-width: 900px) 300px, 62vw', i > 1)).join('')}</div>
 </section>
 <section class="innrykk hva" aria-labelledby="h-hva">
-<div class="hva-venstre"><h2 class="mellom" id="h-hva">${akse('B')}${ap.tittel}</h2>${ap.slug === 'elektrikerhjelpen' ? `<figure class="hva-tegning">${trinnSvg(TRINN[2][3], 'Plantegning av en leilighet med stikk, lys og rør tegnet inn')}<figcaption class="mono">Romkart · stikk, lys og rør · skjematisk</figcaption></figure>` : ''}</div>
+<div class="hva-venstre"><h2 class="mellom" id="h-hva">${ap.gruppe === 'Spill' ? 'Dette gjør du i spillet' : 'Dette gjør appen'}</h2>${ap.slug === 'elektrikerhjelpen' ? `<figure class="hva-tegning">${trinnSvg(TRINN[2][3], 'Plantegning av en leilighet med stikk, lys og rør tegnet inn')}<figcaption class="mono">Romkart · stikk, lys og rør · skjematisk</figcaption></figure>` : ''}</div>
 <ol class="hva-liste">${ap.hva.map(([t, x], i) => `<li data-nr="${String(i + 1).padStart(2, '0')}"><h3>${t}</h3><p>${x}</p></li>`).join('')}</ol>
-<div class="hvem"><h2>Hvem den er for</h2><p class="ingress">${ap.hvem}</p></div>
+<div class="hvem"><h2>Passer for</h2><p class="ingress">${ap.hvem}</p></div>
 </section>
 ${stotteSeksjon(ap)}
-<section class="innrykk avsender" aria-labelledby="h-avs"><h2 class="mellom" id="h-avs">${akse('D')}Laget av Ihler Digital</h2><p>Vi utvikler og vedlikeholder ${ap.navn} selv, fra Ål i Hallingdal.</p><p class="handling"><a class="les" href="/">Om selskapet<span aria-hidden="true"> →</span></a></p></section>
 ${underlenker(ap)}
 </div></main>
 ` + FOT(`ID-${ap.kurs.slice(1)}00`);

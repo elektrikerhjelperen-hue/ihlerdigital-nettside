@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Prøv verktøyet – Ihler Digital</title>
-<meta name="description" content="Prøv en forenklet utgave av prosjekteringsverktøyet: kontor og telefon side om side, satt opp med deres firmanavn, fag og farge. Oppdiktede data.">
+<meta name="description" content="Prøv en forenklet utgave av verktøyet: kontor og telefon side om side, satt opp med deres firmanavn, fag og farge. Oppdiktede data.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#e7e8e3">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101214">
 <meta property="og:title" content="Prøv verktøyet – Ihler Digital">
-<meta property="og:description" content="Prøv en forenklet utgave av prosjekteringsverktøyet: kontor og telefon side om side, satt opp med deres firmanavn, fag og farge. Oppdiktede data.">
+<meta property="og:description" content="Prøv en forenklet utgave av verktøyet: kontor og telefon side om side, satt opp med deres firmanavn, fag og farge. Oppdiktede data.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="nb_NO">
 <meta property="og:image" content="https://ihlerdigital.no/og.jpg">
@@ -53,7 +53,6 @@
 <symbol id="p-varsel" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19zM12 10v5M12 17.5v.5"/></symbol>
 <symbol id="p-oversikt" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></symbol>
 <symbol id="p-post" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></symbol>
-<symbol id="p-ai" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16v4M17 18h4"/></symbol>
 <symbol id="p-klokke" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
 <symbol id="p-kamera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></symbol>
 <symbol id="p-penn" viewBox="0 0 24 24"><path d="m4 20 1-4L16.5 4.5l3 3L8 19zM14 7l3 3"/></symbol>
@@ -85,8 +84,8 @@
 <p class="p-bred">Til venstre kalenderen på kontoret, til høyre den samme kalenderen på telefonen til den som er ute. Dra en jobb til en annen dag, eller trykk Start på telefonen.</p>
 <p class="p-smal">Bytt mellom kontoret og telefonen med knappene under. Trykk Start på telefonen, og se hva som skjer i kalenderen på kontoret.</p></div>
 <div class="sim-styr">
-<button type="button" class="knapp-merke" id="sim-spill"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-spill"/></svg><span>Vis meg en arbeidsdag</span></button>
-<div class="sim-tekstfelt"><p id="sim-tekst" class="sim-tekst start" aria-live="polite"><b></b><span>Tar et halvt minutt. Dere kan ta over når som helst.</span></p><p id="sim-steg" class="sim-steg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></p></div>
+<button type="button" class="knapp-merke" id="sim-spill"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-spill"/></svg><span>Vis en arbeidsdag</span></button>
+<div class="sim-tekstfelt"><p id="sim-tekst" class="sim-tekst start" aria-live="polite"><b></b><span>Tar ca. 30 sekunder.</span></p><p id="sim-steg" class="sim-steg" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></p></div>
 <button type="button" class="sim-lenke" id="sim-nytt">Start på nytt</button>
 <p class="sim-varsel" id="sim-varsel" aria-hidden="true" hidden></p>
 <div class="sim-faner" role="group" aria-label="Velg skjerm"><button type="button" data-enhet-knapp="pc" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-pc"/></svg>Kontoret</button><button type="button" data-enhet-knapp="tlf" aria-pressed="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#p-dag"/></svg>Telefonen</button></div>
@@ -95,7 +94,7 @@
 <div class="p-tilpass" id="tilpass">
 <div class="tp-topp"><p class="etikett" id="tp-navn">Tilpass</p><div class="tp-faner" role="group" aria-labelledby="tp-navn"><button type="button" id="tf-deler" aria-controls="tp-deler" aria-expanded="false">Deler</button><button type="button" id="tf-ord" aria-controls="tp-ord" aria-expanded="false">Utseende og ord</button><button type="button" id="tf-skjema" aria-controls="tp-skjema" aria-expanded="false">Skjema</button><button type="button" id="tf-roller" aria-controls="tp-roller" aria-expanded="false">Roller</button></div></div>
 <div class="tp-flate" role="group" id="tp-deler" aria-labelledby="tf-deler" hidden><fieldset class="deler"><legend class="etikett">Finnes i dag</legend><div><label class="bryter"><input type="checkbox" role="switch" data-del="tavle" checked><i aria-hidden="true"></i><span>Tavle</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="tilbud" checked><i aria-hidden="true"></i><span>Tilbud med tale</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="skjema" checked><i aria-hidden="true"></i><span>Skjema med godkjenning</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="bilder" checked><i aria-hidden="true"></i><span>Bilder og PDF</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="vare" checked><i aria-hidden="true"></i><span>Materialliste</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="regn"><i aria-hidden="true"></i><span>Tripletex</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="bil"><i aria-hidden="true"></i><span>Bil-modus</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="avvik"><i aria-hidden="true"></i><span>Avvik</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="oversikt"><i aria-hidden="true"></i><span>Oversikt</span></label></div><p class="p-liten">Alltid med: kalender, min dag, kunder, roller.</p></fieldset>
-<fieldset class="deler p-kb"><legend class="etikett">Kan bygges</legend><div><label class="bryter"><input type="checkbox" role="switch" data-del="post"><i aria-hidden="true"></i><span>Forespørsler</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="ai"><i aria-hidden="true"></i><span>AI-utkast</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="minn"><i aria-hidden="true"></i><span>Påminnelser</span></label></div><p class="p-liten">Finnes ikke ennå. Vi bygger det hvis dere trenger det.</p></fieldset></div>
+<fieldset class="deler p-kb"><legend class="etikett">Tillegg</legend><div><label class="bryter"><input type="checkbox" role="switch" data-del="post"><i aria-hidden="true"></i><span>Henvendelser</span></label><label class="bryter"><input type="checkbox" role="switch" data-del="minn"><i aria-hidden="true"></i><span>Påminnelser</span></label></div><p class="p-liten">Finnes, men er ikke med i grunnpakken. Slås på når dere trenger det.</p></fieldset></div>
 <div class="tp-flate" role="group" id="tp-ord" aria-labelledby="tf-ord" hidden><div class="p-felt p-init"><label for="p-init" class="etikett">Bokstaver i logoen</label><input id="p-init" type="text" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DF"></div>
 <fieldset class="p-valg"><legend class="etikett">Verktøyet er</legend><div><label class="p-radio"><input type="radio" name="tema" value="auto" checked><span>Som enheten</span></label><label class="p-radio"><input type="radio" name="tema" value="lys"><span>Lyst</span></label><label class="p-radio"><input type="radio" name="tema" value="mork"><span>Mørkt</span></label></div></fieldset>
 <fieldset class="p-valg p-ord"><legend class="etikett">Hva kaller dere arbeidet?</legend><div><label class="p-radio"><input type="radio" name="ord" value="jobb" checked><span>Jobb</span></label><label class="p-radio"><input type="radio" name="ord" value="oppdrag"><span>Oppdrag</span></label><label class="p-radio"><input type="radio" name="ord" value="prosjekt"><span>Prosjekt</span></label><label class="p-radio"><input type="radio" name="ord" value="serviceordre"><span>Serviceordre</span></label></div></fieldset>

@@ -3,7 +3,7 @@
 // Del 1 (uten nettleser): bare lokale skript, ingenting lastes utenfra, skriptet sender og lagrer ingenting, teksten er ærlig.
 // Del 2 (Chrome via playwright-core): kalenderen er det første på begge skjermene, en jobb som flyttes på kontoret flytter seg
 //   på telefonen (trykk, mus og tastatur), start/fullfør/godkjenn går begge veier, deler, skjemafelt, ord, utseende og roller slår
-//   gjennom på begge skjermene, «Vis meg en arbeidsdag», e-postteksten, ingen nettverkskall og ingen lagring.
+//   gjennom på begge skjermene, «Vis en arbeidsdag», e-postteksten, ingen nettverkskall og ingen lagring.
 // Kjør: node _bygg/test-prov.mjs   (del 2 hoppes over med --uten-nettleser)
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -33,7 +33,7 @@ for (const [navn, h] of [['/prov/', html], ['forsiden', forside]]) {
 for (const m of (css + html).matchAll(/url\(\s*['"]?((?:https?:)?\/\/[^)'"]+)/gi)) feil.push('stilark laster fra annet nettsted: ' + m[1]);
 krev(!/@import/i.test(css), 'prov.css bruker @import');
 for (const [navn, re] of [['fetch', /\bfetch\s*\(/], ['XMLHttpRequest', /XMLHttpRequest/], ['sendBeacon', /sendBeacon/], ['WebSocket', /WebSocket|EventSource/], ['informasjonskapsler', /document\.cookie|\.cookie\b/], ['lagring', /localStorage|sessionStorage|indexedDB|caches\.|serviceWorker/], ['import', /\bimport\s*\(|^\s*import\s/m], ['eval', /\beval\s*\(|new Function/], ['adresse utenfra', /https?:\/\//], ['skjemainnsending', /\.submit\s*\(|<form/i], ['historikk', /pushState|replaceState/]]) krev(!re.test(js), 'prov.js bruker ' + navn);
-for (const t of ['Prøveutgave', 'oppdiktede data', 'Verktøyet til', 'Ingenting sendes eller lagres', 'Kan bygges', 'Finnes ikke ennå', 'forenklet prøveutgave med oppdiktede data, ikke selve verktøyet', 'Send oss dette oppsettet', 'ingenting sendes før dere selv trykker send', 'Be om demo', 'Kalender']) krev(tekst.includes(t), 'teksten mangler i HTML-en: ' + t);
+for (const t of ['Prøveutgave', 'oppdiktede data', 'Verktøyet til', 'Ingenting sendes eller lagres', 'Tillegg', 'Finnes, men er ikke med i grunnpakken', 'forenklet prøveutgave med oppdiktede data, ikke selve verktøyet', 'Send oss dette oppsettet', 'ingenting sendes før dere selv trykker send', 'Be om demo', 'Kalender']) krev(tekst.includes(t), 'teksten mangler i HTML-en: ' + t);
 const demo = [...html.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>(?:(?!<\/a>)[\s\S])*?demo(?:(?!<\/a>)[\s\S])*?<\/a>/gi)].map((m) => m[1]);
 for (const h of demo) krev(h === 'mailto:support@ihlerdigital.no?subject=Demo', '«demo»-lenke som ikke er mailto med emne Demo: ' + h);
 krev(/id="p-send" href="mailto:support@ihlerdigital\.no\?subject=Demo&amp;body=/.test(html), '«Send oss dette oppsettet» skal være mailto til support@ihlerdigital.no med emne Demo');
@@ -45,16 +45,18 @@ for (const n of ['Kristian', 'Marius', 'Marcus', 'Espegard', 'Ihler,', 'Radonins
 krev(!/(^|[^A-Za-zÆØÅæøå])KI([^A-Za-zÆØÅæøå]|$)/.test(alle), '«KI» står i teksten (skal være «AI»)');
 krev(!/\bkr\b|,-(?!\d)|\d\s*kroner|\d\s*%|\d+\s*(brukere|kunder|firmaer|timer spart)/i.test(alle.replace(/height:\$\{[^}]*\}%/g, '')), 'pris eller tall om brukere/besparelse står i teksten');
 for (const [navn, re] of [['«gjennomprøvd»', /gjennompr[øo]v/i], ['«ingen binding»', /ingen binding/i], ['«uten dekning»', /uten dekning/i], ['fargekode i teksten', /#[0-9a-f]{6}\b/i]]) krev(!re.test(tekst), navn + ' står i teksten');
-// Ærlighet: bare deler som finnes kan stå som ferdige (MODULKATALOG.md). Det som ikke finnes, skal ligge under «Kan bygges».
-const FINNES = ['Tavle', 'Tilbud med tale', 'Skjema med godkjenning', 'Bilder og PDF', 'Materialliste', 'Tripletex', 'Bil-modus', 'Avvik', 'Oversikt'], IKKE = ['Forespørsler', 'AI-utkast', 'Påminnelser'];
+// Ærlighet: bare deler som finnes kan stå som ferdige (MODULKATALOG.md). Tillegg (finnes, men er av til firmaet ber om dem) ligger under «Tillegg».
+// Jobb 2128: AI-utkast er tatt ut (virker ikke slik prøveutgaven viste), og ingen løfter om faste svar.
+const FINNES = ['Tavle', 'Tilbud med tale', 'Skjema med godkjenning', 'Bilder og PDF', 'Materialliste', 'Tripletex', 'Bil-modus', 'Avvik', 'Oversikt'], IKKE = ['Henvendelser', 'Påminnelser'];
+krev(!/AI-utkast|faste svar|Kan bygges|Finnes ikke ennå/.test(html + js), 'prøveutgaven lover noe som ikke finnes (AI-utkast, faste svar) eller bruker det gamle merket «Kan bygges»');
 krev(P.DELER.every((x) => FINNES.includes(x[1])), 'en del står som ferdig uten å være på lista over det som finnes: ' + P.DELER.map((x) => x[1]).join(', '));
-krev(P.BYGGES.every((x) => IKKE.includes(x[1])) && P.BYGGES.every(([id]) => !P.nyTilstand().deler[id]), '«Kan bygges» skal bare ha deler som ikke finnes, og de skal være av fra start');
+krev(P.BYGGES.every((x) => IKKE.includes(x[1])) && P.BYGGES.every(([id]) => !P.nyTilstand().deler[id]), '«Tillegg» skal bare ha tilleggene, og de skal være av fra start');
 {
   const S = P.nyTilstand(); for (const [id] of P.BYGGES) S.deler[id] = true;
-  krev((P.tegnPc(S).match(/Kan bygges/g) || []).length === P.BYGGES.length, 'hver del som ikke finnes, skal være merket «Kan bygges» i menyen på kontoret');
-  for (const [id] of P.BYGGES) { S.pc = id; krev(/Finnes ikke ennå/.test(P.tegnPc(S)) && /class="a-merke kb">Kan bygges/.test(P.tegnPc(S)), `skjermen for ${id} sier ikke at delen ikke finnes ennå`); }
+  krev((P.tegnPc(S).match(/Tillegg/g) || []).length === P.BYGGES.length, 'hvert tillegg skal være merket «Tillegg» i menyen på kontoret');
+  for (const [id] of P.BYGGES) { S.pc = id; krev(/Tillegg som slås på ved behov/.test(P.tegnPc(S)) && /class="a-merke kb">Tillegg/.test(P.tegnPc(S)), `skjermen for ${id} sier ikke at delen er et tillegg`); }
   S.tlf = 'dag'; S.tlfRolle = 'leder';
-  krev((P.tegnTlf(S).match(/Kan bygges/g) || []).length === 2, 'kort på telefonen for deler som ikke finnes, skal være merket «Kan bygges»');
+  krev((P.tegnTlf(S).match(/Tillegg/g) || []).length === 2, 'kort på telefonen for tillegg skal være merket «Tillegg»');
 }
 // Kalenderen er det første på begge skjermene, med alle ansatte og hele uka.
 krev(/data-vis="kal"/.test(P.pc) && (P.pc.match(/class="k-rad"/g) || []).length === 4 && (P.pc.match(/class="kort /g) || []).length >= 18, 'kontoret skal starte i kalenderen med fire ansatte og jobbene deres');
@@ -62,7 +64,7 @@ krev(/class="t-kropp" data-vis="kal"/.test(P.tlf) && ['mandag', 'tirsdag', 'onsd
 // Alle fag: ingen «undefined», tomme titler eller rester i noen skjerm.
 for (const fag of Object.keys(P.FAG)) {
   const S = P.nyTilstand(); S.fag = fag; for (const k in S.deler) S.deler[k] = true; for (const k in S.felt) S.felt[k] = true;
-  for (const v of ['kal', 'tavle', 'kun', 'tilbud', 'skj', 'avvik', 'oversikt', 'post', 'ai', 'minn', 'jobb']) { S.pc = v; S.pcJobb = 'j13'; krev(!/undefined|NaN|\[object|null/.test(P.tegnPc(S)), `${fag}: kontoret (${v}) har rester i teksten`); }
+  for (const v of ['kal', 'tavle', 'kun', 'tilbud', 'skj', 'avvik', 'oversikt', 'post', 'minn', 'jobb']) { S.pc = v; S.pcJobb = 'j13'; krev(!/undefined|NaN|\[object|null/.test(P.tegnPc(S)), `${fag}: kontoret (${v}) har rester i teksten`); }
   for (const v of ['kal', 'dag', 'kun', 'skj', 'jobb']) for (const r of P.ROLLER) { S.tlf = v; S.apen = r === 'larling' ? 'j13' : 'j4'; S.tlfRolle = r; krev(!/undefined|NaN|\[object|null/.test(P.tegnTlf(S)), `${fag}: telefonen (${v}, ${r}) har rester i teksten`); }
   S.pcTilbud = 't1'; S.pc = 'tilbud'; krev(!/\d\s*kr\b|\d,\d\d/.test(P.tegnPc(S)) && /fra prislista/.test(P.tegnPc(S)), `${fag}: tilbudet skal ha linjer uten pristall`);
 }
@@ -71,7 +73,7 @@ for (const fag of Object.keys(P.FAG)) {
   const S = P.nyTilstand(); Object.assign(S, { navn: 'Prøve & Sønn AS', init: 'ps', fag: 'tomrer', farge: 'gul', ord: 'oppdrag', kord: 'byggherre', tema: 'mork', pcRolle: 'larling' });
   S.deler.tavle = false; S.deler.post = true; S.deler.bil = true; S.felt.maal = true; S.felt.sign = false; S.tilgang.montor.kunder = false; S.start.montor = 'dag';
   const b = P.brevFn(S);
-  krev(b === 'Hei!\n\nVi har prøvd prøveutgaven på ihlerdigital.no og vil gjerne ha en demo med dette oppsettet:\n\nFirma: Prøve & Sønn AS\nBokstaver i logoen: PS\nFag: Tømrer\nFarge: Gul\nUtseende: mørkt\nVi sier: oppdrag og byggherre\nDeler: Kalender, Min dag, Kunder, Tilbud med tale, Skjema med godkjenning, Bilder og PDF, Materialliste, Bil-modus\nVil gjerne ha bygget: Forespørsler\nSkjema (egenkontroll): Sjekkpunkter, måleverdi, bilde påkrevd\nTømrer ser: hele firmaets kalender, tavle, materialliste. Starter på min dag.\nLærling ser: bare egne oppdrag. Starter på min dag.\nLeder starter på kalender.\n\nHilsen\nNavn:\nTelefon (valgfritt):\n', 'e-postteksten er ikke som ventet:\n' + b);
+  krev(b === 'Hei!\n\nVi har prøvd prøveutgaven på ihlerdigital.no og vil gjerne ha en demo med dette oppsettet:\n\nFirma: Prøve & Sønn AS\nBokstaver i logoen: PS\nFag: Tømrer\nFarge: Gul\nUtseende: mørkt\nVi sier: oppdrag og byggherre\nDeler: Kalender, Min dag, Kunder, Tilbud med tale, Skjema med godkjenning, Bilder og PDF, Materialliste, Bil-modus\nTillegg: Henvendelser\nSkjema (egenkontroll): Sjekkpunkter, måleverdi, bilde påkrevd\nTømrer ser: hele firmaets kalender, tavle, materialliste. Starter på min dag.\nLærling ser: bare egne oppdrag. Starter på min dag.\nLeder starter på kalender.\n\nHilsen\nNavn:\nTelefon (valgfritt):\n', 'e-postteksten er ikke som ventet:\n' + b);
 }
 krev(/id="prov-lenke" href="\/prov\/"[^>]*>Prøv hele verktøyet</.test(forside), 'forsiden mangler lenken «Prøv hele verktøyet» til /prov/');
 krev(/id="sim-pc"/.test(forside) && /id="sim-tlf"/.test(forside) && /data-vis="kal"/.test(forside), 'forsiden skal ha den kompakte utgaven av prøveutgaven, med kalenderen først');
@@ -250,7 +252,7 @@ if (chromium) {
     await s.locator('[data-del=oversikt]').check({ force: true });
     krev(await ant(s, PC + '.ov-dager li') === 5 && (await tx(s, PC + '.ti-tall li')).replace(/\s+/g, ' ').startsWith('18 '), 'oversikten teller ikke jobbene i kalenderen: ' + (await tx(s, PC + '.ti-tall li')).replace(/\s+/g, ' '));
     await s.locator('[data-del=post]').check({ force: true });
-    krev((await tx(s, PC + '[data-pc=post]')).toUpperCase().includes('KAN BYGGES') && (await tx(s, PC + '.a-flate')).includes('Finnes ikke ennå'), 'en del som ikke finnes, er ikke merket «Kan bygges»');
+    krev((await tx(s, PC + '[data-pc=post]')).toUpperCase().includes('TILLEGG') && (await tx(s, PC + '.a-flate')).includes('Tillegg som slås på ved behov'), 'et tillegg er ikke merket «Tillegg»');
     await s.locator(PC + '[data-k=post-0]').click();
     krev(await ant(s, PC + '.k-vent .kort') === 3 && (await tx(s, PC + '.k-vent')).includes('Befaring'), 'forespørselen ble ikke til en befaring i kalenderen');
     await s.locator('[data-del=vare]').uncheck({ force: true });
@@ -307,19 +309,19 @@ if (chromium) {
     const u = new URL(href);
     krev(u.protocol === 'mailto:' && u.pathname === 'support@ihlerdigital.no' && u.searchParams.get('subject') === 'Demo', 'feil mottaker eller emne: ' + href.slice(0, 80));
     krev(u.searchParams.get('body').replace(/\r\n/g, '\n') === brev, 'teksten på siden er ikke den samme som legges i e-posten');
-    krev(brev.includes('Firma: Fjellrør AS\nFag: Rørlegger\nFarge: Blågrønn\nVi sier: oppdrag og kunde\nDeler: Kalender, Min dag, Kunder, Tilbud med tale, Skjema med godkjenning, Bilder og PDF, Materialliste, Tripletex, Bil-modus, Avvik, Oversikt\nVil gjerne ha bygget: Forespørsler\nSkjema (trykkprøving): Sjekkpunkter, måleverdi, bilde påkrevd, kundens signatur\nRørlegger ser: hele firmaets kalender, kunder, tavle, materialliste. Starter på kalender.\n'), 'e-postteksten følger ikke valgene:\n' + brev);
+    krev(brev.includes('Firma: Fjellrør AS\nFag: Rørlegger\nFarge: Blågrønn\nVi sier: oppdrag og kunde\nDeler: Kalender, Min dag, Kunder, Tilbud med tale, Skjema med godkjenning, Bilder og PDF, Materialliste, Tripletex, Bil-modus, Avvik, Oversikt\nTillegg: Henvendelser\nSkjema (trykkprøving): Sjekkpunkter, måleverdi, bilde påkrevd, kundens signatur\nRørlegger ser: hele firmaets kalender, kunder, tavle, materialliste. Starter på kalender.\n'), 'e-postteksten følger ikke valgene:\n' + brev);
     krev(!/Batteriet|Eksempel|Sameie|Enebolig|Kuleventil/i.test(brev), 'e-postteksten inneholder noe annet enn oppsettet');
     // Start på nytt: dataene settes tilbake, oppsettet beholdes.
     await s.locator('#sim-nytt').click();
     krev(await dagPaTlf(s, 'ja') === 'torsdag' && (await tx(s, PC + '.a-firma')) === 'Fjellrør AS' && await s.locator('[data-del=regn]').isChecked(), '«Start på nytt» setter ikke jobbene tilbake, eller mister oppsettet');
-    // «Vis meg en arbeidsdag» til ende, og at besøkeren kan ta over.
+    // «Vis en arbeidsdag» til ende, og at besøkeren kan ta over.
     await s.locator('#sim-spill').click();
     await s.waitForFunction(() => document.querySelector('#sim-tekst').textContent.includes('Det var en arbeidsdag'), null, { timeout: 60000 });
-    krev(/Godkjent av kontoret/.test(await tx(s, T + '.t-levert.ok')) && (await tx(s, T + '.tj-tid')).includes('Ons 09:30') && (await tx(s, '#sim-spill')).includes('Vis meg en arbeidsdag') && (await tx(s, PC + '.j-steg .na')).toUpperCase() === 'GODKJENT', 'arbeidsdagen endte ikke med at jobben er flyttet til i dag og skjemaet godkjent');
+    krev(/Godkjent av kontoret/.test(await tx(s, T + '.t-levert.ok')) && (await tx(s, T + '.tj-tid')).includes('Ons 09:30') && (await tx(s, '#sim-spill')).includes('Vis en arbeidsdag') && (await tx(s, PC + '.j-steg .na')).toUpperCase() === 'GODKJENT', 'arbeidsdagen endte ikke med at jobben er flyttet til i dag og skjemaet godkjent');
     await s.locator('#sim-spill').click(); await s.waitForTimeout(900);
     await s.locator(T + '[data-tlf=dag]').click(); await s.waitForTimeout(300);
     krev(await ant(s, T + '.t-kropp[data-vis=dag]') === 1, 'trykket som tar over avspillingen, virker ikke selv');
-    krev((await tx(s, '#sim-spill')).includes('Vis meg en arbeidsdag') && (await tx(s, '#sim-tekst')).includes('tatt over'), 'avspillingen stopper ikke når besøkeren trykker');
+    krev((await tx(s, '#sim-spill')).includes('Vis en arbeidsdag') && (await tx(s, '#sim-tekst')).includes('tatt over'), 'avspillingen stopper ikke når besøkeren trykker');
     krev(await ant(s, '.sim-peker:not([hidden]), .sim-bud, .spokelse') === 0, 'pekeren eller budet blir hengende etter at besøkeren har tatt over');
     // Ingenting over nett, ingen lagring. Eneste lov: logoen i lys og mørk utgave, som prøven selv utløser ved å bytte til mørk modus.
     const etter = kall.slice(forKall).filter((x) => !x.startsWith(base + '/bilder/merke/logo-'));
@@ -345,7 +347,7 @@ if (chromium) {
       krev(await dagPaTlf(b.s, 'ja') === 'onsdag' && await ant(b.s, '.sim-bud') === 0 && await b.s.evaluate(() => getComputedStyle(document.querySelector('#sim-tlf [data-flip="t-ja"]')).opacity === '1'), 'flytting med bevegelse: jobben står ikke synlig på ny dag på telefonen');
       for (const ms of [1500, 2300, 3400]) { await b.s.locator('#sim-spill').click(); await b.s.waitForTimeout(ms); await b.s.locator('#sim-spill').click(); await b.s.waitForTimeout(400); }
       await b.s.locator('#sim-spill').click(); await b.s.waitForTimeout(1200); await b.s.locator('#p-firma').pressSequentially('Ab'); await b.s.waitForTimeout(3000);
-      krev((await tx(b.s, '#sim-spill')).includes('Vis meg en arbeidsdag') && await ant(b.s, '.sim-peker:not([hidden]), .sim-bud, .spokelse') === 0, 'avspillingen stopper ikke når besøkeren skriver firmanavn');
+      krev((await tx(b.s, '#sim-spill')).includes('Vis en arbeidsdag') && await ant(b.s, '.sim-peker:not([hidden]), .sim-bud, .spokelse') === 0, 'avspillingen stopper ikke når besøkeren skriver firmanavn');
       // Hele arbeidsdagen med bevegelse.
       await b.s.locator('#sim-spill').click();
       await b.s.waitForFunction(() => document.querySelector('#sim-tekst').textContent.includes('Det var en arbeidsdag'), null, { timeout: 90000 });

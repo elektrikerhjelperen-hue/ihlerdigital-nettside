@@ -46,7 +46,9 @@
   // Deler som finnes i dag (kan slås av og på) og deler som kan bygges (finnes ikke ennå, merkes tydelig). Se MODULKATALOG.md.
   const FAST = ['Kalender', 'Min dag', 'Kunder', 'Roller'];
   const DELER = [['tavle', 'Tavle', 1], ['tilbud', 'Tilbud med tale', 1], ['skjema', 'Skjema med godkjenning', 1], ['bilder', 'Bilder og PDF', 1], ['vare', 'Materialliste', 1], ['regn', 'Tripletex', 0], ['bil', 'Bil-modus', 0], ['avvik', 'Avvik', 0], ['oversikt', 'Oversikt', 0]];
-  const BYGGES = [['post', 'Forespørsler', 'Henvendelser fra kunder samlet på ett sted, med faste svar.', 'post'], ['ai', 'AI-utkast', 'Forslag til svar og tilbud. Dere ser over før noe sendes.', 'ai'], ['minn', 'Påminnelser', 'Beskjed når det er tid for service eller oppfølging.', 'klokke']];
+  // Tillegg (jobb 2128): finnes i verktøyet, men er av til firmaet ber om dem (MODULKATALOG.md 27 og 28). Delen med AI-forslag er tatt ut:
+  // AI i verktøyet virker ikke slik prøveutgaven viste det.
+  const BYGGES = [['post', 'Henvendelser', 'Kontaktskjema på nettsiden deres. Det kunden skriver, havner her og kan bli kunde og befaring.', 'post'], ['minn', 'Påminnelser', 'Service og oppfølging som snart forfaller, samlet i en liste. Bare i verktøyet, ingen SMS eller e-post.', 'klokke']];
   // Feltene i skjemaet. Sjekkpunktene er alltid med, resten velger besøkeren.
   const FELT = [['maal', 'Måleverdi', 0], ['timer', 'Timer brukt', 0], ['bilde', 'Bilde påkrevd', 1], ['merk', 'Merknad', 0], ['sign', 'Kundens signatur', 1]];
   const ROLLER = ['leder', 'montor', 'larling'];
@@ -59,7 +61,6 @@
   const TYPER = [['Befaring', 'oye', 60], ['', 'verktoy', 180], ['Service', 'service', 90]];
   const AVVIK = ['Skade på utstyr', 'Farlig forhold hos kunden', 'Feil eller mangel i leveransen'];
   const POST = [[2, 'Kan dere komme på befaring neste uke?'], [7, 'Vi ønsker tilbud på arbeid i andre etasje.'], [4, 'Når har dere ledig tid i mars?']];
-  const UTKAST = [['Svar på forespørsel', 'Hei. Vi kan komme på befaring torsdag eller fredag. Hvilken dag passer best?'], ['Oppsummering til kunden', 'Arbeidet er utført og kontrollert. Rapporten ligger vedlagt.']];
   const MINN = [[3, 'Årlig service'], [1, 'Ring om tilbudet som er sendt'], [0, 'Besøk etter ett år']];
 
   // Ansatte: 0 og 1 er fagarbeidere, 2 er lærling, 3 er leder. Telefonen ute tilhører nr. 0.
@@ -85,7 +86,7 @@
     pc: 'kal', pcFra: 'kal', pcJobb: '', pcPdf: false, pcTilbud: '', kunde: 0, sok: '', kalVis: 'uke', kalDag: IDAG, kalHvem: 'alle', valgt: '',
     tlf: 'kal', tlfKal: 'uke', tlfDag: IDAG, tlfHvem: 'mine', tlfKunde: -1, apen: '', bil: false, ark: '',
     enhet: 'tlf', merk: '', skriver: null, diktat: null, nr: 30,
-    jobber: nyeJobber(), tilbud: nyeTilbud(), avvik: [{ id: 'a1', tekst: AVVIK[0], h: 1, d: 0, lukket: true }], gjort: { post: [0, 0, 0], ai: [0, 0], minn: [0, 0, 0] },
+    jobber: nyeJobber(), tilbud: nyeTilbud(), avvik: [{ id: 'a1', tekst: AVVIK[0], h: 1, d: 0, lukket: true }], gjort: { post: [0, 0, 0], minn: [0, 0, 0] },
   });
 
   // ---- Rene hjelpere --------------------------------------------------------------
@@ -238,10 +239,9 @@ ${ok.length ? `<h4 class="a-under">Sist godkjent</h4><ul class="sk-liste">${ok.m
   }
   function pcBygges(S, id) {
     const [, navn, hva] = BYGGES.find((x) => x[0] === id), g = S.gjort[id];
-    const rader = id === 'post' ? POST.map(([k, t], i) => `<li class="sk"><div class="ti-apne"><b>${kunde(k)}</b><span>${t}</span>${S.deler.ai ? `<span class="by-ai">${ikon('ai')}AI-utkast: ${UTKAST[0][1]}</span>` : ''}</div>${g[i] ? '<i class="a-merke m-ok">Befaring opprettet</i>' : `<button type="button" class="b-l" data-gjor="bygg" data-id="post,${i}" data-k="post-${i}">Lag befaring</button>`}</li>`)
-      : id === 'ai' ? UTKAST.map(([t, x], i) => `<li class="sk"><div class="ti-apne"><b>${t}</b><span>${x}</span></div>${g[i] ? '<i class="a-merke m-ok">Sett over</i>' : `<button type="button" class="b-l" data-gjor="bygg" data-id="ai,${i}" data-k="ai-${i}">Jeg har sett over</button>`}</li>`)
+    const rader = id === 'post' ? POST.map(([k, t], i) => `<li class="sk"><div class="ti-apne"><b>${kunde(k)}</b><span>${t}</span></div>${g[i] ? '<i class="a-merke m-ok">Befaring opprettet</i>' : `<button type="button" class="b-l" data-gjor="bygg" data-id="post,${i}" data-k="post-${i}">Lag befaring</button>`}</li>`)
       : MINN.map(([k, t], i) => `<li class="sk"><div class="ti-apne"><b>${t}</b><span>${kunde(k)}</span></div>${g[i] ? '<i class="a-merke m-ok">Lagt i kalenderen</i>' : `<button type="button" class="b-l" data-gjor="bygg" data-id="minn,${i}" data-k="minn-${i}">Lag ${ordFor(S)[0].toLowerCase()}</button>`}</li>`);
-    return `<div class="a-hode"><h3>${navn}</h3><i class="a-merke kb">Kan bygges</i></div><p class="by-om"><b>Finnes ikke ennå.</b> ${hva} Slik kan det se ut hos dere:</p><ul class="sk-liste by">${rader.join('')}</ul>`;
+    return `<div class="a-hode"><h3>${navn}</h3><i class="a-merke kb">Tillegg</i></div><p class="by-om"><b>Tillegg som slås på ved behov.</b> ${hva} Slik kan det se ut hos dere:</p><ul class="sk-liste by">${rader.join('')}</ul>`;
   }
   const pcMeny = (S) => {
     const d = S.deler, r = S.pcRolle, m = [['kal', 'Kalender', 'kal']];
@@ -261,7 +261,7 @@ ${ok.length ? `<h4 class="a-under">Sist godkjent</h4><ul class="sk-liste">${ok.m
     const meny = pcMeny(S), j = S.pc === 'jobb' && finn(S, S.pcJobb);
     const vis = j && pcSerJobb(S, j) ? 'jobb' : meny.some((m) => m[0] === S.pc) ? S.pc : 'kal', aktiv = vis === 'jobb' ? (meny.some((m) => m[0] === S.pcFra) ? S.pcFra : 'kal') : vis;
     const flate = vis === 'jobb' ? pcJobb(S, j) : vis === 'kal' ? pcKalender(S) : vis === 'tavle' ? pcTavle(S) : vis === 'kun' ? pcKunder(S) : vis === 'tilbud' ? pcTilbud(S) : vis === 'skj' ? pcSkjema(S) : vis === 'avvik' ? pcAvvik(S) : vis === 'oversikt' ? pcOversikt(S) : pcBygges(S, vis);
-    return `<div class="a-topp">${topp(S)}<nav class="a-meny" aria-label="Meny på kontoret">${meny.map(([id, navn, ik, n, kb]) => `<button type="button" data-pc="${id}" data-k="pc-${id}"${id === aktiv ? ' aria-current="page"' : ''}${kb ? ' class="kb"' : ''}>${ikon(ik)}<span>${navn}</span>${n ? `<b class="a-tall" aria-label="${n} venter">${n}</b>` : ''}${kb ? '<small>Kan bygges</small>' : ''}</button>`).join('')}</nav>${S.deler.regn && S.pcRolle === 'leder' ? `<span class="a-kob">${ikon('lenke')}Tripletex</span>` : ''}<span class="a-rolle">${rolleNavn(S, S.pcRolle)}</span></div>
+    return `<div class="a-topp">${topp(S)}<nav class="a-meny" aria-label="Meny på kontoret">${meny.map(([id, navn, ik, n, kb]) => `<button type="button" data-pc="${id}" data-k="pc-${id}"${id === aktiv ? ' aria-current="page"' : ''}${kb ? ' class="kb"' : ''}>${ikon(ik)}<span>${navn}</span>${n ? `<b class="a-tall" aria-label="${n} venter">${n}</b>` : ''}${kb ? '<small>Tillegg</small>' : ''}</button>`).join('')}</nav>${S.deler.regn && S.pcRolle === 'leder' ? `<span class="a-kob">${ikon('lenke')}Tripletex</span>` : ''}<span class="a-rolle">${rolleNavn(S, S.pcRolle)}</span></div>
 <div class="a-flate" data-vis="${vis}${vis === 'jobb' ? '-' + j.id + (S.pcPdf ? '-pdf' : '') : vis === 'tilbud' ? '-' + S.pcTilbud : ''}">${flate}</div>`;
   }
 
@@ -292,7 +292,7 @@ ${dag ? `<div class="k-steg"><button type="button" data-tlfdag="-1" data-k="tdag
     const o = ordFor(S), r = S.tlfRolle, e = eier(r), js = S.jobber.filter((j) => j.h === e && j.d === IDAG).sort(etter), d = S.deler;
     const ark = S.ark === 'avvik' ? `<div class="t-ark" data-flip="t-ark"><h4>Hva har skjedd?</h4>${AVVIK.map((a, i) => `<button type="button" class="b-l bred" data-gjor="meldavvik" data-id="${i}" data-k="avvik-${i}">${a}</button>`).join('')}<button type="button" class="t-tilbake" data-gjor="ark" data-id="" data-k="avvik-lukk">Avbryt</button></div>` : '';
     const mine = d.avvik ? S.avvik.filter((a) => a.h === e && a.d === IDAG) : [];
-    const kb = [d.minn && `<div class="t-kb"><p><b>${MINN[0][1]}</b><span>${kunde(MINN[0][0])}</span></p><i class="a-merke kb">Kan bygges</i></div>`, d.post && r === 'leder' && `<div class="t-kb"><p><b>Ny forespørsel</b><span>${kunde(POST[0][0])}</span></p><i class="a-merke kb">Kan bygges</i></div>`].filter(Boolean).join('');
+    const kb = [d.minn && `<div class="t-kb"><p><b>${MINN[0][1]}</b><span>${kunde(MINN[0][0])}</span></p><i class="a-merke kb">Tillegg</i></div>`, d.post && r === 'leder' && `<div class="t-kb"><p><b>Ny henvendelse</b><span>${kunde(POST[0][0])}</span></p><i class="a-merke kb">Tillegg</i></div>`].filter(Boolean).join('');
     return `<div class="t-hei"><small>Onsdag</small><h3>Min dag</h3><span>${folk(S)[e]} · ${js.length} ${js.length === 1 ? o[0].toLowerCase() : o[2]}</span>${d.avvik || d.bil ? `<div class="t-heiknapper">${d.avvik ? `<button type="button" data-gjor="ark" data-id="avvik" data-k="meld">${ikon('varsel')}Meld avvik</button>` : ''}${d.bil ? `<button type="button" data-gjor="bil" data-k="bil">${ikon('bil')}Bil-modus</button>` : ''}</div>` : ''}</div>${ark}
 ${mine.map((a) => `<p class="t-avvik" data-flip="t-av-${a.id}">${ikon('varsel')}<span><b>${a.tekst}</b>${a.lukket ? 'Lukket av leder med tiltak' : 'Meldt. Leder har fått beskjed.'}</span></p>`).join('')}${js.map((j) => tlfRad(S, j, true)).join('') || `<p class="a-tomt stor">Ingen ${o[2]} i dag.</p>`}${kb}`;
   }
@@ -306,7 +306,7 @@ ${harFelt(S, 'maal') ? felt('maal', F.maal, j.maal, 'decimal') : ''}${harFelt(S,
 ${harFelt(S, 'sign') ? `<div class="t-sign${m.includes('sign') ? ' mangler' : ''}${j.sign ? ' ja' : ''}" data-m="sign">${j.sign ? SIGN + '<span>Signert av kunden</span>' : kanFylle ? `<button type="button" class="b-l bred" data-gjor="sign" data-id="${j.id}" data-k="sign">${ikon('penn')}Kunden signerer her</button>` : '<span>Kundens signatur</span>'}</div>` : ''}
 ${j.status === 'plan' && min_ ? `<p class="a-liten">Start ${o[1]} for å fylle ut.</p>` : ''}</section>` : S.deler.bilder ? `<section class="t-del">${bilder}</section>` : '';
     const varer = S.deler.vare && kan(S, r, 'vare') ? `<section class="t-del"><h4>Materialliste <span>${Object.keys(j.varer).length}</span></h4>${Object.keys(j.varer).length ? `<ul class="t-varer">${Object.entries(j.varer).map(([v, n]) => `<li><span>${F.varer[v][0]}</span>${kanFylle ? `<button type="button" data-vare="${j.id},${v},-1" data-k="vm-${v}" aria-label="Færre ${F.varer[v][0]}">−</button>` : ''}<b>${n} ${F.varer[v][1]}</b>${kanFylle ? `<button type="button" data-vare="${j.id},${v},1" data-k="vp-${v}" aria-label="Flere ${F.varer[v][0]}">+</button>` : ''}</li>`).join('')}</ul>` : las || !min_ ? '<p class="a-liten">Ingenting ført.</p>' : ''}${kanFylle ? `<p class="t-chips">${F.varer.map((v, i) => (i in j.varer ? '' : `<button type="button" class="b-l" data-vare="${j.id},${i},1" data-k="vare-${i}">+ ${v[0]}</button>`)).join('')}</p>` : ''}</section>` : '';
-    const notat = `<section class="t-del"><h4>Notat</h4>${j.notat || skriver ? `<p class="t-notat" data-skriver>${esc(skriver ? S.skriver.tekst.slice(0, S.skriver.n) : j.notat)}</p><p class="a-liten">Eksempel. I verktøyet står det dere selv sier.</p>${S.deler.ai && j.notat ? `<p class="t-kb"><span><b>AI-utkast</b>${UTKAST[1][1]}</span><i class="a-merke kb">Kan bygges</i></p>` : ''}` : min_ && !las ? `<button type="button" class="b-l bred" data-gjor="notat" data-id="${j.id}" data-k="notat">${ikon('mik')}Snakk inn notat</button>` : '<p class="a-liten">Ingen notat.</p>'}</section>`;
+    const notat = `<section class="t-del"><h4>Notat</h4>${j.notat || skriver ? `<p class="t-notat" data-skriver>${esc(skriver ? S.skriver.tekst.slice(0, S.skriver.n) : j.notat)}</p><p class="a-liten">Eksempel. I verktøyet står det dere selv sier.</p>` : min_ && !las ? `<button type="button" class="b-l bred" data-gjor="notat" data-id="${j.id}" data-k="notat">${ikon('mik')}Snakk inn notat</button>` : '<p class="a-liten">Ingen notat.</p>'}</section>`;
     const p = prim(S, j, true);
     const bunn = p || (las ? `<p class="t-levert${j.skjema === 'godkjent' ? ' ok' : ''}" data-flip="t-${j.id}">${ikon('hake')}${j.skjema === 'godkjent' ? 'Godkjent av kontoret' + (j.regn && S.deler.regn ? ' · ordre i Tripletex' : '') : j.skjema === 'levert' ? 'Levert. Venter på godkjenning.' : 'Ferdig'}</p>` : j.status === 'plan' && min_ ? `<p class="a-liten">${o[0]} er planlagt ${DAGNAVN[j.d]}.</p>` : '');
     const fra = S.tlfFra || 'kal';
@@ -352,7 +352,7 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
     const ser = (r) => TILGANG.filter(([id]) => S.tilgang[r][id]).map((x) => x[1].toLowerCase()).join(', ') || 'bare egne ' + ordFor(S)[2];
     return ['Hei!', '', 'Vi har prøvd prøveutgaven på ihlerdigital.no og vil gjerne ha en demo med dette oppsettet:', '',
       'Firma: ' + (S.navn.trim() || '(skriv firmanavnet her)'), ...(S.init.trim() ? ['Bokstaver i logoen: ' + initialer(S)] : []), 'Fag: ' + F.navn, 'Farge: ' + (f[0] === 'egen' ? 'egen farge, ' + f[2] : f[1]), ...(S.tema === 'auto' ? [] : ['Utseende: ' + (S.tema === 'mork' ? 'mørkt' : 'lyst')]),
-      'Vi sier: ' + ordFor(S)[0].toLowerCase() + ' og ' + kordFor(S)[0].toLowerCase(), 'Deler: ' + pa.join(', '), ...(bygg.length ? ['Vil gjerne ha bygget: ' + bygg.join(', ')] : []),
+      'Vi sier: ' + ordFor(S)[0].toLowerCase() + ' og ' + kordFor(S)[0].toLowerCase(), 'Deler: ' + pa.join(', '), ...(bygg.length ? ['Tillegg: ' + bygg.join(', ')] : []),
       ...(S.deler.skjema ? [`Skjema (${F.skjema.toLowerCase()}): ${felt.join(', ')}`] : []),
       `${F.folk} ser: ${ser('montor')}. Starter på ${START[S.start.montor].toLowerCase()}.`, `Lærling ser: ${ser('larling')}. Starter på ${START[S.start.larling].toLowerCase()}.`, `Leder starter på ${START[S.start.leder].toLowerCase()}.`, '', 'Hilsen', 'Navn:', 'Telefon (valgfritt):', ''].join('\n');
   }
@@ -670,7 +670,7 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
       case 'meldavvik': return meldAvvik(+ds.id, r);
       case 'lukk': { const a = S.avvik.find((x) => x.id === ds.id); a.lukket = true; tegn(); return si('Avviket er lukket med tiltak. Den som meldte det, ser det på telefonen.'); }
       case 'bil': S.bil = !S.bil; if (S.bil) S.tlf = 'dag'; tegn(); return si(S.bil ? 'Bil-modus: store knapper for neste jobb, kart, telefon og tale.' : 'Bil-modus er avsluttet.');
-      case 'bygg': { const [id, i] = ds.id.split(','); S.gjort[id][+i] = 1; if (id === 'post') return nyJobb(10, POST[+i][0], 'Befaringen er laget fra forespørselen.'); if (id === 'minn') return nyJobb(7, MINN[+i][0], 'Laget fra påminnelsen.'); tegn(); return si('Utkastet er sett over. Ingenting sendes før en person har sagt ja.'); }
+      case 'bygg': { const [id, i] = ds.id.split(','); S.gjort[id][+i] = 1; if (id === 'post') return nyJobb(10, POST[+i][0], 'Befaringen er laget fra henvendelsen.'); if (id === 'minn') return nyJobb(7, MINN[+i][0], 'Laget fra påminnelsen.'); tegn(); return si('Utkastet er sett over. Ingenting sendes før en person har sagt ja.'); }
     }
   });
   scene.addEventListener('change', (h) => {
@@ -778,12 +778,12 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
       const id = ds.del; S.deler[id] = t.checked;
       const navn = [...DELER, ...BYGGES].find((x) => x[0] === id)[1], ny = BYGGES.some((x) => x[0] === id), leder = S.pcRolle === 'leder';
       if (t.checked) {
-        const pcVis = { tavle: 'tavle', tilbud: 'tilbud', skjema: 'skj', avvik: 'avvik', oversikt: 'oversikt', post: 'post', ai: 'ai', minn: 'minn' }[id];
+        const pcVis = { tavle: 'tavle', tilbud: 'tilbud', skjema: 'skj', avvik: 'avvik', oversikt: 'oversikt', post: 'post', minn: 'minn' }[id];
         if (pcVis && leder) Object.assign(S, { pc: pcVis, pcTilbud: '', valgt: '' });
         if (['bil', 'avvik', 'minn'].includes(id)) Object.assign(S, { tlf: 'dag', apen: '', bil: false });
         if (['vare', 'bilder'].includes(id)) visSkjema();
       }
-      si(!t.checked ? `${navn} er slått av.` : ny ? `${navn} finnes ikke ennå, men kan bygges. Den står i menyen på kontoret, merket «Kan bygges».`
+      si(!t.checked ? `${navn} er slått av.` : ny ? `${navn} er et tillegg som slås på ved behov. Det står i menyen på kontoret, merket «Tillegg».`
         : { regn: 'Tripletex er slått på. Godkjente skjema blir ordre i Tripletex, så dere slipper å føre to ganger.', bil: 'Bil-modus er slått på. Knappen står på Min dag på telefonen.', avvik: 'Avvik er slått på. Meld fra Min dag på telefonen, og se det på kontoret.', oversikt: 'Oversikt er slått på: tall for uka, regnet ut fra kalenderen.', vare: 'Materialliste er slått på. Den føres på jobben på telefonen.', bilder: 'Bilder og PDF er slått på. Ta bilde på jobben, og se PDF-en på kontoret.' }[id] || `${navn} er slått på.`);
     } else return;
     if (h.isTrusted) stopp();
@@ -796,7 +796,7 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
     faner.forEach((x) => { const pa = x === f && apne; x.setAttribute('aria-expanded', pa); $('#' + x.getAttribute('aria-controls')).hidden = !pa; });
   }));
 
-  // ---- «Vis meg en arbeidsdag»: spiller av de samme handlingene rolig. Første trykk eller tast tar over. ----
+  // ---- «Vis en arbeidsdag»: spiller av de samme handlingene rolig. Første trykk eller tast tar over. ----
   const peker = d.createElement('div'); peker.className = 'sim-peker'; peker.setAttribute('aria-hidden', 'true'); peker.hidden = true; lag.append(peker);
   let px = 0, py = 0;
   async function pek(e) {
@@ -816,7 +816,7 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
     spiller = false; avbryt();
     peker.hidden = true; peker.getAnimations().forEach((a) => a.cancel());
     $$('.spokelse', lag).forEach((e) => e.remove());
-    spillKnapp.querySelector('span').textContent = 'Vis meg en arbeidsdag'; spillKnapp.classList.remove('spiller');
+    spillKnapp.querySelector('span').textContent = 'Vis en arbeidsdag'; spillKnapp.classList.remove('spiller');
     felt.classList.remove('spiller');
     bildetekst(0, melding || 'Dere har tatt over. Prøv selv.');
     tegn();

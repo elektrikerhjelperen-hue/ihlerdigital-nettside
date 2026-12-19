@@ -34,11 +34,16 @@
  "sider": {
   "/404.html": [],
   "/apper/": [
+   "https://apps.apple.com/no/app/block-kingdom-puzzle-quest/id6826888685",
    "https://apps.apple.com/no/app/elektrikerhjelpen/id6795866616",
    "https://apps.apple.com/no/app/garasjen/id6827586327",
+   "https://apps.apple.com/no/app/handlelista-felles-liste/id6832292967",
+   "https://apps.apple.com/no/app/prosjektmappa/id6832543287",
    "https://play.google.com/store/apps/details?id=com.Elektrikerhjelpen"
   ],
-  "/block-kingdom/": [],
+  "/block-kingdom/": [
+   "https://apps.apple.com/no/app/block-kingdom-puzzle-quest/id6826888685"
+  ],
   "/block-kingdom/personvern/": [],
   "/elektrikerhjelpen/": [
    "https://apps.apple.com/no/app/elektrikerhjelpen/id6795866616",
@@ -49,11 +54,15 @@
    "https://apps.apple.com/no/app/garasjen/id6827586327"
   ],
   "/garasjen/personvern/": [],
-  "/handlelista/": [],
+  "/handlelista/": [
+   "https://apps.apple.com/no/app/handlelista-felles-liste/id6832292967"
+  ],
   "/handlelista/personvern/": [],
   "/": [],
   "/matplanlegger/personvern/": [],
-  "/prosjektmappa/": [],
+  "/prosjektmappa/": [
+   "https://apps.apple.com/no/app/prosjektmappa/id6832543287"
+  ],
   "/prosjektmappa/personvern/": [],
   "/totallylegit/": [
    "https://apps.apple.com/no/app/totallylegit-idle/id6820141470"

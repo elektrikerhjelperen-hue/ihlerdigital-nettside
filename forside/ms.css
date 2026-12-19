@@ -77,8 +77,8 @@ h1{font:400 clamp(1.75rem,8.3vw,3.25rem)/1.03 var(--serif);letter-spacing:-.024e
 .ms-venstre .ms-ramme{display:none}
 
 .ms-hoyre{display:grid;gap:20px;padding:36px 0 40px}
-.ms-pille{justify-self:start;display:inline-flex;align-items:center;gap:10px;padding:6px 16px 6px 6px;border-radius:999px;background:#fff;font:500 .9375rem/1.2 var(--tekst)}
-.ms-pille i{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--blekk);color:#fff;font-size:.85rem}
+/* Jobb 2128: vanlig tekst, ikke pille med hake. */
+.ms-pille{justify-self:start;max-width:16em;font:400 1.0625rem/1.4 var(--serif)}
 .ms-skriv{font:400 1.25rem/1.35 var(--serif)}
 .ms-skriv a{display:inline-flex;align-items:center;gap:9px;text-decoration:none;font:500 1rem/1.5 var(--tekst)}
 .ms-skriv a:hover{text-decoration:underline;text-underline-offset:.2em}
@@ -118,7 +118,7 @@ h1{font:400 clamp(1.75rem,8.3vw,3.25rem)/1.03 var(--serif);letter-spacing:-.024e
 @media (min-width:1240px){
   .ms-helt{grid-template-columns:minmax(0,1fr) clamp(290px,27vw,390px) 232px}
   .ms-hoyre{display:flex;flex-direction:column;gap:0;padding:6px 0 36px;min-height:0}
-  .ms-pille{align-self:flex-end}
+  .ms-pille{align-self:flex-end;text-align:right}
   .ms-skriv{margin-top:clamp(40px,13vh,130px);text-align:right}
   .ms-eh{margin-top:auto;grid-template-columns:1fr;gap:12px}
   .ms-eh-bilde{height:clamp(120px,21vh,196px)}
