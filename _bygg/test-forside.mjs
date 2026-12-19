@@ -52,5 +52,12 @@ for (const id of ['startpakken', 'slik', 'elektrikerhjelpen', 'data', 'kontakt']
 for (const u of ['https://apps.apple.com/no/app/elektrikerhjelpen/id6795866616', 'https://play.google.com/store/apps/details?id=com.Elektrikerhjelpen', '/elektrikerhjelpen/', '/prov/', '/apper/', 'mailto:support@ihlerdigital.no']) if (!html.includes(`href="${u}"`)) feil.push('mangler lenken ' + u);
 for (const m of html.matchAll(/<img\b[^>]*src="([^"]+)"[^>]*>/g)) if (!fs.existsSync(new URL('..' + m[1], import.meta.url))) feil.push('bildet finnes ikke: ' + m[1]);
 if (/n-kort/.test(html + css)) feil.push('forkortede menynavn (n-kort) er tilbake');
+// Jobb 2101: ingen falsk telefonramme rundt skjermbildet (hjørnene gikk ikke opp), og bokser som klipper et bilde med runde
+// hjørner må ha clip-path (Safari slipper ellers flyttede/forstørrede bilder ut over hjørnene). Bildene er fra verktøyet med
+// demofirmaet Kvernstua Elektro AS (_bygg/forside-bilder.mjs), ikke de gamle «Deres firma»-bildene fra prøveutgaven.
+const ms = fs.readFileSync(new URL('../forside/ms.css', import.meta.url), 'utf8');
+if (/\.ms-tlf\{[^}]*border(-width)?:/.test(ms)) feil.push('telefonen har fått en ramme (border) igjen');
+for (const k of ['ms-kort-bilde', 'ms-k-bilde']) { const r = ms.match(new RegExp(`\\.${k}\\{([^}]*)\\}`))?.[1] ?? ''; if (/overflow:hidden/.test(r) && !/clip-path:inset\(0 round/.test(r)) feil.push(`.${k} klipper med overflow:hidden uten clip-path`); }
+for (const gml of ['tavle.webp', 'tlf-skjema.webp', '/bilder/forside/tilbud.webp', 'min-dag.webp']) if (html.includes(gml)) feil.push('gammelt bilde fra prøveutgaven («Deres firma») er tilbake: ' + gml);
 if (feil.length) { console.error(feil.length + ' FEIL på forsiden:\n- ' + feil.join('\n- ')); process.exit(1); }
 console.log('OK: forsiden har bare det ene lokale skriptet, er åpen for søk med samme tittel og ankre, laster ingenting utenfra, kan leses uten skript, og har mailto med emne Demo.');
