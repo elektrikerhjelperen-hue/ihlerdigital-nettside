@@ -368,8 +368,6 @@ button.ti-apne{cursor:pointer}
 .sk-mal .a-liten{margin-top:8px!important}
 .by-om{margin-bottom:10px!important;padding:10px 12px;border:1.5px dashed var(--ad);border-radius:8px}
 .sk-liste.by .sk{border-style:dashed}
-.by-ai{display:flex!important;gap:5px;margin-top:4px;padding:5px 8px;border-radius:6px;background:var(--as)}
-.by-ai .i{width:14px;height:14px;flex:none;color:var(--ft)}
 .ov-dager{padding:12px 14px;border:1px solid var(--al);border-radius:8px;background:var(--ak)}
 .ov-dager .a-under{margin-top:0!important}
 .ov-dager ol{display:flex;gap:10px;align-items:stretch;height:130px}

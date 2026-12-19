@@ -62,7 +62,7 @@ for (const w of [1440, 390, 320]) for (const modus of ['lys', 'mork']) {
     await t('[data-k=meld]').click(); await t('[data-k=avvik-1]').click(); await t('[data-gjor=bil]').click(); await til('.p-tilpass');
     await bilde('16-avvik-bil', 'Avvik meldt fra telefonen står på kontoret. Telefonen i bil-modus.');
     await t('.bil-knapp.ut').click(); await s.locator('[data-del=oversikt]').check({ force: true }); await til('.p-tilpass'); await bilde('17-oversikt', 'Oversikt: tall regnet ut fra kalenderen');
-    await s.locator('[data-del=post]').check({ force: true }); await s.locator('[data-del=ai]').check({ force: true }); await til('.p-tilpass'); await bilde('18-kan-bygges', 'Deler som ikke finnes ennå, merket «Kan bygges»');
+    await s.locator('[data-del=post]').check({ force: true }); await til('.p-tilpass'); await bilde('18-tillegg', 'Tillegg som slås på ved behov, merket «Tillegg»');
     await s.locator('#tf-ord').click(); await s.locator('input[name=tema][value=' + (modus === 'lys' ? 'mork' : 'lys') + ']').check({ force: true }); await s.locator('input[name=kord][value=oppdragsgiver]').check({ force: true }); await pc('[data-pc=kal]').click(); await til('.p-tilpass');
     await bilde('19-utseende-ord', 'Utseende og ord: verktøyet i motsatt utseende av siden, og «oppdragsgiver» i stedet for «kunde»');
   } else {

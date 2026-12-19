@@ -41,7 +41,6 @@ const IKONER = `<svg width="0" height="0" class="p-ikoner" aria-hidden="true"><d
 <symbol id="p-varsel" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19zM12 10v5M12 17.5v.5"/></symbol>
 <symbol id="p-oversikt" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></symbol>
 <symbol id="p-post" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></symbol>
-<symbol id="p-ai" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16v4M17 18h4"/></symbol>
 <symbol id="p-klokke" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
 <symbol id="p-kamera" viewBox="0 0 24 24"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></symbol>
 <symbol id="p-penn" viewBox="0 0 24 24"><path d="m4 20 1-4L16.5 4.5l3 3L8 19zM14 7l3 3"/></symbol>
@@ -95,7 +94,7 @@ const startvalg = (r, valg) => `<select data-start="${r}" aria-label="Startside 
 const tilpass = () => `<div class="p-tilpass" id="tilpass">
 <div class="tp-topp"><p class="etikett" id="tp-navn">Tilpass</p><div class="tp-faner" role="group" aria-labelledby="tp-navn">${fane('deler', 'Deler')}${fane('ord', 'Utseende og ord')}${fane('skjema', 'Skjema')}${fane('roller', 'Roller')}</div></div>
 ${flate('deler', `${delerFelt()}
-<fieldset class="deler p-kb"><legend class="etikett">Kan bygges</legend><div>${P.BYGGES.map(bryter('data-del')).join('')}</div><p class="p-liten">Finnes ikke ennå. Vi bygger det hvis dere trenger det.</p></fieldset>`)}
+<fieldset class="deler p-kb"><legend class="etikett">Tillegg</legend><div>${P.BYGGES.map(bryter('data-del')).join('')}</div><p class="p-liten">Finnes, men er ikke med i grunnpakken. Slås på når dere trenger det.</p></fieldset>`)}
 ${flate('ord', `<div class="p-felt p-init"><label for="p-init" class="etikett">Bokstaver i logoen</label><input id="p-init" type="text" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DF"></div>
 <fieldset class="p-valg"><legend class="etikett">Verktøyet er</legend><div>${P.TEMA.map(([id, n]) => radio('tema', id, n, id === 'auto')).join('')}</div></fieldset>
 <fieldset class="p-valg p-ord"><legend class="etikett">Hva kaller dere arbeidet?</legend><div>${Object.entries(P.ORD).map(([id, o]) => radio('ord', id, o[0], id === std.ord)).join('')}</div></fieldset>

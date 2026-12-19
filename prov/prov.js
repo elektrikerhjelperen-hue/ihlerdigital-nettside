@@ -43,11 +43,11 @@
   const ORD = { jobb: ['Jobb', 'jobben', 'jobber', 'Ny jobb', 'en jobb'], oppdrag: ['Oppdrag', 'oppdraget', 'oppdrag', 'Nytt oppdrag', 'et oppdrag'], prosjekt: ['Prosjekt', 'prosjektet', 'prosjekter', 'Nytt prosjekt', 'et prosjekt'], serviceordre: ['Serviceordre', 'serviceordren', 'serviceordrer', 'Ny serviceordre', 'en serviceordre'] };
   const KORD = { kunde: ['Kunde', 'kunden', 'Kunder'], oppdragsgiver: ['Oppdragsgiver', 'oppdragsgiveren', 'Oppdragsgivere'], byggherre: ['Byggherre', 'byggherren', 'Byggherrer'] };
   const TEMA = [['auto', 'Som enheten'], ['lys', 'Lyst'], ['mork', 'Mørkt']];
-  // Deler som finnes i dag (kan slås av og på) og deler som kan bygges (finnes ikke ennå, merkes tydelig). Se MODULKATALOG.md.
+  // Deler som finnes i dag (kan slås av og på) og tillegg (finnes, men er av til firmaet ber om dem, merkes «Tillegg»). Se MODULKATALOG.md.
   const FAST = ['Kalender', 'Min dag', 'Kunder', 'Roller'];
   const DELER = [['tavle', 'Tavle', 1], ['tilbud', 'Tilbud med tale', 1], ['skjema', 'Skjema med godkjenning', 1], ['bilder', 'Bilder og PDF', 1], ['vare', 'Materialliste', 1], ['regn', 'Tripletex', 0], ['bil', 'Bil-modus', 0], ['avvik', 'Avvik', 0], ['oversikt', 'Oversikt', 0]];
-  // Tillegg (jobb 2128): finnes i verktøyet, men er av til firmaet ber om dem (MODULKATALOG.md 27 og 28). Delen med AI-forslag er tatt ut:
-  // AI i verktøyet virker ikke slik prøveutgaven viste det.
+  // Tillegg (jobb 2128): finnes i verktøyet, men er av til firmaet ber om dem (MODULKATALOG.md 27 og 28). 
+  // Bare det som finnes i verktøyet skal stå her.
   const BYGGES = [['post', 'Henvendelser', 'Kontaktskjema på nettsiden deres. Det kunden skriver, havner her og kan bli kunde og befaring.', 'post'], ['minn', 'Påminnelser', 'Service og oppfølging som snart forfaller, samlet i en liste. Bare i verktøyet, ingen SMS eller e-post.', 'klokke']];
   // Feltene i skjemaet. Sjekkpunktene er alltid med, resten velger besøkeren.
   const FELT = [['maal', 'Måleverdi', 0], ['timer', 'Timer brukt', 0], ['bilde', 'Bilde påkrevd', 1], ['merk', 'Merknad', 0], ['sign', 'Kundens signatur', 1]];
@@ -670,7 +670,7 @@ ${vis === 'bil' ? '' : `<nav class="t-meny" aria-label="Meny på telefonen">${me
       case 'meldavvik': return meldAvvik(+ds.id, r);
       case 'lukk': { const a = S.avvik.find((x) => x.id === ds.id); a.lukket = true; tegn(); return si('Avviket er lukket med tiltak. Den som meldte det, ser det på telefonen.'); }
       case 'bil': S.bil = !S.bil; if (S.bil) S.tlf = 'dag'; tegn(); return si(S.bil ? 'Bil-modus: store knapper for neste jobb, kart, telefon og tale.' : 'Bil-modus er avsluttet.');
-      case 'bygg': { const [id, i] = ds.id.split(','); S.gjort[id][+i] = 1; if (id === 'post') return nyJobb(10, POST[+i][0], 'Befaringen er laget fra henvendelsen.'); if (id === 'minn') return nyJobb(7, MINN[+i][0], 'Laget fra påminnelsen.'); tegn(); return si('Utkastet er sett over. Ingenting sendes før en person har sagt ja.'); }
+      case 'bygg': { const [id, i] = ds.id.split(','); S.gjort[id][+i] = 1; if (id === 'post') return nyJobb(10, POST[+i][0], 'Befaringen er laget fra henvendelsen.'); if (id === 'minn') return nyJobb(7, MINN[+i][0], 'Laget fra påminnelsen.'); tegn(); }
     }
   });
   scene.addEventListener('change', (h) => {
