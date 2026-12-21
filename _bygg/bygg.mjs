@@ -184,7 +184,7 @@ ${underlenker(ap)}
 ` + FOT(`ID-${ap.kurs.slice(1)}00`);
 }
 
-function personvernside({ slug, navn, nr }) {
+function personvernside({ slug, navn, nr, ekstra }) {
   const fil = `${slug}/personvern/index.html`;
   const gml = les(fil);
   const { attr: raattAttr, kropp } = hentArtikkel(gml);
@@ -193,7 +193,7 @@ function personvernside({ slug, navn, nr }) {
   const beskr = gml.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? '';
   const dek = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"');
   const appLenke = finnes(`${slug}/index.html`) ? `<a href="/${slug}/">${navn}</a>` : navn;
-  return HODE({ tittel: dek(tittel), beskrivelse: dek(beskr), klasse: 'dok' }) + `<main id="innhold"><div class="ark"><div class="innrykk dok-hode">
+  return HODE({ tittel: dek(tittel), beskrivelse: dek(beskr), klasse: 'dok', ekstra }) + `<main id="innhold"><div class="ark"><div class="innrykk dok-hode">
 <p class="sti mono"><a href="/">Ihler Digital</a> / ${appLenke} / Personvern</p>
 </div>
 <article class="innrykk tekst"${attr}>
@@ -207,6 +207,21 @@ for (const ap of apper) {
   if (harPersonvern(ap.slug)) skriv(`${ap.slug}/personvern/index.html`, personvernside({ slug: ap.slug, navn: ap.navn, nr: `${ap.kurs.slice(1)}01` }));
 }
 for (const x of BARE_PERSONVERN) skriv(`${x.slug}/personvern/index.html`, personvernside(x));
+
+// ---- Føret (jobb 2373): støtte og personvern før appen er i App Store. Ingen lenke fra forsiden eller /apper/, og noindex.
+// Ved lansering: flytt Føret til data.mjs og ta bort dette. Teksten lages av foret-fra-utkast.py.
+if (finnes('_bygg/stotte/foret.html')) {
+  const ekstra = '<meta name="robots" content="noindex">';
+  skriv('foret/index.html', HODE({ tittel: 'Føret – støtte – Ihler Digital', beskrivelse: 'Støtte for Føret.', klasse: 'dok', ekstra }) + `<main id="innhold"><div class="ark"><div class="innrykk dok-hode">
+<p class="sti mono"><a href="/">Ihler Digital</a> / Føret</p>
+</div>
+<article class="innrykk tekst">
+${les('_bygg/stotte/foret.html').trim()}
+</article>
+</div></main>
+` + FOT('ID-900'));
+  skriv('foret/personvern/index.html', personvernside({ slug: 'foret', navn: 'Føret', nr: '901', ekstra }));
+}
 
 // ---- 404 ----------------------------------------------------------------------
 skriv('404.html', HODE({ tittel: 'Fant ikke siden – Ihler Digital', beskrivelse: 'Siden finnes ikke.', klasse: 'dok' }) + `<main id="innhold"><div class="ark"><section class="innrykk brudd">
