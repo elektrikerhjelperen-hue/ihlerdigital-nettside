@@ -382,7 +382,7 @@ export function ttpBedriftKort() {
     el('label', { klasse: 'ml-bryter', for: 'ttp-bryter' }, bryter, el('span', { tekst: 'Kunder og prosjekter til Tripletex' })),
     el('p', { klasse: 'liten', tekst: paa
       ? 'På: alle ser kundenes prosjekter fra Tripletex. Du og kontoret kan lage prosjekter og sende endret navn, adresse, telefon og e-post til Tripletex – bare når dere trykker.'
-      : kobl ? 'Av: alt som før. Ingenting sendes til Tripletex, og endringer her blir liggende.' : 'Koble bedriften til Tripletex i appen først (Bedriften → Tripletex).' }),
+      : kobl ? 'Av: alt som før. Ingenting sendes til Tripletex, og endringer her blir liggende.' : 'Koble bedriften til Tripletex først: i appen under Konto → Sikkerhetskopi og synk → Tripletex.' }),
     paa ? el('div', { klasse: 'ttp-leder' },
       el('span', { 'data-test': 'ttp-leder-valgt', tekst: leder ? `Standard prosjektleder: ${leder.navn}` : 'Standard prosjektleder er ikke valgt.' }),
       el('button', { type: 'button', klasse: 'knapp liten-knapp', 'data-test': 'ttp-velg-leder', tekst: leder ? 'Bytt' : 'Velg prosjektleder', onclick: () => velgLeder() })) : null);
