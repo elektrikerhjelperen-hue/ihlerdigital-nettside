@@ -38,11 +38,11 @@
 <h2>Det som lagres på telefonen</h2>
 <p>Lagrede turer (start, mål, valgt rute og siste svar), bilen og tilhengeren du har valgt, mål og forbruk du har lagt inn, og innstillinger. Dette blir værende på telefonen. Vi har ikke tilgang til det. Du sletter det ved å slette turene i appen eller slette appen.</p>
 <h2>Rutetjenesten vår</h2>
-<p>Når du sjekker en tur, sender appen start og mål (eller ruta som linje), avreisetid, og det du har valgt å ta med: kjøretøyets høyde, lengde og vekt, om bilen er elbil, og planlagte stopp. Tjenesten bruker dette til å lage svaret og glemmer det etterpå. Ruter, posisjoner og IP-adresser lagres ikke i tjenesten. For å hindre misbruk teller tjenesten antall spørringer per IP-adresse i noen minutter, bare i minnet og som en uleselig kode. Svaret på en rute kan ligge i minnet i inntil 5 minutter, slik at samme spørring ikke hentes på nytt. Tjenesten kjører hos Supabase i EU (Stockholm). Supabase kan, som driftsleverandør, føre korte tekniske logger om trafikken til tjenesten.</p>
+<p>Når du sjekker en tur, sender appen start og mål med navn (eller ruta som linje), avreisetid, og det du har valgt å ta med: kjøretøyets høyde, lengde og vekt, om du har henger, om bilen er elbil, og planlagte stopp. Tjenesten bruker dette til å lage svaret og glemmer det etterpå. Ruter, posisjoner og IP-adresser lagres ikke i tjenesten. For å hindre misbruk teller tjenesten antall spørringer per IP-adresse i noen minutter, bare i minnet og som en uleselig kode. Svaret på en rute kan ligge i minnet i inntil 5 minutter, slik at samme spørring ikke hentes på nytt. Tjenesten kjører hos Supabase i EU (Stockholm). Supabase kan, som driftsleverandør, føre korte tekniske logger om trafikken til tjenesten.</p>
 <h2>Hvem tjenesten henter data fra</h2>
 <p>Rutetjenesten henter data fra offentlige kilder. Det som sendes videre er avrundet og uten noe som peker på deg:</p>
 <ul>
-<li>Statens vegvesen: ruteforslag (start og mål avrundet til ca. 100 m), trafikkmeldinger, vegvær og kamera (for hele landet, ikke din rute).</li>
+<li>Statens vegvesen: ruteforslag (start, mål og noen punkter på vegen, avrundet til ca. 100 m, og kjøretøyets høyde, lengde og vekt hvis du har lagt det inn), trafikkmeldinger, vegvær og kamera (for hele landet, ikke din rute).</li>
 <li>Meteorologisk institutt: værvarsel for punkter langs ruta, avrundet til ca. 1 km.</li>
 <li>Kartverket: stedsnavn og høyder for punkter langs ruta, avrundet.</li>
 <li>Entur: avganger for ferjene på ruta.</li>
@@ -52,7 +52,7 @@
 <ul>
 <li>Apple: kart, stedssøk og ruteforslag går til Apple. Se Apples personvernerklæring.</li>
 <li>Statens vegvesen: kamerabilder hentes rett fra Vegvesenet når du ser på dem. De lagres ikke.</li>
-<li>Turfilm: når du lager en turfilm, henter telefonen kartbilder fra Apple, høyder fra Kartverket, tunneler fra Statens vegvesen og, for områder utenfor Norge, terrengdata fra Terrain Tiles hos Amazon Web Services. Det som sendes er kartområdet rundt turen. Filmen lages på telefonen og har ingen posisjon i fila. Du bestemmer selv om og med hvem du deler den.</li>
+<li>Turfilm: når du lager en turfilm, henter telefonen kartbilder fra Apple, høyder og stedsnavn fra Kartverket, tunneler fra Statens vegvesen og, for områder utenfor Norge, terrengdata fra Terrain Tiles hos Amazon Web Services. Det som sendes er kartområdet rundt turen. Filmen lages på telefonen og har ingen posisjon i fila. Du bestemmer selv om og med hvem du deler den.</li>
 </ul>
 <p>Disse ser IP-adressen din og området det hentes for, slik alle nettsteder gjør.</p>
 <h2>Posisjon</h2>

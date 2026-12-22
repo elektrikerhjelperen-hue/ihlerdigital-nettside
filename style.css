@@ -529,6 +529,8 @@ html:root .kjempe span{display:block}
 html:root .mellom{font:400 clamp(1.75rem,3.4vw,2.75rem)/1.12 var(--serif);letter-spacing:-.012em;margin-bottom:.4em}
 html:root .hvem h2{font:400 clamp(1.625rem,3vw,2.25rem)/1.15 var(--serif)}
 html:root .tekst h1{font:400 clamp(2.25rem,6vw,3.75rem)/1.06 var(--serif);letter-spacing:-.02em;margin-bottom:.4em}
+/* Dokumentsider: «Personvernerklæring» skal få plass på én linje, ikke deles midt i ordet (jobb 2426) */
+html:root .dok .tekst h1{font-size:clamp(1.75rem,8.6vw,3.25rem)}
 html:root .tekst h2{font:400 1.875rem/1.15 var(--serif);margin:1.4em 0 .4em}
 html:root .tekst h3{font:500 1.375rem/1.2 var(--serif);margin:1.2em 0 .3em}
 html:root .hva-liste{border-top:1px solid var(--strek)}
