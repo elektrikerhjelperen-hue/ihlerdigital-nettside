@@ -43,6 +43,7 @@ import {
   registrerKoType, lagreMedKo, iKo, tomKo, provKoIgjen, vedKoEndring, ikkeLagretMerke, koStoppet, ikkeLagret, registrerDialog, vaktDialog, merkSkrevet,
 } from './ui.js';
 import { erUtdatert } from './feilregler.js';
+import { tomListeTekst, FOR_LANG_MS } from './henting.js';
 import { lesAktiveringFraAdressen, aktiveringVenter, visAktivering, glemAktivering, settOppAktivering } from './ttaktiver.js';
 
 // ---------------------------------------------------------------- innlogging og økt
@@ -238,6 +239,7 @@ async function aapneBedriftNr(m, andre, nr) {
   oppdaterTilgangVisning();
   lastMeny();
   tegn();
+  setTimeout(() => { if (!lager.sistHentet) tegn(); }, FOR_LANG_MS + 200); // henter fortsatt: «Henter …» blir feilmeldingen
   await gjor(() => hentEndringer());
   await gjor(async () => { await hentTripletex(); tegn(); });
   // Jobb 1292: Materialliste til Tripletex (av/på og listene). Feil her stopper ingenting.
@@ -277,13 +279,12 @@ async function aapneBedriftNr(m, andre, nr) {
       // Jobb 1292: av/på og listene hvert 30. sekund (K1/K5: innen 1 min).
       if (runde % 2 === 0) { await hentMl().catch(() => {}); await hentAvvik().catch(() => {}); tegn(); }
       oppdatertTid();
-    } catch (e) { if (e.status !== 401) oppdatertTid(e); }
+    } catch (e) { if (e.status !== 401) { oppdatertTid(e); if (!lager.sistHentet) tegn(); } }
   }, HENT_HVERT_MS);
   oppdatertTid();
 }
 
 // B3: aldri «Ingen oppgaver» før hentingen har lykkes.
-const IKKE_HENTET = 'Fikk ikke hentet oppgavene ennå. Prøver igjen av seg selv – eller last siden på nytt (F5).';
 
 function oppdatertTid(feil) {
   const o = $('oppdatert');
@@ -598,14 +599,14 @@ function tegnInnhold() {
         el('button', { type: 'button', klasse: 'lenke', tekst: 'Merk som sett', onclick: () => gjor(kvitterFrigjort) })));
     }
     deler.push(...rader.map(oppgaveRad));
-    if (!rader.length) deler.push(el('div', { klasse: 'tom', tekst: lager.sistHentet ? 'Innboksen er tom.' : IKKE_HENTET }));
+    if (!rader.length) deler.push(el('div', { klasse: 'tom', tekst: tomListeTekst(lager, 'Innboksen er tom.') }));
   } else if (v.type === 'idag') {
     tittel = 'I dag'; under = datoLang(i);
     const forfalt = aapne.filter((o) => frist(o) && frist(o) < i);
     const iDag = aapne.filter((o) => sammeDag(frist(o), i));
     if (forfalt.length) deler.push(gruppe('Forfalt', { klasse: 'forfalt' }), ...forfalt.map(oppgaveRad));
     deler.push(gruppe('I dag', { slipp: (id) => flyttFrist(id, i), testid: 'dag-0' }), ...iDag.map(oppgaveRad));
-    if (!forfalt.length && !iDag.length) deler.push(el('div', { klasse: 'tom', tekst: lager.sistHentet ? 'Ingen oppgaver i dag.' : IKKE_HENTET }));
+    if (!forfalt.length && !iDag.length) deler.push(el('div', { klasse: 'tom', tekst: tomListeTekst(lager, 'Ingen oppgaver i dag.') }));
     if (lager.sistHentet) deler.push(komIGang());
   } else if (v.type === 'kommende') {
     tittel = 'Kommende'; under = 'i dag og neste 14 dager';

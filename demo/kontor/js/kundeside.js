@@ -110,7 +110,7 @@ export function kundeTillegg(k) {
       el('span', { klasse: `brikke ${kt ? 'ferdig' : 'aapen'}`, tekst: kt ? `Tripletex${kt.nr ? ` kundenr. ${kt.nr}` : ''}${kt.inaktiv ? ' (inaktiv)' : ''}` : 'Ikke koblet til Tripletex' }),
       kt ? null : el('span', { klasse: 'liten', tekst: kanKobleKunder() ? ' Koble kunden én gang, så kan dokumentene sendes herfra.' : ' Installatøren kobler kunden med «Koble til Tripletex», så kan dokumentene sendes herfra.' })));
   } else if (tt.finnes && lager.erInstallator) {
-    deler.push(el('p', { klasse: 'liten', tekst: 'Tripletex er ikke koblet. Installatøren kobler bedriften i appen (Bedriften → Tripletex).' }));
+    deler.push(el('p', { klasse: 'liten', tekst: 'Tripletex er ikke koblet. Installatøren kobler bedriften i appen under Konto → Sikkerhetskopi og synk → Tripletex.' }));
   }
   const knapper = el('div', { klasse: 'knapper' });
   const koble = kobleKnapp(k);

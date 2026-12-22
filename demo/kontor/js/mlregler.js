@@ -279,7 +279,7 @@ export const VARE_TEKST = {
   ikke_lov: 'Bare installatør og kontor kan lage varer i Tripletex',
   ikke_paa: 'Materialliste til Tripletex er slått av i bedriften',
   ikke_koblet: 'Bedriften er ikke koblet til Tripletex',
-  koblingen_avvist: 'Tripletex-koblingen må fornyes (koble til på nytt under Bedriften)',
+  koblingen_avvist: 'Tripletex-koblingen må fornyes (koble til på nytt i appen under Konto → Sikkerhetskopi og synk → Tripletex)',
   ugyldig: 'Noe i forespørselen er ugyldig',
   ukjent_liste: 'Fant ikke lista',
   ukjent_linje: 'Fant ikke linja i lista',

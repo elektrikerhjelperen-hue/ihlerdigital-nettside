@@ -47,6 +47,8 @@ export const lager = {
   medlemmer: [], // [{ medlem_id, navn, rolle, aktiv, er_meg }]
   markor: {},
   sistHentet: null,
+  hentFeilet: false, // siste henting feilet (før første lykkes: feilmelding i tomme lister)
+  hentStart: null, // når første henting startet (ms)
   harHentet: false,
 };
 
@@ -56,7 +58,7 @@ function varsle() { for (const fn of lyttere) { try { fn(); } catch (e) { consol
 
 export function tom() {
   lager.bedrift = null; lager.tilgang = null; lager.kanEndre = false; lager.kanSlette = false; lager.erInstallator = false;
-  lager.kunder.clear(); lager.oppgaver.clear(); lager.tildeling.clear(); lager.medlemmer = []; lager.markor = {}; lager.harHentet = false;
+  lager.kunder.clear(); lager.oppgaver.clear(); lager.tildeling.clear(); lager.medlemmer = []; lager.markor = {}; lager.harHentet = false; lager.sistHentet = null; lager.hentFeilet = false; lager.hentStart = null;
   lager.bilder.clear(); lager.mapper.clear(); lager.maler.clear(); lager.utfyllinger.clear(); lager.svar.clear(); lager.navn.clear(); lager.epostNavn.clear(); lager.nivaa = {};
 }
 
@@ -207,7 +209,9 @@ export function hentEndringer({ medlemmer = false } = {}) {
   if (henter) return henter;
   henter = (async () => {
     const forste = !lager.harHentet;
+    if (forste && !lager.hentStart) lager.hentStart = Date.now();
     let endret = false;
+    try {
     if (forste || medlemmer) endret = (await hentMedlemmer()) || endret;
     endret = (await hentTabell('kunde', forste)) || endret;
     endret = (await hentTabell('oppgave', forste)) || endret;
@@ -222,9 +226,11 @@ export function hentEndringer({ medlemmer = false } = {}) {
     }
     lager.sistHentet = new Date();
     lager.harHentet = true;
+    lager.hentFeilet = false;
     if (endret || forste) varsle();
     if (pushVenterNaa()) sendPush({ nyttForsok: true }); // B3: varselet som ikke gikk sist, prøves én gang til
     return endret;
+    } catch (e) { lager.hentFeilet = true; throw e; }
   })().finally(() => { henter = null; });
   return henter;
 }
