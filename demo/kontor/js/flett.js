@@ -77,23 +77,46 @@ export const SAMTIDIG_MERKE = '— Lagret samtidig av en annen';
 
 const tekst = (v) => (v == null ? '' : String(v));
 
-/** Samme tekst (uten mellomrom i endene), eller den ene inneholder hele den andre og den er lang nok til at det ikke er tilfeldig. */
+/** Ordet er slutt ved `i`: mellomrom, slutten, eller skilletegn og så mellomrom/slutten («12» er ikke slutt i «12.5»). */
+const ordSlutt = (x, i) => /^[.,;:!?]*(\s|$)/.test(x.slice(i));
+
+/** `a` har hele `b`: lik, begynner med den (hele ord), eller har den som egne linjer (15 tegn eller mer, så det ikke er tilfeldig). */
 function rommer(a, b) {
   const x = a.trim(); const y = b.trim();
-  return x === y || (y.length >= 15 && x.includes(y));
+  if (x === y || (x.startsWith(y) && ordSlutt(x, y.length))) return true;
+  if (y.length < 15) return false;
+  for (let i = x.indexOf(y); i >= 0; i = x.indexOf(y, i + 1)) {
+    const til = i + y.length;
+    if ((i === 0 || /[\r\n]/.test(x[i - 1])) && (til === x.length || /[\r\n]/.test(x[til]))) return true;
+  }
+  return false;
+}
+
+/** Det som er skrevet til etter `grunn`. null = begynner ikke med `grunn`, eller fortsetter midt i et ord eller tall. */
+function tillegg(a, grunn) {
+  if (!a.startsWith(grunn) || !(/\s$/.test(grunn) || ordSlutt(a, grunn.length))) return null;
+  return a.slice(grunn.length);
 }
 
 /**
  * Begge tekstene i ett felt: vår først, så den andres (med merke). Samme innhold tas ikke med to ganger.
  * Treveis: begynner begge med teksten slik den var (`grunn`), legges bare det den andre skrev til, ikke det felles.
  * Er vår tom (slettet her) og den andres ikke, står den andres (sletting taper heller enn tekst).
+ * Jobb 2470: bare hele ord og linjer regnes som samme innhold – «Kode 123» er ikke med i «Kode 1234», og «Kode 1267»
+ * kuttes ikke til «67». Samme regel som appene (FeltFletting på Android og iPhone).
  */
 export function slaaSammenTekst(var_, der, merke, grunn = '') {
   const a = tekst(var_); const b = tekst(der); const g = tekst(grunn);
-  if (!b.trim() || rommer(a, b) || a.startsWith(b)) return a;
-  if (!a.trim() || rommer(b, a) || b.startsWith(a)) return b;
-  const ny = g.trim() && a.startsWith(g) && b.startsWith(g) ? b.slice(g.length).trim() : b;
-  if (!ny || rommer(a, ny)) return a;
+  if (!b.trim() || rommer(a, b)) return a;
+  if (!a.trim() || rommer(b, a)) return b;
+  let ny = b;
+  const vaart = g.trim() ? tillegg(a, g) : null;
+  const deres = g.trim() ? tillegg(b, g) : null;
+  if (vaart !== null && deres !== null && (!deres || /^\s/.test(deres) || /\s$/.test(g))) {
+    ny = deres.trim();
+    // Bare det vi selv skrev til, teller: «2 stk» til slutt hos den andre er ikke med fordi notatet begynner slik.
+    if (!ny || rommer(vaart, ny)) return a;
+  }
   return `${a}\n\n${merke}:\n${ny}`;
 }
 

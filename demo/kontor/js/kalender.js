@@ -7,7 +7,7 @@ import {
   lager, synlig, erFerdig, frist, tildeltTil, montor, endreOppgave, tildel, nyOppgave,
 } from './data.js';
 import { dagStart } from './flett.js';
-import { $, el, DAG, DAG_LANG, MND, MND_LANG, idag, pluss, sammeDag, isoDag, fraIsoDag, vis, gjor, datoKort, registrerDialog } from './ui.js';
+import { $, el, DAG, DAG_LANG, MND, MND_LANG, idag, pluss, sammeDag, isoDag, fraIsoDag, vis, gjor, datoKort, registrerDialog, naarFerdigSkrevet, gyldigDato } from './ui.js';
 import { tidFor, tidTekst, klokkeslett, tidFraSkjema, rund, flyttetTid, ukeStart, ukenummer, spor, timeSpenn, STANDARD_LENGDE } from './kalendertid.js';
 
 const TIME_PX = 56; // høyde per time i dagsvisningen
@@ -61,11 +61,22 @@ export function kalenderVisning() {
     el('button', { type: 'button', klasse: 'knapp', 'aria-label': modus === 'dag' ? 'Forrige dag' : 'Forrige uke', 'data-test': 'kal-forrige', tekst: '‹', onclick: () => bytt(-1) }),
     el('button', { type: 'button', klasse: 'knapp', 'data-test': 'kal-idag', tekst: 'I dag', onclick: () => { dato = idag(); rull = null; ctx.tegn(); } }),
     el('button', { type: 'button', klasse: 'knapp', 'aria-label': modus === 'dag' ? 'Neste dag' : 'Neste uke', 'data-test': 'kal-neste', tekst: '›', onclick: () => bytt(1) }),
-    el('input', { type: 'date', klasse: 'kal-dato', 'aria-label': 'Gå til dato', value: isoDag(dato), onchange: (e) => { const d = fraIsoDag(e.target.value); if (d) { dato = d; rull = null; ctx.tegn(); } } }),
+    gaaTilDato(),
     kan ? el('button', { type: 'button', klasse: 'hoved', 'data-test': 'kal-ny-knapp', tekst: '+ Ny jobb', onclick: () => nyJobbDialog({ dag: dagStart(dato), rad: undefined }) }) : null,
     el('span', { klasse: 'fyll' }),
     el('span', { klasse: 'liten', tekst: kan ? 'Dra jobbene for å flytte. Trykk i en tom rute for ny jobb.' : 'Bare lesing.' }));
   return [verktoy, utenDag(), modus === 'dag' ? dagVisning() : ukeVisning()];
+}
+
+// K2: kalenderen bytter først når datoen er ferdig skrevet (ellers tegnes siden på nytt etter to siffer).
+function gaaTilDato() {
+  const felt = el('input', { type: 'date', klasse: 'kal-dato', 'aria-label': 'Gå til dato', value: isoDag(dato) });
+  return naarFerdigSkrevet(felt, () => {
+    if (!gyldigDato(felt.value) || felt.value === isoDag(dato)) return;
+    dato = fraIsoDag(felt.value); rull = null;
+    felt.blur(); // står markøren her, tegnes ikke hovedfeltet
+    ctx.tegnSnart();
+  });
 }
 
 // ---------------------------------------------------------------- jobb uten dag (kan dras inn)

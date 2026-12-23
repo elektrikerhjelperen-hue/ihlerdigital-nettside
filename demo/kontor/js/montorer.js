@@ -34,7 +34,7 @@ export function invitasjonTekst({ bedrift, rolle, kode, kortKode, utloper }, naa
   const dager = dagerIgjen(utloper, naa);
   return `Bli med i ${bedrift} i Elektrikerhjelpen som ${rolleNavn(rolle).toLocaleLowerCase('nb')}.\n\n`
     + `Trykk på lenka på telefonen (iPhone eller Android) der appen er installert:\n${nettLenke(kode, kortKode)}\n\n`
-    + `Eller åpne appen › Konto og info › Sikkerhetskopi og synk › «Jeg har en invitasjon», og skriv koden ${visKortKode(kortKode)}.\n\n`
+    + `Eller åpne appen › Konto › Logg inn for bedrift › «Jeg har en invitasjon», og skriv koden ${visKortKode(kortKode)}.\n\n`
     + `Koden virker én gang og i ${dager} dager, og bare når du logger inn med denne e-posten.`;
 }
 

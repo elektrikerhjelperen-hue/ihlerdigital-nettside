@@ -663,7 +663,12 @@ dialog.stor .tt-liste { max-height: 70vh; }
   .topp .fyll { display: none; }
   .toppsok { min-width: 0; }
   .side, .innhold, .panel { min-width: 0; }
+  /* K5 (jobb 2436): menyen lå over innholdet (2000 px på telefon). Nå lukket til «Meny» trykkes. */
+  .ramme:not(.meny-apen):not(.meny-redigeres) .side { display: none; }
 }
+.meny-knapp { display: none; min-height: 44px; padding: 0 16px; border: 1px solid #52525b; border-radius: 9px; background: #27272a; color: #fafafa; }
+@media (max-width: 900px) { .meny-knapp { display: inline-block; } }
+.brikke.helligdag { background: var(--notat-bg, #fef9c3); color: var(--notat-tekst, #854d0e); font-weight: 700; }
 
 /* Totrinnsinnlogging (jobb 1732): kortet under Montører og kodespørsmålet ved innlogging */
 .totrinn-kort p { max-width: 640px; }
@@ -683,3 +688,10 @@ dialog.stor .tt-liste { max-height: 70vh; }
 .kom-i-gang li { margin: 4px 0; font-size: 15px; }
 .kom-i-gang .lenke { font-size: 15px; }
 .kom-i-gang li[data-gjort] .lenke { color: var(--gra); }
+
+/* Jobb 2513: på telefon står frist og montør under tittelen, så tittel og adresse får hele bredden. */
+@media (max-width: 600px) {
+  .rad[data-oppgave] { flex-wrap: wrap; }
+  .rad[data-oppgave] .midt { flex-basis: 0; }
+  .rad[data-oppgave] .hoyre { flex-basis: 100%; max-width: 100%; justify-content: flex-start; padding-left: 34px; }
+}

@@ -141,3 +141,10 @@ export function kandidater(medlemmer) {
 
 /** Hjelpeteksten under valget (FORMAT §1). */
 export const ANSVARLIG_HJELP = 'Ingen valgt: alle installatører får varselet.';
+
+/**
+ * Jobb 2370 (likt i appene): avvik kan ikke slås på i ekte drift før det juridiske er klart. Testbasen: som før. Den ekte serveren:
+ * alt er av og bryteren vises ikke, til serveren svarer `kan_slas_paa: true` (feltet finnes ikke ennå).
+ */
+export const medSperre = (o, testbase) => (testbase === true || o?.kan_slas_paa === true ? o
+  : { paa: false, kan_registrere: false, ser_alle: false, er_sjef: false, faglig_ansvarlige: [] });

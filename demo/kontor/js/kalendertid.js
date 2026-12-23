@@ -107,3 +107,18 @@ export function tidFraSkjema(fraS, tilS) {
   if (til != null && til <= fra) return { feil: 'Slutt må være etter start.' };
   return { tidFra: fra, tidTil: til };
 }
+
+/** Navnet på den norske helligdagen (røde dager), ellers null. Påsken regnes med den gregorianske regelen. */
+export function helligdagNavn(d) {
+  const aar = d.getFullYear();
+  const fast = { '1.1': '1. nyttårsdag', '1.5': '1. mai', '17.5': '17. mai', '25.12': '1. juledag', '26.12': '2. juledag' }[`${d.getDate()}.${d.getMonth() + 1}`];
+  if (fast) return fast;
+  const a = aar % 19; const b = Math.floor(aar / 100); const c = aar % 100;
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mnd = Math.floor((h + l - 7 * m + 114) / 31); const dag = ((h + l - 7 * m + 114) % 31) + 1;
+  // Hele døgn fra 1. påskedag (Date.UTC, så sommertid ikke flytter tellingen).
+  const n = Math.round((Date.UTC(aar, d.getMonth(), d.getDate()) - Date.UTC(aar, mnd - 1, dag)) / 864e5);
+  return { '-3': 'skjærtorsdag', '-2': 'langfredag', 0: '1. påskedag', 1: '2. påskedag', 39: 'Kristi himmelfartsdag', 49: '1. pinsedag', 50: '2. pinsedag' }[n] ?? null;
+}

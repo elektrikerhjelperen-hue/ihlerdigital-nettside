@@ -44,7 +44,29 @@ export function datoKort(d) {
 export const datoLang = (d) => `${DAG_LANG[d.getDay()]} ${d.getDate()}. ${MND_LANG[d.getMonth()]}`;
 export function tidKort(d) {
   if (!d) return '';
-  return sammeDag(d, new Date()) ? klokke(d) : `${d.getDate()}.${d.getMonth() + 1}. ${klokke(d)}`;
+  if (sammeDag(d, new Date())) return klokke(d);
+  // K4: året med når det ikke er i år (ellers ser fjorårets bilder og jobber ut som årets).
+  const aar = d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear();
+  return `${d.getDate()}.${d.getMonth() + 1}.${aar} ${klokke(d)}`;
+}
+/** Ferdig skrevet årstall (2000–2099). Mens man taster står det 0002, 0020 og 0202 i feltet. */
+export const gyldigDato = (s) => /^20\d\d-\d\d-\d\d$/.test(s);
+
+/**
+ * Dato- og klokkeslettfelt: nettleseren melder `change` for hvert siffer, med halvferdige verdier. Alle slike felt som
+ * lagrer eller bytter side, går gjennom denne (test/hverdagsfeil.test.mjs): `ferdig` kalles ved Enter eller når man går
+ * ut av feltet. Valg i datovelgeren (ingen taster) virker straks.
+ */
+export function naarFerdigSkrevet(felt, ferdig) {
+  let tastet = false;
+  const fullfor = () => { if (tastet) { tastet = false; ferdig(); } };
+  felt.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') fullfor();
+    else if (/^(\d|ArrowUp|ArrowDown|Backspace|Delete)$/.test(e.key)) tastet = true;
+  });
+  felt.addEventListener('change', () => { if (!tastet) ferdig(); });
+  felt.addEventListener('blur', fullfor);
+  return felt;
 }
 export const isoDag = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 export const fraIsoDag = (s) => { if (!s) return null; const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d); };

@@ -375,14 +375,15 @@ export function ttpBedriftKort() {
   if (ttp.finnes !== true || !erSjef()) return null;
   const paa = ttpPaa();
   const kobl = tripletexKoblet();
-  const bryter = el('input', { type: 'checkbox', id: 'ttp-bryter', role: 'switch', 'data-test': 'ttp-bryter', checked: paa, disabled: ttp.bytter || (!paa && !kobl), onchange: (e) => { const p2 = e.target.checked; e.target.blur(); settPaa(p2); } });
+  if (!paa && !kobl) return null; // jobb 2370: som i appene – uten Tripletex-kobling ser bedriften det samme som før
+  const bryter = el('input', { type: 'checkbox', id: 'ttp-bryter', role: 'switch', 'data-test': 'ttp-bryter', checked: paa, disabled: ttp.bytter, onchange: (e) => { const p2 = e.target.checked; e.target.blur(); settPaa(p2); } });
   const leder = ttp.oppsett?.prosjektleder;
   return el('section', { klasse: 'kort ttp-bedrift', 'data-test': 'ttp-bedrift' },
     el('h2', { tekst: 'Kunder og prosjekter til Tripletex' }),
     el('label', { klasse: 'ml-bryter', for: 'ttp-bryter' }, bryter, el('span', { tekst: 'Kunder og prosjekter til Tripletex' })),
     el('p', { klasse: 'liten', tekst: paa
       ? 'På: alle ser kundenes prosjekter fra Tripletex. Du og kontoret kan lage prosjekter og sende endret navn, adresse, telefon og e-post til Tripletex – bare når dere trykker.'
-      : kobl ? 'Av: alt som før. Ingenting sendes til Tripletex, og endringer her blir liggende.' : 'Koble bedriften til Tripletex først: i appen under Konto → Sikkerhetskopi og synk → Tripletex.' }),
+      : 'Av: alt som før. Ingenting sendes til Tripletex, og endringer her blir liggende.' }),
     paa ? el('div', { klasse: 'ttp-leder' },
       el('span', { 'data-test': 'ttp-leder-valgt', tekst: leder ? `Standard prosjektleder: ${leder.navn}` : 'Standard prosjektleder er ikke valgt.' }),
       el('button', { type: 'button', klasse: 'knapp liten-knapp', 'data-test': 'ttp-velg-leder', tekst: leder ? 'Bytt' : 'Velg prosjektleder', onclick: () => velgLeder() })) : null);

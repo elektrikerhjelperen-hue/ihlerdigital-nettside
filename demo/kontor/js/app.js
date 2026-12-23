@@ -33,15 +33,14 @@ import { dokumenterVisning, antallDokumenter, kundeDokumenter } from './dokument
 import { dagStart, fraSekunder } from './flett.js';
 import { settOppKalender, kalenderVisning, kalenderTittel, tomKalender } from './kalender.js';
 import { sorterKolonne, plassVedFlytting, harPlass } from './rekkefolge.js';
-import { tidFor, tidTekst, klokkeslett, tidFraSkjema } from './kalendertid.js';
+import { tidFor, tidTekst, klokkeslett, tidFraSkjema, helligdagNavn } from './kalendertid.js';
 import { settOppMontorer, montorerVisning, montorerTittel, tomMontorer, hentMontorer, antallMed, antallInviterte, kanEndreFolk } from './montorer.js';
 import { INGEN_BEDRIFT_TEKST, forsteSteg, visHurtigPaa } from './komigang.js';
 import { settOppTotrinn, tomTotrinn, hentTotrinn, totrinnKort, totrinnPaa, faktorSomMaaBekreftes, visKodeSporsmal, skjulKodeSporsmal } from './totrinn.js';
 import {
   $, el, DAG, DAG_LANG, MND, MND_LANG, idag, pluss, sammeDag, p2, klokke, datoKort, datoLang, tidKort, isoDag, fraIsoDag,
   vis, visUtdatert, feiltekst, gjor, bekreft, registrerUlagret, samleUlagret, harUlagretTekst, lagreAltUlagret, gjenopprettUlagret,
-  registrerKoType, lagreMedKo, iKo, tomKo, provKoIgjen, vedKoEndring, ikkeLagretMerke, koStoppet, ikkeLagret, registrerDialog, vaktDialog, merkSkrevet,
-} from './ui.js';
+  registrerKoType, lagreMedKo, iKo, tomKo, provKoIgjen, vedKoEndring, ikkeLagretMerke, koStoppet, ikkeLagret, registrerDialog, vaktDialog, merkSkrevet, naarFerdigSkrevet, gyldigDato } from './ui.js';
 import { erUtdatert } from './feilregler.js';
 import { tomListeTekst, FOR_LANG_MS } from './henting.js';
 import { lesAktiveringFraAdressen, aktiveringVenter, visAktivering, glemAktivering, settOppAktivering } from './ttaktiver.js';
@@ -366,6 +365,7 @@ function gaaTil(v) {
   const nyKunde = v.type === 'kunde' && !(visning.type === 'kunde' && visning.id === v.id);
   visning = v;
   lukkPanel();
+  visMeny(false); // K5: på telefon lukkes menyen når noe er valgt
   $('melding').hidden = true; // en melding fra forrige side skal ikke stå igjen
   if (v.type !== 'sok') { sokTekst = ''; $('sok').value = ''; }
   tegn();
@@ -398,6 +398,8 @@ document.addEventListener('pointerdown', () => { pekerNede = true; }, true);
 const tegnHvisVenter = () => setTimeout(() => { if (ventTegn && !pekerNede && !drarNaa && !skriverIHoved()) { ventTegn = false; tegnInnhold(); } }, 0);
 for (const h of ['pointerup', 'pointercancel', 'dragend', 'drop']) document.addEventListener(h, () => { pekerNede = false; setTimeout(tegnHvisVenter, 50); }, true);
 document.addEventListener('focusout', () => { if (ventTegn) tegnHvisVenter(); });
+// Hovedfeltet tegnes når knappen er sluppet (brukes når et felt fullføres ved at man trykker et annet sted).
+function tegnSnart() { ventTegn = true; tegnHvisVenter(); }
 
 // Et felt som ikke er rørt (verdien er den samme som da det ble tegnet) kan tegnes på nytt uten tap: fokus og markør settes tilbake.
 // Ellers ble «Sender …» stående når svaret kom mens markøren sto i et tomt felt (jobb 1495).
@@ -568,7 +570,14 @@ function tegnSide() {
   $('nav-deler').replaceChildren(...menyOppsett.deler.filter((id) => !menyOppsett.skjult.includes(id)).map((id) => delSeksjon(id, v, t)));
 }
 
+/** K5: på smal skjerm er sidemenyen lukket til «Meny» trykkes (på bred skjerm står den alltid, stil.css). */
+function visMeny(aapen) {
+  $('hoved').classList.toggle('meny-apen', aapen);
+  $('meny-knapp').setAttribute('aria-expanded', String(aapen));
+}
+
 function oppsettMeny() {
+  $('meny-knapp').addEventListener('click', () => { visMeny(!$('hoved').classList.contains('meny-apen')); window.scrollTo(0, 0); });
   $('meny-tilpass').addEventListener('click', () => { menyRediger = true; tegnSide(); });
   $('meny-ferdig').addEventListener('click', () => { menyRediger = false; tegnSide(); vis('Menyen er lagret for deg.', { ms: 3000 }); });
 }
@@ -692,7 +701,7 @@ function tegnInnhold() {
     deler.push(...kunder.map((k) => el('div', { klasse: 'rad', 'data-test': 'sok-kunde', onclick: () => gaaTil({ type: 'kunde', id: k.id }) },
       ikon('kunde'),
       el('div', { klasse: 'midt' }, el('div', { klasse: 'tekst', tekst: k.navn }), el('div', { klasse: 'under', tekst: k.adresse || '' })),
-      el('div', { klasse: 'hoyre' }, el('span', { klasse: 'brikke', tekst: `${antallAapne(k.id)} åpne` })))));
+      el('div', { klasse: 'hoyre' }, el('span', { klasse: 'brikke', tekst: `${antallAapne(k.id)} ${antallAapne(k.id) === 1 ? 'åpen' : 'åpne'}` })))));
     deler.push(gruppe(`Oppgaver (${oppg.length})`), ...oppg.map(oppgaveRad));
   } else if (v.type === 'slettet') {
     tittel = 'Slettet'; under = `kan angres i ${ANGRE_DAGER} dager`;
@@ -1073,6 +1082,7 @@ function aapnePanel(id) {
     les ? null : el('div', { klasse: 'knapper' }, el('button', { type: 'submit', klasse: 'knapp liten-knapp', tekst: 'Lagre', title: 'Endringer lagres også av seg selv når du går ut av feltet' })));
   // Lagres av seg selv når et felt er endret (tekstfelt: når du går ut av feltet).
   skjema.addEventListener('change', async (e) => {
+    if (e.target.type === 'date' || e.target.type === 'time') return; // K1: lagres når feltet er ferdig skrevet (under)
     if (e.target.id === 'p-liste' && e.target.value === '__ny') {
       const n = await nyListeNavn();
       if (!n) { e.target.value = listeFor(lager.oppgaver.get(id)); return; }
@@ -1081,6 +1091,7 @@ function aapnePanel(id) {
     }
     lagrePanel(id);
   });
+  for (const felt of skjema.querySelectorAll('input[type=date], input[type=time]')) naarFerdigSkrevet(felt, () => lagrePanel(id));
   // M4 (jobb 1517): det som ikke ble lagret (står i køen), vises igjen.
   const venterSjekk = iKo('sjekk', id);
   sjekk = venterSjekk ? venterSjekk.lokal.map((x) => ({ ...x })) : lesSjekkliste(o);
@@ -1111,8 +1122,12 @@ function aapnePanel(id) {
   tegnSjekk(id);
   panelVed = panelVerdier();
   visPanelKo();
+  const nyttPanel = p.hidden || p.dataset.oppgaveId !== id;
+  p.dataset.oppgaveId = id;
   p.hidden = false;
   $('hoved').classList.add('med-panel');
+  // Jobb 2513: på smal skjerm ligger panelet under lista; uten rulling ser det ut som ingenting skjer.
+  if (nyttPanel && matchMedia('(max-width: 900px)').matches) p.scrollIntoView({ block: 'start' });
   oppdaterPanelStatus();
   document.querySelectorAll('.rad.valgt, .tavlekort.valgt, .kal-jobb.valgt').forEach((r) => r.classList.remove('valgt'));
   document.querySelectorAll(`[data-oppgave="${CSS.escape(id)}"]`).forEach((x) => x.classList.add('valgt'));
@@ -1376,6 +1391,9 @@ function lagrePanel(id) {
   const v = panelVed ?? {};
   const e = {};
   let tidFeil = null;
+  let datoFeil = null;
+  // K1: halvt årstall eller halvtømt felt lagres ikke (datoen regnes som ulagret til den er rettet).
+  if ($('p-frist').validity.badInput || (na.frist && !gyldigDato(na.frist))) { datoFeil = 'Skriv hele datoen med fire siffer i året.'; na.frist = v.frist; }
   if (na.tekst !== v.tekst) e.tekst = na.tekst;
   if (na.notat !== v.notat) e.notat = na.notat;
   if (na.kunde !== v.kunde) e.kundeId = na.kunde || null;
@@ -1391,7 +1409,8 @@ function lagrePanel(id) {
     else { e.tidFra = t.tidFra; e.tidTil = t.tidTil; }
   }
   const montorEndret = na.montor !== v.montor;
-  if (tidFeil && !Object.keys(e).length && !montorEndret) { vis(tidFeil, { feil: true, ms: 6000 }); return panelKo; }
+  const feltFeil = datoFeil ?? tidFeil;
+  if (feltFeil && !Object.keys(e).length && !montorEndret) { vis(feltFeil, { feil: true, ms: 6000 }); return panelKo; }
   const venter = !!iKo('oppgave', id);
   if (!Object.keys(e).length && !montorEndret && !venter) return panelKo;
   panelVed = na;
@@ -1411,7 +1430,7 @@ function lagrePanel(id) {
       if (montorEndret) { try { await tildel(id, nyMontor); } catch (f) { console.error(f); tildelFeil = f; } }
       if (tildelFeil) { vis('Jobben er lagret, men ikke tildelt. Montøren står valgt i lista, men er ikke tildelt ennå: trykk Lagre for å prøve igjen.', { feil: true, ms: 10_000 }); return true; }
       // Halvferdig klokkeslett: resten er lagret, men si fra om tiden (ikke skjul det bak «Lagret.»).
-      if (tidFeil) vis(`Lagret, men ikke klokkeslettet: ${tidFeil}`, { feil: true, ms: 6000 }); else if (samtidig) visSamtidig('oppgave'); else vis('Lagret.', { ms: 2500 });
+      if (feltFeil) vis(`Lagret, men ikke ${datoFeil ? 'datoen' : 'klokkeslettet'}: ${feltFeil}`, { feil: true, ms: 6000 }); else if (samtidig) visSamtidig('oppgave'); else vis('Lagret.', { ms: 2500 });
       return true;
     });
     // Feilet: tekstfeltene står i køen; montøren regnes som ulagret igjen (neste endring eller «Lagre» prøver på nytt).
@@ -1553,7 +1572,10 @@ function tegnTolket() {
   const linje = $('hurtig-linje').value;
   const t = linje.trim() ? tolkHurtig(linje, hurtigKontekst()) : null;
   const brikker = [];
-  if (t) {
+  if (t && !lager.sistHentet) {
+    // Før første henting er lista tom: aldri «Ny kunde» eller «Fant ingen montør» da (jobb 2456).
+    brikker.push(['Kundelista', lager.hentFeilet ? 'ikke hentet' : 'henter …']);
+  } else if (t) {
     const std = standardFraVisning();
     if (t.kunde) brikker.push(['Kunde', t.kunde.navn]);
     else if (t.ukjentKunde) brikker.push(['Ny kunde', t.ukjentKunde]);
@@ -1563,10 +1585,11 @@ function tegnTolket() {
     else if (t.ukjentMontor) brikker.push(['Fant ingen montør', t.ukjentMontor]);
     else if (t.flereMontorer.length) brikker.push(['Flere montører passer', t.flereMontorer.map((m) => m.navn).join(', ')]);
     else if (std.medlemId) brikker.push(['Montør', montor(std.medlemId)?.navn]);
-    if (t.frist) brikker.push(['Frist', datoKort(t.frist)]);
+    const helligdag = t.frist ? helligdagNavn(t.frist) : null;
+    if (t.frist) brikker.push(['Frist', helligdag ? `${datoKort(t.frist)} – ${helligdag}` : datoKort(t.frist), helligdag ? ' helligdag' : '']);
     else if (std.frist) brikker.push(['Frist', datoKort(std.frist)]);
   }
-  $('hurtig-tolket').replaceChildren(...brikker.map(([n, v]) => el('span', { klasse: 'brikke', 'data-test': `tolket-${normaliser(n).replace(/\s+/g, '-')}`, tekst: `${n}: ${v}` })));
+  $('hurtig-tolket').replaceChildren(...brikker.map(([n, v, klasse = '']) => el('span', { klasse: `brikke${klasse}`, 'data-test': `tolket-${normaliser(n).replace(/\s+/g, '-')}`, tekst: `${n}: ${v}` })));
 }
 
 /** Det visningen gir av seg selv (som i Todoist): kundesiden → kunden, montør → montøren, I dag → i dag. */
@@ -1587,7 +1610,7 @@ function tegnForslag() {
   const q = normaliser(ord.ord.replace(/_/g, ' '));
   const kilde = ord.tegn === '#' ? kundeListe() : montorListe();
   forslagListe = kilde.filter((x) => !q || normaliser(x.navn).split(/[\s\-,.]+/).some((w) => w.startsWith(q)) || normaliser(x.navn).startsWith(q)).slice(0, 8);
-  if (ord.tegn === '#' && q && !forslagListe.some((k) => normaliser(k.navn) === q)) forslagListe.push({ ny: true, navn: ord.ord.replace(/_/g, ' ') });
+  if (lager.sistHentet && ord.tegn === '#' && q && !forslagListe.some((k) => normaliser(k.navn) === q)) forslagListe.push({ ny: true, navn: ord.ord.replace(/_/g, ' ') });
   if (!forslagListe.length) { ul.hidden = true; return; }
   forslagValgt = Math.min(forslagValgt, forslagListe.length - 1);
   ul.replaceChildren(...forslagListe.map((x, n) => el('li', {
@@ -1617,10 +1640,31 @@ function leggTil() {
   const inp = $('hurtig-linje');
   const linje = inp.value;
   if (!linje.trim()) return hurtigKo;
+  if (!lager.sistHentet) return ventPaaLista();
   inp.value = '';
   tegnTolket();
   hurtigKo = hurtigKo.then(() => leggTilNaa(linje)).catch((e) => console.error(e));
   return hurtigKo;
+}
+
+// Jobb 2456: linja tolkes aldri mot en kundeliste som ikke er hentet (ellers «Lage ny kunde?» for en som finnes).
+// Teksten står i feltet mens vi venter, så den går ikke tapt ved utlogging eller uten nett.
+let venterPaaLista = false;
+async function ventPaaLista() {
+  if (venterPaaLista) return;
+  venterPaaLista = true;
+  const inp = $('hurtig-linje');
+  const linje = inp.value;
+  const bedrift = lager.bedrift?.id;
+  const her = JSON.stringify(standardFraVisning());
+  vis('Henter kundelista …');
+  try { await hentEndringer(); } catch (e) { console.error(e); } finally { venterPaaLista = false; }
+  if (!bedrift || lager.bedrift?.id !== bedrift) return; // logget ut eller byttet bedrift mens vi ventet
+  tegnTolket();
+  if (!lager.sistHentet) return vis('Kundelista er ikke hentet ennå, så linja er ikke lagt til. Teksten står i feltet – prøv igjen når du har nett.', { feil: true });
+  // Skrevet videre eller byttet side mens vi ventet: ikke send noe annet enn det brukeren trykket Enter på.
+  if (inp.value !== linje || JSON.stringify(standardFraVisning()) !== her) return vis('Kundelista er hentet. Se over linja og trykk Enter.');
+  return leggTil();
 }
 
 async function leggTilNaa(linje) {
@@ -1643,10 +1687,13 @@ async function leggTilNaa(linje) {
   } else if (!kundeId) kundeId = std.kundeId;
   const medlemId = t.montor?.medlem_id ?? std.medlemId;
   const f = t.frist ?? std.frist;
+  // K7: datoordet traff en rød dag – si det, men flytt ikke dagen brukeren skrev.
+  const rod = t.frist ? helligdagNavn(t.frist) : null;
+  const obs = rod ? ` Merk: ${datoKort(t.frist)} er ${rod}.` : '';
   const ok = await gjor(async () => {
     const o = await nyOppgave({ tekst: t.tekst, kundeId, frist: f, medlemId, liste: std.liste });
-    if (o.tildelFeil) { vis(`Oppgaven er lagt til, men kunne ikke tildeles: ${feiltekst(o.tildelFeil)}`, { feil: true }); return true; }
-    vis(medlemId ? `Lagt til og tildelt ${montor(medlemId)?.navn}. Varsel sendes.` : 'Lagt til.', {
+    if (o.tildelFeil) { vis(`Oppgaven er lagt til, men kunne ikke tildeles: ${feiltekst(o.tildelFeil)}${obs}`, { feil: true }); return true; }
+    vis(medlemId ? `Lagt til og tildelt ${montor(medlemId)?.navn}. Varsel sendes.${obs}` : `Lagt til.${obs}`, {
       angre: async () => { await slettOppgaveAngre(o.id); },
       ms: 10_000,
     });
@@ -1666,6 +1713,12 @@ function oppsettHurtig() {
   const inp = $('hurtig-linje');
   inp.addEventListener('input', () => { forslagValgt = 0; tegnForslag(); tegnTolket(); });
   inp.addEventListener('click', tegnForslag);
+  // Lista kom mens noe sto i feltet: forhåndsvisningen og forslagene tegnes på nytt (jobb 2456).
+  vedEndring(() => {
+    if (!inp.value) return;
+    tegnTolket();
+    if (document.activeElement === inp) tegnForslag();
+  });
   inp.addEventListener('blur', () => setTimeout(() => { $('forslag').hidden = true; }, 150));
   inp.addEventListener('keydown', (e) => {
     const aapen = !$('forslag').hidden && forslagListe.length;
@@ -1719,6 +1772,7 @@ function oppsettSok() {
   let forrige = null;
   $('sok').addEventListener('input', () => {
     sokTekst = $('sok').value.trim();
+    visMeny(false);
     if (sokTekst) {
       if (visning.type !== 'sok') forrige = visning;
       visning = { type: 'sok' };
@@ -1742,7 +1796,7 @@ async function start() {
   oppsettSok();
   oppsettMeny();
   settOppSkjemaer(tegn);
-  settOppKalender({ aapnePanel, valgt: () => valgt, montorer: montorListe, kunder: kundeListe, tegn });
+  settOppKalender({ aapnePanel, valgt: () => valgt, montorer: montorListe, kunder: kundeListe, tegn, tegnSnart });
   settOppMontorer({ tegn });
   settOppMl({ tegn, gaaTil, romkart: romkartForslagFor });
   settOppAvvik({ tegn, gaaTil });

@@ -110,7 +110,7 @@ export function kundeTillegg(k) {
       el('span', { klasse: `brikke ${kt ? 'ferdig' : 'aapen'}`, tekst: kt ? `Tripletex${kt.nr ? ` kundenr. ${kt.nr}` : ''}${kt.inaktiv ? ' (inaktiv)' : ''}` : 'Ikke koblet til Tripletex' }),
       kt ? null : el('span', { klasse: 'liten', tekst: kanKobleKunder() ? ' Koble kunden én gang, så kan dokumentene sendes herfra.' : ' Installatøren kobler kunden med «Koble til Tripletex», så kan dokumentene sendes herfra.' })));
   } else if (tt.finnes && lager.erInstallator) {
-    deler.push(el('p', { klasse: 'liten', tekst: 'Tripletex er ikke koblet. Installatøren kobler bedriften i appen under Konto → Sikkerhetskopi og synk → Tripletex.' }));
+    deler.push(el('p', { klasse: 'liten', tekst: 'Tripletex er ikke koblet. Installatøren kobler bedriften i appen under Konto → Logg inn for bedrift → Tripletex.' }));
   }
   const knapper = el('div', { klasse: 'knapper' });
   const koble = kobleKnapp(k);
@@ -261,7 +261,7 @@ export function kunderVisning(kunder) {
     ikon('kunde'),
     el('div', { klasse: 'midt' }, el('div', { klasse: 'tekst', tekst: i.k.navn }), el('div', { klasse: 'under', tekst: i.k.adresse || '' })),
     el('div', { klasse: 'hoyre' },
-      el('span', { klasse: `brikke ${i.aapne ? 'tatt' : 'aapen'}`, tekst: i.aapne ? `${i.aapne} åpne` : 'Ingen åpne' }),
+      el('span', { klasse: `brikke ${i.aapne ? 'tatt' : 'aapen'}`, tekst: i.aapne ? `${i.aapne} ${i.aapne === 1 ? 'åpen' : 'åpne'}` : 'Ingen åpne' }),
       i.tilG ? el('button', { type: 'button', klasse: 'brikke ingen knapp-brikke', tekst: `${i.tilG} til godkjenning →`, onclick: (e) => { e.stopPropagation(); kontekst.gaaTil({ type: 'kunde', id: i.k.id, fane: 'skjema' }); } }) : null,
       i.avvik ? el('span', { klasse: 'avvik', tekst: `${i.avvik} AVVIK` }) : null,
       i.skjema ? el('span', { klasse: 'liten', tekst: flertall(i.skjema, 'skjema', 'skjema') }) : null,
@@ -526,7 +526,7 @@ export async function visBilde(id) {
   img.addEventListener('load', () => { if (t.total) ramme.append(punktLag(b.data, 0, img.naturalWidth, img.naturalHeight)); }, { once: true });
   const lukk = () => d.close();
   d.classList.add('stor');
-  d.replaceChildren(
+  d.replaceChildren(...[
     el('div', { klasse: 'dialog-topp' }, el('h2', { tekst: bildeKommentar(b) || (pdf ? 'Tegning' : 'Bilde') }), el('button', { type: 'button', klasse: 'lenke', tekst: 'Lukk', onclick: lukk })),
     el('p', { klasse: 'liten', tekst: [bildeTid(b) ? tidKort(bildeTid(b)) : '', lager.kunder.get(b.kunde_id)?.navn].filter(Boolean).join(' · ') }),
     ramme,
@@ -541,7 +541,7 @@ export async function visBilde(id) {
       }) }),
       el('button', { type: 'button', klasse: 'knapp', tekst: 'Last ned', onclick: () => gjor(async () => { const dk = bildeDok(b); lastNed(await fil(b.fil_sti), `${dk.filnavn.replace(/\.[a-z0-9]+$/i, '')}.${b.fil_sti.split('.').pop()}`); }) }),
       sendKnapp(bildeDok(b), { stor: true })),
-    !pdf && t.total ? el('p', { klasse: 'liten', tekst: 'Til Tripletex sendes bildet som PDF med punktene og tellingen.' }) : null);
+    !pdf && t.total ? el('p', { klasse: 'liten', tekst: 'Til Tripletex sendes bildet som PDF med punktene og tellingen.' }) : null].filter(Boolean));
   d.addEventListener('close', () => d.classList.remove('stor'), { once: true });
   if (!d.open) d.showModal();
 }

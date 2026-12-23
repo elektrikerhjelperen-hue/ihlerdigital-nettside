@@ -10,6 +10,7 @@ import { rpc, sendPush } from './api.js';
 import { el, $, vis, bekreft, tidKort, registrerUlagret } from './ui.js';
 import { ikon } from './ikoner.js';
 import * as R from './avvikregler.js';
+import { SERVER } from './config.js';
 
 let kontekst = { tegn: () => {}, gaaTil: () => {} };
 export function settOppAvvik(k) { kontekst = { ...kontekst, ...k }; }
@@ -56,7 +57,7 @@ export async function hentAvvik({ lista = true } = {}) {
   const b = lager.bedrift.id;
   const seq = oppsettSeq;
   try {
-    const o = await rpc('avvik_oppsett', { p_bedrift: b });
+    const o = R.medSperre(await rpc('avvik_oppsett', { p_bedrift: b }), SERVER.test);
     if (gen !== generasjon || seq !== oppsettSeq) return;
     av.oppsett = o; av.finnes = true;
   } catch (e) {
@@ -229,7 +230,7 @@ async function settOppsett({ paa = null, ansvarlige = null }) {
   if (paa === false && !(await bekreft('Slå av Avvik og skader?', 'Knappene og lista forsvinner for alle i bedriften. Ingenting slettes – avvikene kommer tilbake når den slås på igjen.', 'Slå av'))) { kontekst.tegn(); return; }
   av.bytter = true; kontekst.tegn();
   try {
-    av.oppsett = await rpc('avvik_sett_oppsett', { p_bedrift: lager.bedrift.id, p_paa: paa, p_faglig_ansvarlige: ansvarlige });
+    av.oppsett = R.medSperre(await rpc('avvik_sett_oppsett', { p_bedrift: lager.bedrift.id, p_paa: paa, p_faglig_ansvarlige: ansvarlige }), SERVER.test);
     oppsettSeq++;
     if (paa === true) { await hentAvvik().catch(() => {}); vis('Avvik og skader er slått på for alle i bedriften.', { ms: 5000 }); }
     else if (paa === false) vis('Avvik og skader er slått av.', { ms: 5000 });
