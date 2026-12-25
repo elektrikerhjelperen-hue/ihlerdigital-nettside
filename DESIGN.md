@@ -36,6 +36,9 @@ Forsiden og /prov/ er håndskrevne (`index.html`, `prov/index.html`) og bygges i
 - Under «Fagmannens brev» og eldre avsnitt står historikk; der det er uenig, gjelder dette avsnittet.
 - `test-forside.mjs` og `test-prov.mjs` forventer to skript på forsiden (`/prov/prov.js`, `/taste.js`) og tre på /prov/ (også `/skript.js`).
 
+## Firmasiden: /forhandsvisning/firma/ (jobb 2794, 25.12.2026 – skjult, noindex)
+Tegnet i jobb 2784. Forsidens skrifter og form, men følger lys og mørk. Teksten står i `_bygg/firmaside/bygg.mjs`. Løfter som ikke holder, står i `_bygg/firmaside/lofter.json` og får merket «Kommer»: slett linja når noe er ferdig, og bygg på nytt. Prøve: `node _bygg/firmaside/test.mjs [bildemappe] [--live]`. Er demosidene bygget om: `node _bygg/firmaside/bilder.mjs`.
+
 ## Forhåndsvisning: «En arbeidsdag» (jobb 1774, 15.12.2026 – ikke på forsiden ennå)
 `/forhandsvisning/wow/` er en kopi av forsiden (noindex) med én ny del etter heroen: en scene som står fast mens man ruller, der ekte skjermbilder fra verktøyet (demofirmaet «Ditt Firma AS» på testbasen, oppdiktede data) byttes på PC-en og telefonen i seks steg: kontoret legger inn jobben, den ligger på montørens telefon, sjekkliste og bilde, tilbudet snakkes inn, kunden godtar, kontoret ser det.
 - Filer: `forhandsvisning/wow/wow.js` (stegene står øverst i `STEG`: bilde, utsnitt for PC og smal skjerm, ring), `wow.css`, `bilder/`. Rullingen kapres ikke; bare transform og opacity endres. Bildene hentes først når besøkeren begynner å rulle.
