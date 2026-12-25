@@ -36,7 +36,7 @@ for (const skjema of oppsett ? document.querySelectorAll('[data-skjema]') : []) 
       document.title = `Vi har fått den. ${document.title}`; boks.querySelector('[data-fokus]').focus({ preventScroll: true }); k.scrollIntoView({ block: 'start' });
       return;
     }
-    vis(`<p><strong>${esc('Den ble ikke sendt. Det du skrev, står fortsatt.')}</strong></p><p>${svar.igjen === 'svar 429' ? 'Demoen tar imot seks forespørsler i timen, og de er brukt opp. Prøv igjen om en time.' : 'Sjekk nettet og prøv en gang til.'}</p>`);
+    vis(`<p><strong>${esc('Den ble ikke sendt. Det du skrev, står fortsatt.')}</strong></p><p>${svar.igjen === 'svar 429' ? 'Demoen tar imot tre forespørsler om dagen fra samme nummer, og seks i timen til sammen. Prøv et annet nummer, eller vent en time.' : 'Sjekk nettet og prøv en gang til.'}</p>`);
     opptatt = false; knapp.removeAttribute('aria-disabled'); knapp.textContent = knapptekst;
   });
   knapp.disabled = false;
