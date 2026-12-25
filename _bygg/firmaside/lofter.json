@@ -1,0 +1,20 @@
+{
+ "om": "Løfter på /forhandsvisning/firma/ som ikke holder i dag (jobb 2794). Nummeret er det samme som i ~/Apper-filer/Firma/pakkeside/LOFTER.md. «kommer»: står på siden og er merket. «ute»: tatt bort. Når noe er ferdig: slett linja under «kommer», og bygg siden på nytt. Da forsvinner merket. test.mjs stopper når lista og siden er uenige.",
+ "kommer": {
+  "N2": { "hva": "Forespørselen fra nettsiden går også på e-post", "maa": "Ekte utsending av e-post (Brevo) er satt opp og prøvd fra en side som ligger ute" },
+  "N3": { "hva": "Nettsiden på firmaets eget domene (også R18)", "maa": "Den første siden er lagt ut hos Cloudflare på et ekte domene, og flyttingen er øvd på et domene vi eier" },
+  "R13": { "hva": "Jobben går fra verktøyet til «Jobber vi har gjort» (også K6)", "maa": "Bildefunksjonen grunnmur-referanser er lagt ut, og én jobb er kjørt fra telefonen til en side som ligger ute (2793)" },
+  "R9": { "hva": "Innlegg laget av bildene fra jobben (også R2, R10, K1 og K3)", "maa": "Bildeprøven er bestått (port 3 i MODELL.md): to av tre kjente firmaer har sendt bilder fra to jobber på 14 dager, og ett av dem betaler for tre måneder" },
+  "R11": { "hva": "Huseieren spørres på SMS før bildene brukes (også K5)", "maa": "Teksten er godkjent og prøvd på en ekte jobb, og svaret føres et sted vi finner igjen" }
+ },
+ "ute": {
+  "R14": { "hva": "En nabo ser innlegget og skriver i skjemaet", "hvorfor": "Vi har ingen måling på at innlegg gir jobber", "finn": "nabo" },
+  "R15": { "hva": "Gratis utkast til forsiden eller prøveinnlegg (også N7 og K8)", "hvorfor": "Kristian har ikke sagt ja. Siden viser fire ferdige eksempler i stedet. Demo av verktøyet står", "finn": "utkast til forsiden|prøveinnlegg" },
+  "R16": { "hva": "«Dere kan begynne med én del»", "hvorfor": "Nettside uten verktøy krever e-post (N2)", "finn": "begynne med én del" },
+  "R19": { "hva": "«Dere får filene når dere ber om det»", "hvorfor": "Står i en avtale som ikke er godkjent", "finn": "får filene" },
+  "V9": { "hva": "«Regn med en time»", "hvorfor": "Ikke målt", "finn": "en time" },
+  "K4": { "hva": "Pakke for «Vi søker lærling» med plakat", "hvorfor": "Jobb 2782 frarådet pakken, og innleggene holdt ikke uten ekte bilde", "finn": "lærling(?!er som ligger)" },
+  "K7": { "hva": "Seks bilder og tre setninger per jobb, sendt inn fra telefonen", "hvorfor": "Innsending finnes ikke", "finn": "seks bilder|tre setninger" },
+  "K1b": { "hva": "«Fire innlegg i måneden»", "hvorfor": "Tida vår er ikke målt", "finn": "innlegg i måneden" }
+ }
+}
