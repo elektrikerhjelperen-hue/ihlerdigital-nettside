@@ -31,7 +31,7 @@ for (const skjema of oppsett ? document.querySelectorAll('[data-skjema]') : []) 
     if (svar.ok) {
       const boks = document.createElement('div'); boks.innerHTML = kvitteringHtml({ ...o, takk: 'Dette er en demo, så ingen ringer deg. Forespørselen ligger nå i testverktøyet vårt.' }, v, await nummer(id));
       boks.querySelector('[data-kvittering] > p:last-child').remove();
-      skjema.replaceWith(boks); const k = boks.querySelector('[data-kvittering]'); k.focus({ preventScroll: true }); k.scrollIntoView({ block: 'start' });
+      skjema.replaceWith(boks); const k = boks.querySelector('[data-kvittering]'); k.style.outline = 'none'; k.focus({ preventScroll: true }); k.scrollIntoView({ block: 'start' });
       return;
     }
     vis(`<p><strong>${esc('Den ble ikke sendt. Det du skrev, står fortsatt.')}</strong></p><p>${svar.igjen === 'svar 429' ? 'Demoen tar imot noen få forespørsler i timen. Prøv igjen senere.' : 'Sjekk nettet og prøv en gang til.'}</p>`);
