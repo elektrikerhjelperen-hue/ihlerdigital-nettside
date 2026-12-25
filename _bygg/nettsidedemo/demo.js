@@ -34,7 +34,7 @@ for (const skjema of oppsett ? document.querySelectorAll('[data-skjema]') : []) 
       skjema.replaceWith(boks); const k = boks.querySelector('[data-kvittering]'); k.focus({ preventScroll: true }); k.scrollIntoView({ block: 'start' });
       return;
     }
-    vis(`<p><strong>${esc('Den ble ikke sendt. Det du skrev, står fortsatt.')}</strong></p><p>Demoen tar imot noen få forespørsler i timen. Prøv igjen senere.</p>`);
+    vis(`<p><strong>${esc('Den ble ikke sendt. Det du skrev, står fortsatt.')}</strong></p><p>${svar.igjen === 'svar 429' ? 'Demoen tar imot noen få forespørsler i timen. Prøv igjen senere.' : 'Sjekk nettet og prøv en gang til.'}</p>`);
     opptatt = false; knapp.removeAttribute('aria-disabled'); knapp.textContent = knapptekst;
   });
   knapp.disabled = false;
