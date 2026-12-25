@@ -1,9 +1,9 @@
 // Til verktøyet: grunnmur_send_henvendelse, slik den er i dag. Svar: { ok } | { avvist } | { igjen }.
-import { hvaTil } from './felles.js';
+import { hvaTil, alTekst } from './felles.js';
 export function tilVerktoy(v, bildelenke) {
   const e = { tjeneste: v.tjenesteNavn, sted: v.sted, kilde: `nettside ${v.side}${v.fra ? ` (${v.fra})` : ''}`, ...v.egne };
   if (bildelenke) e.bilder = bildelenke;
-  return { hva: hvaTil(v.tjeneste), navn: v.navn, telefon: v.telefon, tekst: v.tekst, egne: Object.fromEntries(Object.entries(e).filter(([, x]) => x).map(([k, x]) => [k, [...String(x)].slice(0, 200).join('')])) };
+  return { hva: hvaTil(v.tjeneste), navn: v.navn, telefon: v.telefon, tekst: alTekst(v), egne: Object.fromEntries(Object.entries(e).filter(([, x]) => x).map(([k, x]) => [k, [...String(x)].slice(0, 200).join('')])) };
 }
 export async function sendVerktoy(env, kode, id, felt, ms = 8000) {
   try {
