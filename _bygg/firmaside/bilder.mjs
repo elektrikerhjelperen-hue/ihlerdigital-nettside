@@ -18,7 +18,8 @@ const TYPE = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': '
 const kunde = join(tmp, 'iddefjord-ror'); cpSync(join(FABRIKK, 'kunder/iddefjord-ror'), kunde, { recursive: true });
 const fj = JSON.parse(readFileSync(join(kunde, 'firma.json'), 'utf8'));
 fj.nettside.arbeid = fj.nettside.arbeid.filter((a) => !/Hovedkran som satt fast/.test(a.tittel)); // samme jobb sto der fra før, uten bilder
-fj.nettside.blokker.arbeid.overskrift = '2026 og 2027';
+fj.nettside.blokker.arbeid.overskrift = '2026 og 2027'; // i januar skrives overskriften om i kundens fil
+fj.nettside.sider['/arbeid/'].ingress = 'De nyeste står først. Vi skriver hva det var og i hvilken kommune.';
 writeFileSync(join(kunde, 'firma.json'), JSON.stringify(fj));
 const jm = join(kunde, 'jobber/hovedkr1'); mkdirSync(jm, { recursive: true });
 const maal = (f) => { const t = execFileSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', f], { encoding: 'utf8' }); return [+t.match(/pixelWidth: (\d+)/)[1], +t.match(/pixelHeight: (\d+)/)[1]]; };

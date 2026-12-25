@@ -360,3 +360,5 @@ h1,h2,h3{overflow-wrap:break-word}
   .rd-pc[style*="--zf:5/2"]{aspect-ratio:5/2}
   .rd-pc[style*="--zf:5/2"] img{width:180%;max-width:none;transform:translate(-1.4%,-62%)}
 }
+figcaption a,.ms-fot small a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:1px}
+.pr-helt:not(.bred){align-items:start}

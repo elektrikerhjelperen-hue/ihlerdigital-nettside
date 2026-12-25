@@ -45,21 +45,22 @@ const kontakt = (tekst) => `<section class="ms-kontakt" id="kontakt" aria-labell
 <p data-vis style="--n:1">${tekst} Pris får dere på e-post.</p>
 <p data-vis style="--n:2"><a class="ms-knapp ms-lys" href="${MAIL}">Skriv til ${EPOST}${pil}</a></p>
 </section>`;
+const foto = (f, navn) => `<a href="https://commons.wikimedia.org/wiki/File:${f}">${navn}</a>`, lis = (l, navn) => `<a href="https://creativecommons.org/licenses/${l}">${navn}</a>`;
 const fot = `<footer class="ms-fot">
 <img src="/bilder/merke/logo-mork.svg" alt="Ihler Digital" width="158" height="24" loading="lazy">
 <nav aria-label="Bunnmeny">${MENY.slice(1).map(([h, t]) => `<a href="${ROT}${h}">${t}</a>`).join('')}<a href="/apper/">Alle apper og personvern</a><a href="mailto:${EPOST}">${EPOST}</a></nav>
 <p>Ihler Digital er et merkenavn for Varmepumpebrødrene AS, Ål. Foretaksregisteret, org.nr.&nbsp;935&nbsp;436&nbsp;389.</p>
-<small>Iddefjord Rør, Skakadalen Laft, Maurnes Motorverksted og Sundekleiv Maler er oppdiktede firmaer. Folkene, jobbene og telefonnumrene finnes ikke. Bildene fra jobber og hus er eksempelbilder: kraner av Veronidae (CC BY-SA 3.0) og NVgt156 (CC BY-SA 4.0), laftevegg av Steinar Engeland (CC0), hus under berg av GAD (CC BY-SA 3.0 no). Alle er hentet fra Wikimedia Commons og beskåret.</small>
+<small>Iddefjord Rør, Skakadalen Laft, Maurnes Motorverksted og Sundekleiv Maler er oppdiktede firmaer. Folkene, jobbene og telefonnumrene finnes ikke. Bildene fra jobber og hus er eksempelbilder: kraner av ${foto('Stopcock_2013_000.JPG', 'Veronidae')} og ${foto('Stopcock_2013_003.jpg', 'Veronidae')} (${lis('by-sa/3.0/', 'CC BY-SA 3.0')}) og ${foto('Ball_valve_in_household.jpg', 'NVgt156')} (${lis('by-sa/4.0/', 'CC BY-SA 4.0')}), laftevegg av ${foto('Cabin_Window_(Unsplash).jpg', 'Steinar Engeland')} (CC0) og hus under berg av ${foto('Helleren_jossingfjord_hvitt_hus_id_34551.jpg', 'GAD')} (${lis('by-sa/3.0/no/', 'CC BY-SA 3.0 Norge')}). Bildene er beskåret, og på innlegget har vi tegnet på gule lapper. Innlegget kan brukes videre på lisensen ${lis('by-sa/4.0/', 'CC BY-SA 4.0')}.</small>
 </footer>
 </body>
 </html>
 `;
 const B = `${ROT}bilder/`;
 const tlf = (fil, alt, tekst, { lat = true, h = 1688 } = {}) => `<figure class="rd-tlf"><img src="${B}${fil}" alt="${alt}" width="780" height="${h}"${lat ? ' loading="lazy" decoding="async"' : ''}>${tekst ? `<figcaption>${tekst}</figcaption>` : ''}</figure>`;
-const pc = (fil, alt, tekst, zoom = '', lat = true) => `<figure><div class="rd-pc"${zoom ? ` style="${zoom}"` : ''}><img src="${B}${fil}" alt="${alt}" width="1920" height="1200"${lat ? ' loading="lazy" decoding="async"' : ''}></div>${tekst ? `<figcaption>${tekst}</figcaption>` : ''}</figure>`;
+const pc = (fil, alt, tekst, zoom = '', lat = true) => `<figure><div class="rd-pc"${zoom ? ` style="${zoom}"` : ''}><img src="${B}${fil}" alt="${alt}" width="1920" height="1200"${lat ? ' loading="lazy" decoding="async"' : ''}></div>${tekst ? `<figcaption>${tekst}. <a href="${B}${fil}">Se hele bildet</a></figcaption>` : ''}</figure>`;
 const innlegg = (tekst) => `<figure><div class="inl">
 <img class="inl-ett" src="${B}innlegg-for-etter.webp" alt="Innlegget: til venstre den gamle krana med en gul lapp der det står 1961, til høyre nye kuleventiler med en gul lapp der det står I dag. Begge lappene har firmanavnet." width="1080" height="1350" loading="lazy" decoding="async">
-<div class="inl-tekst"><strong>Iddefjord Rør</strong><p>Denne hovedkrana i Aremark hadde stått siden 1961, og gikk ikke rundt lenger.</p><p>Nå står det en kuleventil der, med gul lapp på. Kjenn på di. Går den tregt, ring før det lekker.</p></div>
+<div class="inl-tekst"><strong>Iddefjord Rør</strong><p>Denne hovedkrana i Aremark hadde stått siden 1961, og gikk ikke rundt lenger.</p><p>Nå står det en kuleventil der, med gul lapp på. Kjenn på din egen. Går den tregt, ring før det lekker.</p></div>
 </div><figcaption>${tekst}</figcaption></figure>`;
 
 // ------------------------------------------------------------------ Jobben, steg for steg
@@ -79,7 +80,7 @@ const steg = [
     p: ['Han krysser av sjekklista og fører to timer og en kuleventil. På kontoret står sjekklista på kunden, sammen med bildene.'],
     bilder: `<div class="rd-bilder pc-tlf">${pc('v7-kundekort-pc.webp', 'Kundekortet til Gerd Solli på kontoret: jobben står som ferdig, med den utfylte sluttkontrollen og de tre bildene.', 'Kundekortet på kontoret', '--zb:1.35;--zx:1.5;--zy:52;--zf:5/2')}${tlf('v6-ferdig-tlf.webp', 'Sjekklista på telefonen: punktene er krysset av, to timer og «Kuleventil 3/4"».'.replace('"', '&quot;'), 'Sjekklista hos Amir')}</div>` },
   { naar: `Fredag 14.00${k('R9')}`, h: 'Bildene blir et innlegg og en jobb på nettsiden',
-    p: ['Vi lager innlegget av bildene fra jobben. Kjersti, som er daglig leder, leser det og legger det ut selv.', 'Gerd må først ha sagt ja til at bildene brukes. Navnet og adressen hennes står ikke der.'],
+    p: ['Av bildene fra jobben skal vi lage et innlegg. Kjersti, som er daglig leder, leser det og legger det ut selv.', 'Gerd må først si ja til at bildene brukes. Navnet og adressen hennes skal ikke stå der.'],
     lenke: [`${ROT}reklame/`, 'Om reklamen'],
     bilder: `<div class="rd-bilder to">${innlegg('En prøve på innlegget, med eksempelbilder')}${tlf('jobber-med-ny.webp', 'Siden «Jobber vi har gjort» hos Iddefjord Rør. Øverst står «Hovedkran som satt fast, Aremark» med ett bilde før og ett etter.', 'Jobben øverst på nettsiden, med eksempelbilder')}</div>` },
 ];
@@ -107,7 +108,7 @@ ${topp('')}
 </div>
 
 <section class="rd" id="jobben" aria-labelledby="h-jobben">
-<div class="rd-hode" data-vis><h2 id="h-jobben">Én jobb, fra søndag kveld til fredag</h2><p>Firmaet er oppdiktet, men nettsiden og verktøyet på bildene er ekte.${reklameKommer ? ' Det siste steget er ikke ferdig.' : ''}</p></div>
+<div class="rd-hode" data-vis><h2 id="h-jobben">Én jobb, fra søndag kveld til fredag</h2><p>Rørleggerfirmaet er oppdiktet. Nettsiden og verktøyet finnes, og bildene er tatt der.${reklameKommer ? ' Det siste steget er et utkast og kan ikke bestilles ennå.' : ''}</p></div>
 <ol class="rd-liste">
 ${steg.map((s) => `<li class="rd-steg">
 <div class="rd-tekst" data-vis><p class="rd-nar">${s.naar}</p><h3>${s.h}</h3>${s.p.map((x) => `<p>${x}</p>`).join('')}${s.lenke ? `<a class="rd-del" href="${s.lenke[0]}">${s.lenke[1]}${hoyre}</a>` : ''}</div>
@@ -119,8 +120,8 @@ ${s.bilder}
 <section class="ms-data" id="deler" aria-labelledby="h-deler">
 <div class="ms-data-hode" data-vis><h2 id="h-deler">Det vi lager</h2></div>
 <dl class="stor">
-<div data-vis style="--n:0"><dt><a href="${ROT}verktoy/">Verktøy</a></dt><dd>Kalender, kunder, skjema og bilder på telefon og PC. Kan kobles til Tripletex.</dd></div>
-<div data-vis style="--n:1"><dt><a href="${ROT}nettside/">Nettside</a></dt><dd>Inntil fem sider og et skjema som går rett til verktøyet. Fire eksempler kan åpnes nå.</dd></div>
+<div data-vis style="--n:0"><dt><a href="${ROT}verktoy/">Verktøy</a></dt><dd>Kalender, kunder, skjema og bilder på telefon og PC.</dd></div>
+<div data-vis style="--n:1"><dt><a href="${ROT}nettside/">Nettside</a></dt><dd>Inntil fem sider og et skjema som går rett til verktøyet. Fire eksempler kan åpnes nå.${KOMMER.N3 ? ' Ingen kunde har fått sin side på nett ennå.' : ''}</dd></div>
 <div data-vis style="--n:2"><dt><a href="${ROT}reklame/">Reklame</a>${k('R9')}</dt><dd>Innlegg laget av bilder fra jobbene deres.</dd></div>
 </dl>
 </section>
@@ -136,7 +137,7 @@ ${s.bilder}
 <p class="ms-valg"><a class="ms-lenke" href="/elektrikerhjelpen/">Om Elektrikerhjelpen${hoyre}</a><a class="ms-lenke" href="https://apps.apple.com/no/app/elektrikerhjelpen/id6795866616">App Store</a><a class="ms-lenke" href="https://play.google.com/store/apps/details?id=com.Elektrikerhjelpen">Google Play</a></p></div>
 </section>
 
-${kontakt('Skriv firmanavn og fag, så setter vi opp verktøyet med deres navn og farge.')}
+${kontakt('Skriv firmanavn og fag. Dere får en lenke til verktøyet med deres navn og farge, fylt med eksempeljobber.')}
 </main>
 
 ` + fot;
@@ -200,7 +201,7 @@ const sider = {
     farTittel: 'Dette er med',
     far: [
       ['Inntil fem sider', 'For eksempel forside, det dere gjør mest av, jobber dere har gjort og kontakt. Teksten skriver vi av det dere forteller.'],
-      ['Skjema', 'Det kunden skriver, ligger under Henvendelser i verktøyet.'],
+      ['Skjema', `Det kunden skriver, ligger under Henvendelser i verktøyet.${KOMMER.N2 ? ' Foreløpig må dere altså ha verktøyet for å bruke skjemaet.' : ''}`],
       ['Telefon først', 'Siden tegnes for telefonen. Nummeret kan ringes med ett trykk fra første skjerm.'],
       ['Google-profilen', 'Vi hjelper dere å rette åpningstider, fag og bilder, så det stemmer med nettsiden. Profilen er gratis hos Google og er deres.'],
       ['Eget domene', 'Domenet skal stå i firmaets navn. Har dere et fra før, bruker vi det.', 'N3'],
@@ -225,19 +226,19 @@ const sider = {
       ['Kunder', 'Jobber, skjema og bilder står på kunden, så dere ser hva som ble gjort sist.'],
       ['Skjema og sjekkliste', 'Deres egne punkter. Den som gjør jobben, krysser av og fører timer og materiell før jobben meldes ferdig.'],
       ['Bilder', 'Tas på telefonen og ligger på jobben og på kunden.'],
-      ['Henvendelser', 'Et kort skjema dere kan ha på nettsiden. Det kunden skriver, havner i verktøyet.'],
-      ['Tillegg', 'Tilbud som kan snakkes inn, avvik og kobling til Tripletex. Vi slår på det dere trenger.'],
+      ['Tillegg', 'Henvendelser fra et skjema på nettsiden, tilbud dere kan snakke inn på telefonen, og avviksmeldinger. Vi slår på det dere trenger.'],
+      ['Tripletex', 'Kunder og ordre går over, så de ikke må føres to ganger.', 'R17'],
     ],
     dere: ['Forteller på e-post hvordan dere jobber', 'Sender logo, skjemaene dere bruker i dag og hvem som skal være med', 'Tar det i bruk og sier fra om det som mangler'],
-    ikke: 'regnskap, lønn og timelister til lønn. Vi har bare kobling til Tripletex, ikke til andre regnskapsprogram. Verktøyet åpnes i nettleseren og kan legges på hjemskjermen. Det er ikke en egen app i App Store.',
-    neste: ['Skjemaet kan stå på nettsiden dere har, eller på en vi lager.', 'nettside/', 'Om nettsiden'],
-    slutt: 'Skriv firmanavn og fag, så setter vi opp verktøyet med deres navn og farge.',
+    ikke: 'regnskap og lønn. Timene står i skjemaet på jobben, men må fortsatt føres i lønnssystemet deres. Verktøyet åpnes i nettleseren og kan legges på hjemskjermen. Det er ikke en egen app i App Store.',
+    neste: ['Nettsiden dere har, kan lenke til skjemaet i verktøyet. Vi kan også lage en ny.', 'nettside/', 'Om nettsiden'],
+    slutt: 'Skriv firmanavn og fag. Dere får en lenke til verktøyet med deres navn og farge, fylt med eksempeljobber.',
   }),
   'reklame/index.html': produkt({
     her: 'reklame/', tittel: 'Reklame for håndverksfirmaer – Ihler Digital', beskrivelse: 'Kommer: innlegg laget av bilder fra firmaets egne jobber. Firmaet legger ut selv. Ihler Digital, Ål i Hallingdal.', bred: false,
     h1: 'Innlegg laget av jobbene dere har gjort',
-    ingress: 'Bildene ligger alt på jobben i verktøyet. Av dem lager vi en bildeserie eller en kort film, som dere leser og legger ut selv.',
-    status: reklameKommer ? `<p class="pr-status">${k('R9').trim()}Dette kan ikke bestilles ennå. Verktøyet kan.</p>\n` : '',
+    ingress: 'Bildene ligger alt på jobben i verktøyet. Av dem skal vi lage en bildeserie eller en kort film, som dere leser og legger ut selv.',
+    status: reklameKommer ? `<p class="pr-status">${k('R9').trim()}Reklame kan ikke bestilles ennå. Verktøyet finnes nå.</p>\n` : '',
     valg: `<a class="ms-knapp ms-gran" href="${ROT}verktoy/">Se verktøyet</a><a class="ms-lenke" href="${ROT}#jobben">Følg en jobb</a>`,
     merk: 'Innlegget er en prøve. Firmaet er oppdiktet, og bildene er eksempelbilder.',
     motiv: `<div class="pr-motiv">${innlegg('En prøve på innlegget, med eksempelbilder')}</div>`,
@@ -247,10 +248,10 @@ const sider = {
       ['Spør huseieren først', 'Dere får en ferdig SMS som spør om lov. Innlegget sier hva og hvilken kommune, ikke navn og adresse.', 'R11'],
       ['Jobben på nettsiden', 'Har dere nettsiden fra oss, kan den samme jobben stå under «Jobber vi har gjort».', 'R13'],
     ],
-    dereTittel: 'Dette må dere gjøre',
+    dereTittel: reklameKommer ? 'Dette blir deres del' : 'Dette gjør dere',
     dere: ['Ta bilder før og etter, slik mange gjør i dag', 'Skrive kort hva som ble gjort', 'Lese innlegget og legge det ut'],
     ikke: 'vi legger ikke ut på kontoene deres, kjører ikke annonser og kommer ikke og filmer. Vi kan ikke love at noen ringer.',
-    neste: ['Dere kan ha bildene på jobben alt nå.', 'verktoy/', 'Om verktøyet'],
+    neste: ['I verktøyet kan dere samle bildene på hver jobb alt nå.', 'verktoy/', 'Om verktøyet'],
     slutt: reklameKommer ? '' : 'Skriv firmanavn og fag.',
   }),
 };
